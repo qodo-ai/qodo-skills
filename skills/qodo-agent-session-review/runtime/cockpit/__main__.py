@@ -119,6 +119,12 @@ def main(argv=None):
     la.add_argument("--dir", help="the author's checkout, for its repo, branch and commit (default: here, unless here is Agent Session Review)")
     la.add_argument("--repo"); la.add_argument("--branch"); la.add_argument("--commit")
     lsub.add_parser("list", help="the local reviews kept, newest last")
+    ac = sub.add_parser("actions", help="requests the reviewer queued in the page for the coding agent")
+    acs = ac.add_subparsers(dest="actions_cmd", required=True)
+    al = acs.add_parser("list", help="queued requests, oldest first"); al.add_argument("--session"); al.add_argument("--open", action="store_true", help="only open or claimed ones"); al.add_argument("--json", action="store_true")
+    acs.add_parser("claim", help="take an open request and print its steps").add_argument("id")
+    ad = acs.add_parser("done", help="record a claimed request's outcome"); ad.add_argument("id"); ad.add_argument("--failed", metavar="WHY")
+    acs.add_parser("cancel", help="drop an open request").add_argument("id")
     sub.add_parser("dream"); sub.add_parser("validate"); sub.add_parser("styles"); sub.add_parser("memory")
     sub.add_parser("home", help="where your reviews, memory and config live")
     st = sub.add_parser("style", help="your own review styles: recipes Focus draws, and the requests readers typed")
@@ -176,8 +182,13 @@ def main(argv=None):
         else:
             sys.exit("Give PR refs or --demo.")
         print(f"Collected session {session} -> {sdir / 'review-data.json'}")
+        from .actions import remember_cwd
+        remember_cwd(sdir)
         if not a.collect_only:
             serve(sdir, a.port, not a.no_open, a.style)
+    elif a.cmd == "actions":
+        from .actions import cli
+        sys.exit(cli(a))
     elif a.cmd == "gaps":
         from .gaps import gaps, unavailable
         sd = _session_dir(a.session)
@@ -198,6 +209,8 @@ def main(argv=None):
         from .server import serve
         sdir = _session_dir(a.session)
         _warn_missing(sdir, a.style)
+        from .actions import remember_cwd
+        remember_cwd(sdir)
         serve(sdir, a.port, not a.no_open and not a.invite, a.style, invite=a.invite)
     elif a.cmd == "style":
         from . import recipes as R
