@@ -95,13 +95,13 @@ function vdStale(ps) {
 }
 /* missing or failed widget data, in words (package.js's WEMPTY says what each empty widget needs) */
 const WERR = { system: C.system_error };   // a widget whose data failed to build: the error, shown as its detail
-function missHtml(m) {   // missing or failed data, in words: what's missing, why, what you can do; the raw detail folded below. m: {what, why?, fix?, detail?}
-  return `<div class="wmiss" role="status"><p><b>${esc(m.what)}</b>${m.why ? ` ${esc(m.why)}` : ""}</p>${m.fix ? `<p class="wmiss-fix">${esc(m.fix)}</p>` : ""}`
+function missHtml(m) {   // missing or failed data, in words: what's missing, why, what you can do; the raw detail folded below. m: {what, why?, fix?, items?: [li html], detail?}
+  return `<div class="wmiss" role="status"><p><b>${esc(m.what)}</b>${m.why ? ` ${esc(m.why)}` : ""}</p>${m.fix ? `<p class="wmiss-fix">${esc(m.fix)}</p>` : ""}${m.items ? `<ul class="wmiss-l">${m.items.join("")}</ul>` : ""}`
     + `${m.detail ? `<details class="wmiss-d"><summary>Technical details</summary><pre>${esc(String(m.detail))}</pre></details>` : ""}</div>`;
 }
 const wEmpty = (b) => WERR[b] ? missHtml({ what: `${wname(b)} couldn't be built from this review's data.`, fix: "Use Refresh to try again; if it happens again, report it with the details below.", detail: WERR[b] })
   : `<p class="wempty">${esc(WEMPTY[b] || `${wname(b)} has nothing to show for this review yet.`)}</p>`;   // a widget with no data keeps its place and says why
-const wBody = (b) => (has(b) && widgetHtml(b)) || wEmpty(b);   // every view of a widget (page, Reader, full screen) shows the same empty state
+const wBody = (b) => { const h = has(b) && widgetHtml(b), n = wdNote(b); return n && wdNone(b) ? n : h ? wdSrc(b) + n + h : n || wEmpty(b); };   // every view of a widget (page, Reader, full screen): its data's state (widgetdata.js), then the widget or why it's empty
 function gapHtml() {   // PRs asked for that aren't in the review: above every page, in its flow, so the header and nav never cover it
   const g = KIT.host.collection_gap; if (!g) return "";
   return missHtml({ what: `${g.collected} of ${g.requested} requested PRs are in this review.`, why: g.why, fix: `${g.omitted.length ? `Missing: ${g.omitted.map(shortPr).join(", ")}. ` : ""}${g.fix}` });

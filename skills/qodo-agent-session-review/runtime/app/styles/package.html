@@ -1130,6 +1130,8 @@ body.nv-none .wtabs-w::after{width:calc(100vw - 40px)} @media (max-width:900px){
 .wmiss{margin:0 0 16px; padding:14px 16px; border:1px solid var(--line-strong); border-left:3px solid #E8A33D; border-radius:8px; background:var(--surface); font-size:13.5px; line-height:1.5} .wmiss p{margin:0} .wmiss b{color:var(--ink)} .wmiss-fix{margin-top:4px !important; color:var(--muted)}   /* missing or failed data: what, why, what to do */
 .wmiss-d{margin-top:8px} .wmiss-d summary{cursor:pointer; color:var(--muted); font-size:12.5px} .wmiss-d pre{margin:6px 0 0; padding:8px 10px; max-height:220px; overflow:auto; border-radius:6px; background:var(--sunk); font-size:12px; white-space:pre-wrap; word-break:break-word}   /* the raw detail, folded */
 .sbody .wmiss, .scol .wmiss:last-child{margin-bottom:0}
+.wmiss-l{margin:6px 0 0; padding-left:18px} .wmiss-l li{margin:4px 0} .wmiss-l .wmiss-fix{display:block; color:var(--muted)}   /* one line per field: what, why, then what to do */
+.sbody .wd-src, .wd-src{margin:0 0 10px; color:var(--muted); font-size:12px}   /* a value a later step supplied */
 body:has(#ck-notice:not([hidden])) main.wrap{padding-bottom:120px}   /* the product notice floats at the bottom: the page's end scrolls clear of it */
 .lmod-c.tpl-c{width:min(640px, 100%); height:auto; max-height:100%}   /* layout templates: a small dialog, the questions, then the preview folded */
 .tpl-qs{margin-bottom:20px} .tpl-q + .tpl-q{margin-top:16px} .tpl-qh{margin:0 0 8px; font:600 11px/1.4 var(--f-body); letter-spacing:.07em; text-transform:uppercase; color:var(--faint)}
