@@ -63,6 +63,12 @@ def names(ready_only: bool = True) -> list[str]:
     return [k for k, v in STYLES.items() if v["ready"] or not ready_only]
 
 
+def saved_style(cfg: dict) -> str:
+    """The style a saved config opens: always Work Package. An older install may have saved another review style in
+    config "style"; the Layout Marketplace replaced them, so that choice never brings one back (--style still opens one)."""
+    return DEFAULT
+
+
 def require(style: str | None) -> str:
     style = (style or DEFAULT).lower()
     if style not in STYLES:

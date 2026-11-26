@@ -766,11 +766,11 @@ def _gh_error(e: Exception, what: str) -> str:
 
 
 def serve(sdir: Path, port: int | None = None, open_browser: bool = True, style: str | None = None, invite: bool = False):
-    from .styles import require
+    from .styles import require, saved_style
     cfg = session_config(sdir)
     cfg.setdefault("emoji", EMOJI)
     Handler.sdir, Handler.cfg, Handler.boot = sdir, cfg, secrets.token_hex(4)
-    Handler.style = require(style or cfg.get("style"))
+    Handler.style = require(style or saved_style(cfg))
     port = port or cfg.get("port", 8765)
     httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     port = httpd.server_address[1]

@@ -26,7 +26,7 @@ import sys
 from .styles import STYLES, names as style_names
 from .util import SESSIONS, load_config, mem_path, memory_on, write_json
 
-STYLE_HELP = "how the review reads: " + ", ".join(style_names()) + " (default: config 'style', else package)"
+STYLE_HELP = "how the review reads: " + ", ".join(style_names()) + " (default: package)"
 
 
 def _session_dir(name: str | None):
@@ -47,9 +47,9 @@ def _session_dir(name: str | None):
 
 
 def _warn_missing(sdir, style):
-    from .styles import missing_content, require
+    from .styles import missing_content, require, saved_style
     from .util import session_config
-    msg = missing_content(require(style or session_config(sdir).get("style")), json.loads((sdir / "review-data.json").read_text()))
+    msg = missing_content(require(style or saved_style(session_config(sdir))), json.loads((sdir / "review-data.json").read_text()))
     if msg:
         print("note:", msg, file=sys.stderr)
 

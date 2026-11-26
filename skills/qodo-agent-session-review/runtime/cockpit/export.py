@@ -99,8 +99,8 @@ def export(sdir: Path, out: Path | None = None, *, fragment: bool = False, title
            style: str | None = None, with_styles: bool = False, written: list | None = None) -> Path:
     """One self-contained page. with_styles also writes every other ready style next to it (full documents, so a host
     can serve them as extra files), and the style switcher on each page opens the others."""
-    from .styles import APP, as_document, menu, names, render, require, missing_content
-    style = require(style or session_config(sdir).get("style"))
+    from .styles import APP, as_document, menu, names, render, require, missing_content, saved_style
+    style = require(style or saved_style(session_config(sdir)))
     data = json.loads((sdir / "review-data.json").read_text())
     name = slug("-".join(str(p["number"]) for p in data["prs"][:4]) + "-review" + ("" if style == APP else f"-{style}"))
     out = out or sdir / "share" / f"{name}{'-artifact' if fragment else ''}.html"
