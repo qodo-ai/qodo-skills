@@ -1,13 +1,14 @@
 """Managed-read data reliability: proved patch completeness, honest gaps and Qodo's saved merge risk."""
+import copy
 import json
 import subprocess
 import unittest
 from unittest import mock
 
-from cockpit import product, util
+from cockpit import managed_work, product, util
 from cockpit.adapters.managed import Client, patch_proof
 from cockpit.styles import evidence_limits
-from tests.test_product import fixture, page
+from tests.test_product import ID, fixture, page
 
 PATCH = '@@ -1,2 +1,2 @@\n-old\n+new\n same\n'
 
@@ -79,6 +80,42 @@ class PatchProofTests(unittest.TestCase):
         self.assertTrue(product.patch_confirmed(file))
         self.assertFalse(product.patch_confirmed({**file, 'provider_file': {'additions': 2, 'deletions': 1}}))
         self.assertFalse(product.patch_confirmed({**file, 'patch_evidence': {**file['patch_evidence'], 'complete': False}}))   # a server's False stands
+
+
+class OverlapDiscoveryTests(unittest.TestCase):
+    PRS = [{'repo': 'org/repo', 'number': 1, 'key': 'org/repo#1', 'identity': {**ID}, 'files': []},
+           {'repo': 'org/other', 'number': 2, 'key': 'org/other#2', 'identity': {**ID, 'repo': 'org/other', 'repository_url': 'https://github.com/org/other'}, 'files': []}]
+
+    def run_overlaps(self, listed):
+        def read(group, tool, **args):
+            if tool == 'list-prs':
+                return listed(args)
+            return fixture(group, tool, **args)
+        with mock.patch.object(Client, 'read', side_effect=read):
+            return managed_work.overlaps(copy.deepcopy(self.PRS), {})
+
+    def test_a_short_list_is_complete_and_says_nothing(self):
+        _, warnings = self.run_overlaps(lambda args: {'pull_requests': [{'number': 1}]})
+        self.assertEqual(warnings, [])
+
+    def test_a_full_or_continued_list_warns_only_for_its_own_repository(self):
+        full = [{'number': n} for n in range(100, 110)]
+        for name, listed in {'filled its cap': lambda a: {'pull_requests': full if a['repo'].endswith('/repo') else []},
+                             'more to read': lambda a: {'pull_requests': [], 'next_page_token': 'x'} if a['repo'].endswith('/repo') else {'pull_requests': []}}.items():
+            with self.subTest(name):
+                prs = copy.deepcopy(self.PRS)
+                with mock.patch.object(Client, 'read', side_effect=lambda g, t, **a: listed(a) if t == 'list-prs' else fixture(g, t, **a)):
+                    _, warnings = managed_work.overlaps(prs, {})
+                self.assertEqual([w for w in warnings if 'not exhaustive' in w],
+                                 ['overlaps: org/repo open discovery bounded to 10 changes; not exhaustive',
+                                  'overlaps: org/repo merged discovery bounded to 10 changes; not exhaustive'])
+                self.assertTrue(prs[0]['overlap_read_warnings'])
+                self.assertEqual(prs[1]['overlap_read_warnings'], [])   # another repository's limits aren't this PR's
+
+    def test_cut_short(self):
+        self.assertFalse(managed_work.cut_short({}, [1], 10))
+        self.assertTrue(managed_work.cut_short({'total_count': 4}, [1], 10))
+        self.assertTrue(managed_work.cut_short({'truncated': True}, [], 10))
 
 
 if __name__ == '__main__':

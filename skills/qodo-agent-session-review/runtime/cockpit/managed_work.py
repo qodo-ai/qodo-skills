@@ -23,6 +23,16 @@ def validate_identities(prs):
     return prs
 
 
+OVERLAP_ROWS = 10
+
+
+def cut_short(result, rows, limit):
+    """A list read could be missing rows: it filled its cap, or says there is more."""
+    more = any(result.get(k) for k in ('truncated', 'next_page_token', 'next_cursor', 'has_more', 'qar_operation_result_truncated'))
+    total = result.get('total_count')
+    return more or len(rows) >= limit or (isinstance(total, int) and total > len(rows))
+
+
 def _rows(result):
     for key in ('pull_requests', 'prs', 'items', 'commits', 'results'):
         if isinstance(result.get(key), list):
@@ -198,10 +208,11 @@ def overlaps(prs, cfg, session=None):
         identity = ours[0]['identity']
         for state in ('open', 'merged'):
             try:
-                result = client.read('codebase', 'list-prs', repo=identity.get('repository_url') or repo, state=state, max_results=10)
+                result = client.read('codebase', 'list-prs', repo=identity.get('repository_url') or repo, state=state, max_results=OVERLAP_ROWS)
                 rows = _rows(result)
-                warnings.append(f'overlaps: {repo} {state} discovery bounded to 10 changes; not exhaustive')
-                for row in rows[:10]:
+                if cut_short(result, rows, OVERLAP_ROWS):
+                    warnings.append(f'overlaps: {repo} {state} discovery bounded to {OVERLAP_ROWS} changes; not exhaustive')
+                for row in rows[:OVERLAP_ROWS]:
                     number = row.get('number') or row.get('pr_number')
                     if not number or (canonical, number) in own:
                         continue
@@ -213,7 +224,7 @@ def overlaps(prs, cfg, session=None):
                         warnings.append(f'overlaps: {repo}#{number} files incomplete/unknown')
                     changed = {f.get('filename') or f.get('path') for f in files['items']}
                     other = {'repo': repo, 'number': number, 'key': f'{canonical[0]}@{canonical[1]}/{repo}#{number}', 'title': row.get('title'),
-                             'url': row.get('url'), 'state': state, 'read_evidence': {'context': context, 'files': files}}
+                             'url': row.get('url') or row.get('html_url'), 'state': state, 'read_evidence': {'context': context, 'files': files}}
                     for pr in ours:
                         for f in pr['files']:
                             if f['path'] in changed:
@@ -223,7 +234,7 @@ def overlaps(prs, cfg, session=None):
                 warnings.append(f'overlaps: {repo} {state} unavailable: {e}')
     for pr in prs:
         pr['overlap_spans'] = []
-        pr['overlap_read_warnings'] = warnings
+        pr['overlap_read_warnings'] = [w for w in warnings if w.startswith(f"overlaps: {pr['repo']} ") or w.startswith(f"overlaps: {pr['repo']}#")]
     return out, warnings
 
 
