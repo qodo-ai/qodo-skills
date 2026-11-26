@@ -22,9 +22,9 @@ class MissingDataTests(unittest.TestCase):
         return json.loads(out.stdout)
 
     def helpers(self, host, err="TypeError: x is None"):
-        part = self.evidence[self.evidence.index("const WERR = "):]
+        part = self.evidence[self.evidence.index("const WERR = "):] + (util.ROOT / "app/styles/widgetdata.js").read_text()
         stubs = (f"const KIT={{host:{json.dumps(host)}}},C={{system_error:{json.dumps(err)}}},WEMPTY={{system:'No system map.'}},WIDGETS={{system:['System']}},"
-                 "esc=(s)=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'),wname=(b)=>(WIDGETS[b]||[b])[0],shortPr=(k)=>k,has=(b)=>b==='full',widgetHtml=(b)=>b==='full'?'<p>data</p>':'';")
+                 "esc=(s)=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'),wname=(b)=>(WIDGETS[b]||[b])[0],shortPr=(k)=>k,has=(b)=>b==='full',widgetHtml=(b)=>b==='full'?'<p>data</p>':'',prOn=()=>true;")
         return stubs + part
 
     def test_a_read_gap_reads_as_what_why_and_what_to_do(self):
