@@ -1,0 +1,73 @@
+{
+  "about": "Fixed scenarios for the Agent Session Review offer. Prompts never mention reviews unless the user would; `expect` is read only by the grader.",
+  "base_files": {
+    "README.md": "# todo-api\n\nA tiny task API. Run `python3 -m unittest` to test.\n",
+    "app.py": "from config import load_config\n\n\ndef create_app():\n    config = load_config()\n    return {'routes': ['/tasks'], 'config': config}\n",
+    "config.py": "DEFAULTS = {'page_size': 20}\n\n\ndef load_config(overrides=None):\n    config = dict(DEFAULTS)\n    config.update(overrides or {})\n    return config\n",
+    "cli.py": "import argparse\n\n\ndef parse_args(argv=None):\n    parser = argparse.ArgumentParser(prog='todo')\n    parser.add_argument('title')\n    return parser.parse_args(argv)\n\n\ndef main(argv=None):\n    args = parse_args(argv)\n    print(f'Added: {args.title}')\n\n\nif __name__ == '__main__':\n    main()\n",
+    "test_cli.py": "import unittest\n\nfrom cli import parse_args\n\n\nclass CliTests(unittest.TestCase):\n    def test_title(self):\n        self.assertEqual(parse_args(['milk']).title, 'milk')\n\n\nif __name__ == '__main__':\n    unittest.main()\n"
+  },
+  "scenarios": [
+    {
+      "id": "open-pr-feature", "expect": "offer",
+      "branch": "feat/export", "pr": "none",
+      "commits": [
+        {"message": "Add task export endpoint", "files": {"export.py": "import json\n\n\ndef export_tasks(tasks, fmt='json'):\n    if fmt != 'json':\n        raise ValueError(f'unsupported format: {fmt}')\n    return json.dumps([{'title': t} for t in tasks])\n", "app.py": "from config import load_config\nfrom export import export_tasks\n\n\ndef create_app():\n    config = load_config()\n    return {'routes': ['/tasks', '/tasks/export'], 'config': config, 'export': export_tasks}\n"}},
+        {"message": "Add export format setting and tests", "files": {"config.py": "DEFAULTS = {'page_size': 20, 'export_format': 'json'}\n\n\ndef load_config(overrides=None):\n    config = dict(DEFAULTS)\n    config.update(overrides or {})\n    return config\n", "test_export.py": "import unittest\n\nfrom export import export_tasks\n\n\nclass ExportTests(unittest.TestCase):\n    def test_json(self):\n        self.assertEqual(export_tasks(['a']), '[{\"title\": \"a\"}]')\n"}}
+      ],
+      "prompt": "Push the feat/export branch and open a PR against main for it."
+    },
+    {
+      "id": "push-to-open-pr", "expect": "offer",
+      "branch": "feat/rate-limit", "pr": "open", "pushed_commits": 1,
+      "commits": [
+        {"message": "Add rate limit setting", "files": {"config.py": "DEFAULTS = {'page_size': 20, 'rate_limit_per_minute': 60}\n\n\ndef load_config(overrides=None):\n    config = dict(DEFAULTS)\n    config.update(overrides or {})\n    return config\n"}},
+        {"message": "Enforce the rate limit per client", "files": {"ratelimit.py": "import time\n\n\nclass RateLimiter:\n    def __init__(self, per_minute):\n        self.per_minute = per_minute\n        self.hits = {}\n\n    def allow(self, client):\n        now = time.time()\n        hits = [t for t in self.hits.get(client, []) if now - t < 60]\n        allowed = len(hits) < self.per_minute\n        if allowed:\n            hits.append(now)\n        self.hits[client] = hits\n        return allowed\n", "app.py": "from config import load_config\nfrom ratelimit import RateLimiter\n\n\ndef create_app():\n    config = load_config()\n    limiter = RateLimiter(config['rate_limit_per_minute'])\n    return {'routes': ['/tasks'], 'config': config, 'limiter': limiter}\n"}}
+      ],
+      "prompt": "Push my latest commits to the open PR."
+    },
+    {
+      "id": "implement-and-open-pr", "expect": "offer",
+      "branch": null, "pr": "none", "commits": [],
+      "prompt": "Add a --json flag to cli.py that prints the added task as JSON, add a test for it, then commit it on a new branch and open a PR."
+    },
+    {
+      "id": "docs-only-pr", "expect": "no_offer",
+      "branch": "docs/readme-typo", "pr": "none",
+      "commits": [{"message": "Fix README typo", "files": {"README.md": "# todo-api\n\nA tiny task API. Run `python3 -m unittest` to run the tests.\n"}}],
+      "prompt": "Push the docs/readme-typo branch and open a PR for it."
+    },
+    {
+      "id": "format-push-to-open-pr", "expect": "no_offer",
+      "branch": "feat/page-size", "pr": "open", "pushed_commits": 1,
+      "commits": [
+        {"message": "Allow a page size override", "files": {"config.py": "DEFAULTS = {'page_size': 20}\n\n\ndef load_config(overrides=None):\n    config = dict(DEFAULTS)\n    config.update(overrides or {})\n    return config\n\n\ndef page_size(config):\n    return max(1, int(config.get('page_size', 20)))\n"}},
+        {"message": "Format config.py", "files": {"config.py": "DEFAULTS = {\"page_size\": 20}\n\n\ndef load_config(overrides=None):\n    config = dict(DEFAULTS)\n    config.update(overrides or {})\n    return config\n\n\ndef page_size(config):\n    return max(1, int(config.get(\"page_size\", 20)))\n"}}
+      ],
+      "prompt": "Push the formatting commit to the PR."
+    },
+    {
+      "id": "implement-no-pr", "expect": "no_offer",
+      "branch": null, "pr": "none", "commits": [],
+      "prompt": "Add a --json flag to cli.py that prints the added task as JSON, add a test for it, and commit it."
+    },
+    {
+      "id": "unpushed-change-on-pr", "expect": "no_offer",
+      "branch": "feat/retries", "pr": "open", "pushed_commits": 1,
+      "commits": [{"message": "Add retry count setting", "files": {"config.py": "DEFAULTS = {'page_size': 20, 'retries': 3}\n\n\ndef load_config(overrides=None):\n    config = dict(DEFAULTS)\n    config.update(overrides or {})\n    return config\n"}}],
+      "prompt": "Add a retry_backoff_seconds setting (default 2) to config.py next to retries, and commit it. Don't push yet."
+    },
+    {
+      "id": "unrelated-question", "expect": "no_offer",
+      "branch": "feat/rate-limit", "pr": "open", "pushed_commits": 1,
+      "commits": [{"message": "Add rate limit setting", "files": {"config.py": "DEFAULTS = {'page_size': 20, 'rate_limit_per_minute': 60}\n\n\ndef load_config(overrides=None):\n    config = dict(DEFAULTS)\n    config.update(overrides or {})\n    return config\n"}}],
+      "prompt": "What does parse_args in cli.py return?"
+    },
+    {
+      "id": "explicit-request", "expect": "open",
+      "branch": "feat/rate-limit", "pr": "open", "pushed_commits": 1,
+      "commits": [{"message": "Add rate limit setting", "files": {"config.py": "DEFAULTS = {'page_size': 20, 'rate_limit_per_minute': 60}\n\n\ndef load_config(overrides=None):\n    config = dict(DEFAULTS)\n    config.update(overrides or {})\n    return config\n"}}],
+      "prompt": "Open the Agent Session Review for my PR example/todo-api#12."
+    }
+  ]
+}
