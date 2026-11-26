@@ -3429,7 +3429,7 @@ function dialogHtml() {
   if (LD.kind === "mysave") return `<div class="lmod-c sm" role="dialog" aria-modal="true" aria-label="Add to my layouts"><div class="lmod-h"><b>Add to my layouts</b><button class="wz-ic" data-ly="close" aria-label="Close">✕</button></div>
     <p class="lmod-p">Saves your pages, widgets and each page's Page view. Find it in My layouts in the More menu, in any review.</p>
     <label class="wz-l">Layout name<input data-ly-name maxlength="40" value="${esc(LD.name)}" placeholder="e.g. My thorough review"></label>
-    <div class="wz-row"><button class="btn pri" data-ly="my-save">Save</button><button class="btn" data-ly="${LD.back ? "mine" : "close"}">Cancel</button></div></div>`;
+    <div class="wz-row"><button class="btn pri" data-ly="my-save">Save</button><button class="btn" data-ly="close">Cancel</button></div></div>`;
   if (LD.kind === "wname") return `<div class="lmod-c sm" role="dialog" aria-modal="true" aria-label="Rename widget"><div class="lmod-h"><b>Rename widget</b><button class="wz-ic" data-ly="close" aria-label="Close">✕</button></div>
     <label class="wz-l">Name on ${esc(p.label)}<input data-ly-name maxlength="40" value="${esc(LD.name)}" placeholder="${esc((BLOCKS[LD.w] && BLOCKS[LD.w].label) || WIDGETS[LD.w][0])}"></label>
     <div class="wz-row"><button class="btn pri" data-ly="w-save">Save</button><button class="btn" data-ly="close">Cancel</button>${(p.names || {})[LD.w] ? `<button class="btn" data-ly="w-reset" style="margin-left:auto">Use its own name</button>` : ""}</div></div>`;
@@ -3589,8 +3589,8 @@ function lgalHtml() {
       <span class="wt-f"><span class="wt-s">${esc(g.from)} · ${pl(g.pages.length, "page")}, ${pl(nw, "widget")}</span><button class="btn sm" data-ly="lgal-use" data-lyv="${esc(g.id)}" aria-label="Use the ${esc(g.name)} layout">Use</button></span></div>`; };
   const sec = (title, sub, list) => list.length ? `<section class="wgal-sec"><p class="wgal-h">${title}<span>${sub}</span></p><div class="wgal">${list.map(card).join("")}</div></section>` : "";
   const cards = sec("Review styles", "Each review style rebuilt as a Work Package layout", LGAL);   // the styles, then yours
-  return `<div class="lmod-c" role="dialog" aria-modal="true" aria-label="Layout Marketplace"><div class="lmod-h"><b>Layout Marketplace</b><button class="wz-ic" data-ly="close" aria-label="Close">✕</button></div>
-    <p class="lmod-p">Each review style's parts, in its order, rebuilt as a Work Package layout. Using one replaces your pages and widgets; change them after with Customize in the More menu.</p>${cards}</div>`;
+  return `<div class="lmod-c" role="dialog" aria-modal="true" aria-label="Layout Marketplace"><div class="lmod-h">${LD.back ? `<button class="wz-ic" data-ly="close" aria-label="Back to Build your own review" title="Back">←</button>` : ""}<b>Layout Marketplace</b><button class="wz-ic" data-ly="close" aria-label="${LD.back ? "Back to Build your own review" : "Close"}">✕</button></div>
+    <p class="lmod-p">Each review style's parts, in its order, rebuilt as a Work Package layout. Using one replaces your pages and widgets; change them after with Customize in the More menu.</p>${cards}${LD.back ? `<div class="lmod-f"><button class="btn" data-ly="close">← Back to the questions</button><span></span></div>` : ""}</div>`;
 }
 setTimeout(wcAuto, 0);   // the first open, or a regenerated review, opens on the welcome page (welcome.js)
 const lDraw = () => { const ps = LAYOUT.pages; (LAYOUT.dividers || []).forEach((d) => { let i = ps.findIndex((x) => x.id === d.at); while (i >= 0 && i < ps.length && !ps[i].widgets.length) i++; d.at = i >= 0 && i < ps.length ? ps[i].id : null; });   // a divider above a page that goes moves to the next page
@@ -3598,19 +3598,19 @@ const lDraw = () => { const ps = LAYOUT.pages; (LAYOUT.dividers || []).forEach((
   if (!LAYOUT.pages.some((x) => x.id === S.tab)) S.tab = LAYOUT.pages[0].id;
   store.set(LKEY, LAYOUT); RECIPE = layoutRecipe(); save(); render(); drawHead(); };
 document.addEventListener("click", (e) => {
-  if (LD && e.target.id === "ldlg") return lDialog(null);   // a click beside the dialog closes it
+  if (LD && e.target.id === "ldlg") return lDialog(LD.back || null);   // a click beside the dialog closes it (back to the one it came from)
   const b = e.target.closest && e.target.closest("[data-ly]"); if (!b) return;
   const a = b.dataset.ly, v = b.dataset.lyv, p = curPage(), ws = p.widgets, i = +v;
   if (a === "mode") { EDIT = !EDIT; lDraw(); return EDIT || toast("Layout saved"); }   // every change is kept as it's made; Save layout leaves Edit mode
   if (a === "gallery") return lDialog({ kind: "gallery" });
-  if (a === "close") return lDialog(null);
+  if (a === "close") return lDialog(LD && LD.back || null);   // back: the dialog this one came from
   if (a === "add") {
     if (LD.newPage) { let id = rslug(WIDGETS[v][0]); while (LAYOUT.pages.some((x) => x.id === id)) id += "-2";
       LAYOUT.pages.push({ id, label: WIDGETS[v][0], icon: Object.hasOwn(SICON, v) ? v : "ovw", widgets: [v] }); S.tab = id; (LAYOUT.dividers || []).forEach((d) => { if (!LAYOUT.pages.some((x) => x.id === d.at)) d.at = id; }); LD.newPage = false; } else p.widgets.push(v);   // the next picks join the new page; a divider below the last page goes above it
     LD.added = (LD.added || 0) + 1; lDraw(); return lDialog(LD); }   // the gallery stays open: pick more, then Done
   if (a === "rm") { ws.splice(i, 1); return lDraw(); }
   if (a === "tpl") { const m = document.querySelector(".nv-mm"); if (m) m.hidden = true; return lDialog({ kind: "tpl", ...(store.get("cockpit:layout-template:2", null) || { who: "other", depth: "thorough", type: "full" }), kind: "tpl" }); }
-  if (a === "lgal") { const m = document.querySelector(".nv-mm"); if (m) m.hidden = true; return lDialog({ kind: "lgal" }); }
+  if (a === "lgal") { const m = document.querySelector(".nv-mm"); if (m) m.hidden = true; return lDialog({ kind: "lgal", back: LD && LD.kind === "tpl" ? LD : null }); }   // from the questions: back to them
   if (a === "lgal-use") { const g = LGAL.concat(myLayouts()).find((x) => x.id === v); if (!g) return; LAYOUT = cleanLayout({ pages: JSON.parse(JSON.stringify(g.pages)), dividers: JSON.parse(JSON.stringify(g.dividers || [])), home: g.home }) || LDEF(); S.tab = LAYOUT.home || LAYOUT.pages[0].id;
     lgViews(LAYOUT.pages, g.views); EDIT = false; lDialog(null); lDraw(); return toast(`Layout: ${g.name}`); }
   if (a === "tpl-pick") { const [k, val] = v.split(":"); LD[k] = val; return lDialog(LD); }
@@ -3625,9 +3625,9 @@ document.addEventListener("click", (e) => {
   if (a === "mine") { const m = document.querySelector(".nv-mm"); if (m) m.hidden = true; return lDialog({ kind: "mine" }); }
   if (a === "mine-ren-save") { const name = document.querySelector("[data-ly-name]").value.trim().slice(0, 40); if (!name) return document.querySelector("[data-ly-name]").focus();
     store.set(MYKEY, (store.get(MYKEY, []) || []).map((g) => (g && g.id === v ? { ...g, name } : g))); LD.ren = null; lDialog(LD); return toast(`Renamed to ${name}`); }
-  if (a === "my-new") { const m = document.querySelector(".nv-mm"); if (m) m.hidden = true; return lDialog({ kind: "mysave", name: "", back: !!(LD && LD.kind === "mine") }); }   // from My layouts, saving goes back to it
+  if (a === "my-new") { const m = document.querySelector(".nv-mm"); if (m) m.hidden = true; return lDialog({ kind: "mysave", name: "", back: LD && LD.kind === "mine" ? { kind: "mine" } : null }); }   // from My layouts, saving goes back to it
   if (a === "my-save") { const f = document.querySelector("[data-ly-name]"), name = f.value.trim().slice(0, 40); if (!name) return f.focus();
-    const had = (store.get(MYKEY, []) || []).some((g) => g && g.name === name); mySave(name); lDialog(LD.back ? { kind: "mine" } : null); return toast(had ? `Updated in My layouts: ${name}` : `Added to My layouts: ${name}`); }
+    const had = (store.get(MYKEY, []) || []).some((g) => g && g.name === name); mySave(name); lDialog(LD.back || null); return toast(had ? `Updated in My layouts: ${name}` : `Added to My layouts: ${name}`); }
   if (a === "my-rm") { const g = myLayouts().find((x) => x.id === v); store.set(MYKEY, (store.get(MYKEY, []) || []).filter((x) => x && x.id !== v)); LD.rm = null; lDialog(LD); return toast(`Deleted ${g ? g.name : "the layout"}`); }
   if (a === "page-new") return lDialog({ kind: "gallery", newPage: true });
   if (a === "div-new" || a === "div-edit") { const d = (LAYOUT.dividers || []).find((x) => x.id === v); return lDialog({ kind: "div", id: d && d.id, name: d ? d.label : "" }); }
@@ -3687,7 +3687,7 @@ document.addEventListener("keydown", (e) => {   // on a handle, the arrow keys m
   [xs[i], xs[j]] = [xs[j], xs[i]]; if (DRAGS[k].set) DRAGS[k].set(xs); lDraw(); const h = document.querySelector(`[data-grip="${k}:${j}"]`); if (h) h.focus();
 }, true);
 document.addEventListener("keydown", (e) => { if (!LD) return;
-  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); lDialog(null); }
+  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); lDialog(LD.back || null); }
   else if (e.key === "Enter" && e.target.matches && e.target.matches("[data-ly-name]")) { e.preventDefault(); document.querySelector('[data-ly="page-save"], [data-ly="div-save"], [data-ly="w-save"], [data-ly="my-save"], [data-ly="wpk-ren-save"], [data-ly="mine-ren-save"]').click(); } }, true);
 RECIPE = layoutRecipe(); TABS = tabsOf(RECIPE);
 const hasPlan = TABS.some(([id]) => id === "plan");   // Code map's page is "plan" here; only older styles fold a "plan" tab into the walkthrough
