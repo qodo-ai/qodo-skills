@@ -1127,6 +1127,10 @@ body.nv-none .wtabs-w::after{width:calc(100vw - 40px)} @media (max-width:900px){
 .wtab:hover{color:var(--accent-text)} .wtab[aria-selected="true"]{color:var(--accent-text); border-bottom-color:var(--accent-text)}
 .wtab-c > .sbody{border-top:0}
 .wempty{margin:0; padding:18px; border:1px dashed var(--line-strong); border-radius:8px; color:var(--muted); font-size:13.5px; text-align:center}   /* a widget with nothing to show */
+.wmiss{margin:0 0 16px; padding:14px 16px; border:1px solid var(--line-strong); border-left:3px solid #E8A33D; border-radius:8px; background:var(--surface); font-size:13.5px; line-height:1.5} .wmiss p{margin:0} .wmiss b{color:var(--ink)} .wmiss-fix{margin-top:4px !important; color:var(--muted)}   /* missing or failed data: what, why, what to do */
+.wmiss-d{margin-top:8px} .wmiss-d summary{cursor:pointer; color:var(--muted); font-size:12.5px} .wmiss-d pre{margin:6px 0 0; padding:8px 10px; max-height:220px; overflow:auto; border-radius:6px; background:var(--sunk); font-size:12px; white-space:pre-wrap; word-break:break-word}   /* the raw detail, folded */
+.sbody .wmiss, .scol .wmiss:last-child{margin-bottom:0}
+body:has(#ck-notice:not([hidden])) main.wrap{padding-bottom:120px}   /* the product notice floats at the bottom: the page's end scrolls clear of it */
 .lmod-c.tpl-c{width:min(640px, 100%); height:auto; max-height:100%}   /* layout templates: a small dialog, the questions, then the preview folded */
 .tpl-qs{margin-bottom:20px} .tpl-q + .tpl-q{margin-top:16px} .tpl-qh{margin:0 0 8px; font:600 11px/1.4 var(--f-body); letter-spacing:.07em; text-transform:uppercase; color:var(--faint)}
 .tpl-os{display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px} .tpl-os.three{grid-template-columns:repeat(3, minmax(0, 1fr))} @media (max-width:560px){ .tpl-os, .tpl-os.three{grid-template-columns:1fr} }
@@ -1319,7 +1323,7 @@ body.ask-off #qfab, body.ask-off #qask, body.ask-off .askit, body.ask-off .selpo
 .ev-pr{border-top:1px solid var(--line)} .ev-pr > summary{display:flex; align-items:center; gap:8px; padding:10px 2px; cursor:pointer; list-style:none} .ev-pr > summary::-webkit-details-marker{display:none}
 .ev-t{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted)} .ev-st{flex:none; font-size:12.5px; color:var(--muted)} .ev-st.warn{color:var(--warn, #9A5B00)}
 .ev-cv{flex:none; width:7px; height:7px; border-right:1.5px solid var(--muted); border-bottom:1.5px solid var(--muted); transform:rotate(-45deg); transition:transform .15s} .ev-pr[open] .ev-cv{transform:rotate(45deg)}
-.ev-b{padding:0 2px 12px 16px; font-size:13.5px} .ev-b ul{margin:4px 0 8px; padding-left:18px} .ev-b li{margin:2px 0} .ev-b li .muted{margin-left:8px} .ev-l{margin:8px 0 2px; font-weight:600} .ev-b p{margin:4px 0} .ev-b code{font-size:12.5px}
+.ev-b{padding:0 2px 12px 16px; font-size:13.5px} .ev-b ul{margin:4px 0 8px; padding-left:18px} .ev-b li{margin:2px 0} .ev-b li .muted{margin-left:8px} .ev-why li{display:flex; flex-direction:column; gap:1px; margin:6px 0} .ev-why li span{color:var(--ink)} .ev-why .ev-fix{color:var(--muted)} .ev-l{margin:8px 0 2px; font-weight:600} .ev-b p{margin:4px 0} .ev-b code{font-size:12.5px}
 .ev-foot{margin:12px 0 0; padding-top:10px; border-top:1px solid var(--line); font-size:12.5px}
 @keyframes wpkFly{from{opacity:0; transform:translateX(-6px)}}
 /* the welcome page */

@@ -35,9 +35,10 @@ class EvidenceLimitsTests(unittest.TestCase):
         self.assertEqual(states, [['none', 'Not recorded'], ['warn', '3 gaps'], ['ok', 'Complete']])
         self.assertIn('No completeness was recorded for this PR', old_html)
         self.assertNotIn('a.py', old_html)   # not one line per file
-        self.assertIn('Patches confirmed complete: 1 of 2', new_html)
+        self.assertIn('Full patch confirmed for 1 of 2 changed files', new_html)
         self.assertIn('<code>d.py</code>', new_html)
-        self.assertIn('<b>checks</b>', new_html)
+        self.assertIn('<b>CI checks</b><span>It was read, but not confirmed complete.</span>', new_html)   # the section in words, why and what to do
+        self.assertIn('checks: truncated', new_html)   # the raw code kept in Technical details
         self.assertIn('data-ev-open', tip)
 
     def test_missing_changed_files_and_an_unconfirmed_file_list_are_gaps(self):
@@ -102,10 +103,11 @@ class EvidenceLimitsTests(unittest.TestCase):
                                       'files_missing': 0, 'files': 3, 'files_open': ['a.py'], 'files_unrecorded': 0, 'overlaps': [], 'qodo_error': ''},
                                      {'key': 'o/b#2', 'recorded': False}]})
         self.assertIn('<summary', html); self.assertIn('Fetch requests', html)
-        self.assertIn('files not read in full (partial); patches confirmed complete: 2 of 3', html)   # the list gap folds into the files section
-        self.assertIn('no completeness recorded', html)
+        self.assertIn('<span title="files: partial">files</span> wasn\'t read in full.', html)   # the raw section and status in a tooltip
+        self.assertIn('The full patch was confirmed for 2 of 3 changed files.', html); self.assertNotIn('changed-file list', html)   # the list gap folds into the files section
+        self.assertIn('collected before reads recorded whether they were complete', html)
         old = limits_block({'prs': [{'key': 'o/c#3', 'recorded': False, 'overlaps': ['o/d#4 touches a.py'], 'qodo_error': 'findings read timed out'}]})
-        self.assertIn('no completeness recorded, so no read can be confirmed complete; overlapping work: o/d#4 touches a.py; Qodo findings: findings read timed out', old)   # failures still show without records
+        self.assertIn('Use Refresh to read it again.</li><li>Couldn\'t read overlapping work: o/d#4 touches a.py</li><li>Couldn\'t read Qodo\'s findings: findings read timed out</li>', old)   # failures still show without records
         source = (util.ROOT / 'app/styles/evidence.js').read_text()
         self.assertIn('none of its reads can be confirmed complete.</p>${fails}', source)   # and in the Work Package dialog
         stubs = "const KIT={host:{limits:{prs:[{key:'o/c#3',recorded:false,sections:[],overlaps:[],qodo_error:'timed out'}]}}},esc=String,strip=String,pl=(n,w)=>n+' '+w+(n===1?'':'s');"

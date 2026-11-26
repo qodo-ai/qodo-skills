@@ -85,7 +85,7 @@ class PendingAcceptanceTests(unittest.TestCase):
             verdict=approval(data,'low');self.assertEqual(verdict['result'],'human review');self.assertNotIn('Qodo reviewed every PR.',verdict['reasons'])
             self.assertTrue(all(not p['product_evidence']['quality_complete'] for p in product.project_data(data)['prs']))
             from cockpit.styles import render
-            self.assertIn('Work package collection incomplete',render('package',sd,data=data))
+            html=render('package',sd,data=data);self.assertIn('"collection_gap"',html);self.assertNotIn('</title><div role="status"',html)   # drawn above each page, never before <body> under the nav
             original=(sd/'review-data.json').read_bytes();(sd/'events.jsonl').write_text('{"type":"note","note_id":"n","pr":"org/repo#1","text":"keep"}\n')
             calls=[]
             with mock.patch('cockpit.adapters.managed.MAX_OPERATION_CALLS',18),mock.patch('subprocess.run',side_effect=run):
