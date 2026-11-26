@@ -100,7 +100,9 @@ def evidence_limits(data: dict) -> dict:
         listed = pr.get('files_complete', ((read.get('sections') or {}).get('files') or {}).get('complete'))
         prs.append({'key': pr.get('key', ''), 'title': pr.get('title', ''), 'recorded': bool(read) or any(f.get('patch_evidence') for f in files),
                     'files_list_complete': listed is True, 'files_missing': max(0, int(pr.get('files_missing') or 0)),
-                    'sections': [{'name': k, 'status': str(v.get('status') or ''), 'complete': v.get('complete') is True} for k, v in (read.get('sections') or {}).items()],
+                    'sections': [{'name': k, 'status': str(v.get('status') or ''), 'complete': v.get('complete') is True,
+                                  **({'capability': True, 'note': str(v.get('note') or '')} if v.get('status') == 'permission_limited' else {})}   # a permission Qodo's access lacks
+                                 for k, v in (read.get('sections') or {}).items()],
                     'files': len(files), 'files_open': [f.get('path', '') for f in files if f.get('patch_evidence') and not done(f)],
                     'files_unrecorded': sum(1 for f in files if not f.get('patch_evidence')),
                     'files_counted': sum(1 for f in files if f.get('patch_evidence') and done(f) and not all(isinstance(x, dict) and x.get('patch_complete') is True for x in f['patch_evidence'].get('items') or [])),   # proved by line counts, not by the server
@@ -115,7 +117,8 @@ def limits_block(lim: dict) -> str:
         if not p['recorded']:
             gaps = ['no completeness recorded, so no read can be confirmed complete']
         else:
-            gaps = [f"{s['name']} not read in full ({s['status'] or 'unknown'})" for s in p['sections'] if not s['complete']]
+            gaps = [f"{s['name']} not readable with Qodo's access (permission, not a read failure)" if s.get('capability') else
+                    f"{s['name']} not read in full ({s['status'] or 'unknown'})" for s in p['sections'] if not s['complete']]
             if not p['files_list_complete'] and not any(s['name'] == 'files' and not s['complete'] for s in p['sections']):
                 gaps.append('changed-file list not confirmed complete')
             if p['files_missing']:

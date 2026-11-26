@@ -286,11 +286,11 @@ class CheckpointFixTests(unittest.TestCase):
             else: out=fixture(group,tool,**params)
             return subprocess.CompletedProcess(argv,0,json.dumps(out),'')
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ,{'REVIEW_COCKPIT_PRODUCT':'1','REVIEW_COCKPIT_QODO':'qodo'}), mock.patch.object(c,'SESSIONS',Path(tmp)), mock.patch('subprocess.run',side_effect=run), mock.patch.object(qodo_cli,'fetch',real_fetch):
-            budget=ReadBudget(max_calls=18,seconds=180)
+            budget=ReadBudget(max_calls=17,seconds=180)
             with read_operation(budget):
                 _,sd=managed_work.collect(['org/repo#1'],None,c.load_config())
             data=json.loads((sd/'review-data.json').read_text())
-            self.assertLessEqual(len(calls),18)
+            self.assertLessEqual(len(calls),17)
             self.assertEqual(len(calls),budget.calls)
             self.assertIn('findings',calls); self.assertIn('for-pr',calls); self.assertIn('list-prs',calls)
             self.assertTrue(data['managed_read_budget']['exhausted'])

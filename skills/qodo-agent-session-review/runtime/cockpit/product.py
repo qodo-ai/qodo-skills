@@ -126,6 +126,8 @@ def project_pr(pr):
     sections = (pr.get('read_evidence') or {}).get('sections') or {}
     known = lambda kinds: all((sections.get(k) or {}).get('complete') is True for k in kinds)
     ci = known(('checks', 'statuses'))
+    ci_gaps = [{'section': k, 'kind': 'capability' if (sections.get(k) or {}).get('status') == 'permission_limited' else 'read',
+                'status': (sections.get(k) or {}).get('status')} for k in ('checks', 'statuses') if (sections.get(k) or {}).get('complete') is not True]
     scans = []
     for scan in pr.get('scans') or []:
         observed = scan.get('observed_status', scan.get('status'))
@@ -138,7 +140,7 @@ def project_pr(pr):
     patches = patch_proof['complete']
     complete = not pr.get('collection_incomplete') and patches and review and ci and known(('comments', 'inline_comments', 'annotations')) and all(s['authoritative'] for s in scans)
     return presentation_links({**pr, 'product': True, 'scans': scans, 'findings': [project_finding(pr, f) for f in pr.get('findings', [])],
-            'product_evidence': {'qodo_complete': review, 'ci_complete': ci, 'patches_complete': patches, 'patches_reason': patch_proof['reason'], 'quality_complete': complete}})
+            'product_evidence': {'qodo_complete': review, 'ci_complete': ci, 'ci_gaps': ci_gaps, 'patches_complete': patches, 'patches_reason': patch_proof['reason'], 'quality_complete': complete}})
 
 
 def project_data(data):

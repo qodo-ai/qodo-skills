@@ -20,6 +20,7 @@ from urllib.parse import urlsplit
 
 MAX_PAGES = 20
 MAX_PATCHES = 100
+MAX_ANNOTATION_CHECKS = 50   # check runs whose annotations one change reads; more marks the section bounded
 MAX_OPERATION_CALLS = None   # no cap on managed reads per operation: a multi-PR package reads in full
 MAX_OPERATION_SECONDS = None   # no total time limit either; each read still has its own timeout
 READ_TIMEOUT_SECONDS = 120
@@ -163,6 +164,9 @@ def decode_result(result, group, tool):
         metadata = (err.get('metadata') or {}) if isinstance(err, dict) else {}
         if 'RATE-LIMIT' in code.upper() or 'RATE_LIMIT' in code.upper():
             raise RateLimited(f'{group}/{tool}: {code}', reset_wait(metadata))
+        provider_refused = str(metadata.get('upstream_stage') or '').endswith('_to_provider') and str(metadata.get('upstream_status')) in ('401', '403')
+        if provider_refused and code.upper() not in ('MT-AUTH-MISSING', 'MT-AUTH-EXPIRED', 'MT-AUTH-INVALID'):   # the provider refused Qodo's app (MT-AUTH-FORBIDDEN): this read only
+            raise ScopedPermissionDenied(f'{group}/{tool}: provider permission limited ({metadata["upstream_status"]}); no retry or fallback')
         if code.upper().startswith('MT-AUTH-'):
             raise PermissionDenied(f'{group}/{tool}: {code}; owner action required')
         if str(metadata.get('upstream_status')) in ('401', '403'):
@@ -283,6 +287,30 @@ class Client:
             seen.add(cursor)
         return {'items': items, 'pages': pages, 'complete': False, 'status': 'bounded', 'next_cursor': cursor}
 
+    def annotations(self, identity, number, revision, checks):
+        """Every check run's annotations, read per check (kind=annotations requires check_id). A check reporting
+        annotations_count 0 has none to read; complete only when the checks list and every read are."""
+        items, reads, status = [], [], None if checks.get('complete') is True else (checks.get('status') or 'unknown')
+        for check in checks.get('items') or []:
+            if (check.get('output') or {}).get('annotations_count') == 0:
+                continue
+            if check.get('id') in (None, ''):
+                status = status or 'malformed'
+                continue
+            if len(reads) >= MAX_ANNOTATION_CHECKS:
+                status = status or 'bounded'
+                break
+            read = self.pages(identity, 'annotations', number, revision, check_id=str(check['id']))
+            reads.append({**read, 'check_id': str(check['id']), 'check': check.get('name')})
+            app = check.get('app')
+            items += [{**a, 'check': check.get('name'), 'app': app.get('slug') if isinstance(app, dict) else app,
+                       'url': a.get('url') or check.get('html_url') or check.get('details_url'), 'line': a.get('start_line', a.get('line')),
+                       'level': a.get('annotation_level', a.get('level')), 'title': a.get('title') or '', 'message': a.get('message') or ''}
+                      for a in read['items']]
+            if read.get('complete') is not True:
+                status = status or (read.get('status') if read.get('status') != 'observed' else 'unknown')
+        return {'items': items, 'complete': status is None, 'status': status or 'observed', 'basis': 'per_check_run', 'reads': reads}
+
     def change(self, repo, number, host=None, identity=None):
         from ..collect import parse_diff
         identity = identity or self.identity(repo, host)
@@ -296,8 +324,10 @@ class Client:
         for kind in ('files', 'comments', 'inline_comments', 'reviews', 'threads', 'checks', 'statuses', 'annotations', 'readiness', 'history'):
             if (caps.get('review_reads') or {}).get(kind) is not True:
                 evidence[kind] = {'items': [], 'complete': None, 'status': 'unavailable', 'capability': (caps.get('review_reads') or {}).get(kind)}
+            elif kind == 'annotations':   # annotations belong to one check run each: the read needs its check_id
+                evidence[kind] = self.annotations(identity, number, revision, evidence['checks'])
             else:
-                evidence[kind] = self.pages(identity, kind, number, revision)
+                evidence[kind] = capability_gap(self.pages(identity, kind, number, revision), kind, identity)
         files = []
         for index, f in enumerate(evidence['files']['items']):
             path = next(f[k] for k in ('filename', 'path', 'filepath') if isinstance(f.get(k), str) and f[k].strip())
@@ -341,6 +371,20 @@ class Client:
                 'read_evidence': {'capabilities': caps, 'context': context, 'sections': evidence},
                 'review_decision_complete': decision_known, **human}
 
+
+
+PROVIDER_NAMES = {'github': 'GitHub', 'gitlab': 'GitLab', 'azure_devops': 'Azure DevOps', 'bitbucket': 'Bitbucket',
+                  'bitbucket_server': 'Bitbucket Server', 'gerrit': 'Gerrit'}
+READ_NAMES = {'statuses': 'commit statuses', 'checks': 'check runs', 'inline_comments': 'inline comments'}
+
+
+def capability_gap(section, kind, identity):
+    """A provider 403/401 on a read is a permission Qodo's app lacks, not unreliable data: re-reading can't fix it."""
+    if section.get('status') != 'permission_limited':
+        return section
+    host = PROVIDER_NAMES.get(str(identity.get('provider') or ''), 'the Git provider')
+    return {**section, 'gap': 'capability', 'note': f"Qodo's {host} app can't read {READ_NAMES.get(kind, kind.replace('_', ' '))} "
+            '(the provider refused the read); re-reading won\'t change this. A repository admin can grant the permission.'}
 
 
 def patch_proof(patch, provider_file):

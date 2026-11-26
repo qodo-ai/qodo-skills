@@ -6,9 +6,9 @@ import unittest
 from unittest import mock
 
 from cockpit import managed_work, product, util
-from cockpit.adapters.managed import Client, patch_proof
+from cockpit.adapters.managed import Client, PermissionDenied, patch_proof
 from cockpit.styles import evidence_limits
-from tests.test_product import ID, fixture, page
+from tests.test_product import ID, REV, fixture, page
 
 PATCH = '@@ -1,2 +1,2 @@\n-old\n+new\n same\n'
 
@@ -116,6 +116,84 @@ class OverlapDiscoveryTests(unittest.TestCase):
         self.assertFalse(managed_work.cut_short({}, [1], 10))
         self.assertTrue(managed_work.cut_short({'total_count': 4}, [1], 10))
         self.assertTrue(managed_work.cut_short({'truncated': True}, [], 10))
+
+
+FORBIDDEN = {'error': {'code': 'MT-AUTH-FORBIDDEN', 'metadata': {'upstream_stage': 'litegit_to_provider', 'upstream_status': 403, 'upstream_code': 'PROVIDER_FORBIDDEN'}}}
+
+
+class StatusesAndAnnotationsTests(unittest.TestCase):
+    def test_a_provider_refusal_is_a_capability_gap_for_that_read_only(self):
+        with mock.patch('subprocess.run', return_value=subprocess.CompletedProcess([], 1, json.dumps(FORBIDDEN), '')) as run:
+            result = Client('qodo').pages(ID, 'statuses', 1, REV)
+        self.assertEqual((run.call_count, result['status'], result['complete']), (1, 'permission_limited', False))
+        for code in ('MT-AUTH-MISSING', 'MT-AUTH-EXPIRED'):   # the caller's own credentials still stop everything
+            error = {'error': {**FORBIDDEN['error'], 'code': code}}
+            with mock.patch('subprocess.run', return_value=subprocess.CompletedProcess([], 1, json.dumps(error), '')):
+                with self.assertRaises(PermissionDenied):
+                    Client('qodo').pages(ID, 'files', 1, REV)
+
+    def change(self, statuses=None, checks=None, annotations=None):
+        calls = []
+        def read(group, tool, **args):
+            if tool == 'read-review-data':
+                calls.append((args['kind'], args.get('check_id')))
+                if args['kind'] == 'statuses' and statuses:
+                    statuses()
+                if args['kind'] == 'checks' and checks is not None:
+                    return checks
+                if args['kind'] == 'annotations':
+                    return annotations(args) if annotations else page()
+                if args['kind'] == 'files':   # a patch this change proves, so the only gaps are the ones under test
+                    return page([{'filename': 'a.py', 'additions': 1, 'deletions': 1, 'patch_available': True}])
+                if args['kind'] == 'patch':
+                    return page([chunk(PATCH)], complete=None)
+            return fixture(group, tool, **args)
+        with mock.patch.object(Client, 'read', side_effect=read):
+            return Client().change('org/repo', 1), calls
+
+    def test_statuses_refused_by_the_provider_show_as_a_capability_gap(self):
+        from cockpit.adapters.managed import ScopedPermissionDenied
+        def refuse():
+            raise ScopedPermissionDenied('codebase/read-review-data: provider permission limited (403); no retry or fallback')
+        pr, _ = self.change(statuses=refuse)
+        section = pr['read_evidence']['sections']['statuses']
+        self.assertEqual((section['status'], section['gap']), ('permission_limited', 'capability'))
+        self.assertIn("Qodo's GitHub app can't read commit statuses", section['note'])
+        evidence = product.project_pr(pr)['product_evidence']
+        self.assertFalse(evidence['ci_complete'])   # CI stays unknown: a commit status Qodo can't see could be failing
+        self.assertEqual(evidence['ci_gaps'], [{'section': 'statuses', 'kind': 'capability', 'status': 'permission_limited'}])
+        limits = evidence_limits({'prs': [pr]})
+        row = limits['prs'][0]
+        self.assertEqual([s['name'] for s in row['sections'] if s.get('capability')], ['statuses'])
+        state, summary, html = render_evidence(limits, '[evState(EVL.prs[0]), evSummary(), evPr(EVL.prs[0])]')
+        self.assertEqual(state, ['warn', '1 not readable'])
+        self.assertEqual(summary[1], "Complete except what Qodo's access can't read")
+        self.assertIn("Not readable with Qodo's access", html)
+        self.assertNotIn('Sections not read in full', html)
+
+    def test_annotations_are_read_per_check_run_with_its_check_id(self):
+        checks = page([{'id': '11', 'name': 'lint', 'html_url': 'https://ci/11', 'output': {'annotations_count': 1}},
+                       {'id': '12', 'name': 'build', 'output': {'annotations_count': 0}}])
+        def annotations(args):
+            return page([{'path': 'a.py', 'start_line': 3, 'end_line': 4, 'level': 'warning', 'message': 'unused'}])
+        pr, calls = self.change(checks=checks, annotations=annotations)
+        self.assertEqual([c for c in calls if c[0] == 'annotations'], [('annotations', '11')])   # none read for a check with no annotations
+        section = pr['read_evidence']['sections']['annotations']
+        self.assertEqual((section['complete'], section['status'], section['basis']), (True, 'observed', 'per_check_run'))
+        self.assertEqual(pr['_annotations'][0] | {}, {'path': 'a.py', 'start_line': 3, 'end_line': 4, 'level': 'warning', 'message': 'unused',
+                                                       'check': 'lint', 'app': None, 'url': 'https://ci/11', 'line': 3, 'title': ''})
+
+    def test_annotations_are_incomplete_when_checks_or_a_check_read_are(self):
+        one = page([{'id': '11', 'name': 'lint'}])
+        for name, checks, annotations, status in (
+                ('checks list not complete', page([{'id': '11', 'name': 'lint'}], complete=None), None, 'observed'),
+                ('a check read cut short', one, lambda a: page([], complete=False, next_cursor=None), 'unknown'),
+                ('a check without an id', page([{'name': 'lint'}]), None, 'malformed')):
+            with self.subTest(name):
+                pr, _ = self.change(checks=checks, annotations=annotations)
+                section = pr['read_evidence']['sections']['annotations']
+                self.assertFalse(section['complete'])
+                self.assertEqual(section['status'], status)
 
 
 if __name__ == '__main__':
