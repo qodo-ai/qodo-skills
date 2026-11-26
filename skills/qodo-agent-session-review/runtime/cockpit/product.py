@@ -89,6 +89,17 @@ def presentation_links(value):
     return value
 
 
+def patch_confirmed(file):
+    """A file's patch counts as read in full when the server proved every item complete, or when it left them
+    unknown and the patch proves itself (managed.patch_proof: full byte coverage and matching +/- line counts)."""
+    from .adapters.managed import patch_proof
+    patch = file.get('patch_evidence') or {}
+    items = patch.get('items') or []
+    if patch.get('complete') is True and items and (patch.get('proof') or all(isinstance(i, dict) and i.get('patch_complete') is True for i in items)):
+        return True
+    return patch.get('complete') is None and patch_proof(patch, file.get('provider_file') or file) is not None   # a package saved before the proof was recorded
+
+
 def local_patch_evidence(pr):
     """Local collection quality, independent of Qodo's authoritative review run."""
     files = ((pr.get('read_evidence') or {}).get('sections') or {}).get('files') or {}
@@ -96,11 +107,7 @@ def local_patch_evidence(pr):
         return {'complete':False, 'reason':'Changed-file list completeness is unknown.'}
     if pr.get('files_missing', 0) > 0:
         return {'complete':False, 'reason':f"{pr['files_missing']} known changed files are missing."}
-    missing = []
-    for file in pr.get('files', []):
-        patch = file.get('patch_evidence') or {}
-        if patch.get('complete') is not True or not patch.get('items') or not all(item.get('patch_complete') is True for item in patch['items']):
-            missing.append(file.get('path') or 'unknown file')
+    missing = [file.get('path') or 'unknown file' for file in pr.get('files', []) if not patch_confirmed(file)]
     if missing:
         return {'complete':False, 'reason':'Patch evidence is missing or incomplete for ' + ', '.join(missing) + '.'}
     return {'complete':True, 'reason':None}

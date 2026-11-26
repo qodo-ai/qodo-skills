@@ -303,8 +303,8 @@ class Client:
             path = next(f[k] for k in ('filename', 'path', 'filepath') if isinstance(f.get(k), str) and f[k].strip())
             patch = {'items': [], 'complete': None, 'status': 'unavailable'}
             if index < MAX_PATCHES and (caps.get('review_reads') or {}).get('patch') is True and f.get('patch_available') is not False:
-                patch = self.pages(identity, 'patch', number, revision, path=path)
-            text = ''.join(x.get('patch') or x.get('content') or '' for x in patch['items'] if isinstance(x, dict))
+                patch = prove_patch(self.pages(identity, 'patch', number, revision, path=path), f)
+            text =''.join(x.get('patch') or x.get('content') or '' for x in patch['items'] if isinstance(x, dict))
             files.append({'path': path, 'previous': f.get('previous_filepath') or f.get('previous_filename'),
                           'additions': f.get('additions', 0), 'deletions': f.get('deletions', 0),
                           'hunks': parse_diff('+++ b/' + path + '\n' + text, deleted_path=path).get(path, []), 'patch_evidence': patch, 'provider_file': f})
@@ -341,6 +341,46 @@ class Client:
                 'read_evidence': {'capabilities': caps, 'context': context, 'sections': evidence},
                 'review_decision_complete': decision_known, **human}
 
+
+
+def patch_proof(patch, provider_file):
+    """How a fully read patch is proved complete when the server leaves it unknown: every page read, the chunks
+    cover the available bytes from 0 with no gap, and the +/- lines equal the changed-file list's additions/deletions
+    (a provider-truncated patch has fewer). None when that can't be shown; never overrides a server's False."""
+    items = patch.get('items') or []
+    if patch.get('status') != 'observed' or patch.get('next_cursor') or patch.get('complete') is False or not items:
+        return None
+    adds, dels = (provider_file or {}).get('additions'), (provider_file or {}).get('deletions')
+    if not all(isinstance(n, int) and not isinstance(n, bool) for n in (adds, dels)):
+        return None
+    offset, total = 0, None
+    for item in sorted(items, key=lambda x: x.get('offset_bytes') if isinstance(x, dict) and isinstance(x.get('offset_bytes'), int) else -1):
+        text = item.get('patch') if isinstance(item, dict) else None
+        if not isinstance(text, str) or item.get('available_text_complete') is not True or item.get('offset_bytes') != offset:
+            return None
+        offset += len(text.encode('utf-8'))
+        total = item.get('total_available_bytes', total)
+    if total != offset:
+        return None
+    text = ''.join(x['patch'] for x in sorted(items, key=lambda x: x['offset_bytes']))
+    lines = text.split('\n')
+    start = next((i for i, line in enumerate(lines) if line.startswith('@@')), None)
+    if start is None:
+        return None
+    plus = sum(1 for line in lines[start:] if line.startswith('+'))
+    minus = sum(1 for line in lines[start:] if line.startswith('-'))
+    if (plus, minus) != (adds, dels):
+        return None
+    return {'method': 'line_counts', 'additions': plus, 'deletions': minus, 'bytes': total, 'chunks': len(items)}
+
+
+def prove_patch(patch, provider_file):
+    """Record the local proof on a patch the server left unknown (complete: None)."""
+    if patch.get('complete') is None:
+        proof = patch_proof(patch, provider_file)
+        if proof:
+            return {**patch, 'complete': True, 'proof': proof}
+    return patch
 
 
 def human_review_decision(reviews, head):

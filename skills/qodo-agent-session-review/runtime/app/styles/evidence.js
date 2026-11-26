@@ -37,7 +37,8 @@ function evPr(p) {   // one PR in the dialog: folded unless it has gaps
     p.files_missing && `<p class="ev-l">Missing changed files</p><p>${pl(p.files_missing, "changed file")} the PR reports ${p.files_missing === 1 ? "isn't" : "aren't"} in the review.</p>`,
     (p.files_open.length || p.files_unrecorded) && `<p class="ev-l">Patches confirmed complete: ${sure} of ${p.files}</p>${p.files_open.length ? `<ul>${p.files_open.map((f) => `<li><code>${esc(f)}</code></li>`).join("")}</ul>` : ""}${p.files_unrecorded ? `<p class="muted">${pl(p.files_unrecorded, "file")} with no completeness recorded.</p>` : ""}`,
     fails].filter(Boolean).join("") || `<p class="muted">Every section and patch was read in full.</p>`;
-  return `<details class="ev-pr"${tone === "warn" ? " open" : ""}><summary><i class="ev-dot ${tone}"></i><b>${esc(p.key)}</b><span class="ev-t">${esc(strip(p.title))}</span><span class="ev-st ${tone}">${esc(st)}</span><span class="ev-cv" aria-hidden="true"></span></summary><div class="ev-b">${body}</div></details>`;
+  const counted = p.recorded && p.files_counted ? `<p class="muted">${p.files_counted === 1 ? "1 patch was" : p.files_counted + " patches were"} proved complete here: every chunk was read and the added and removed lines match the PR's file list.</p>` : "";
+  return `<details class="ev-pr"${tone === "warn" ? " open" : ""}><summary><i class="ev-dot ${tone}"></i><b>${esc(p.key)}</b><span class="ev-t">${esc(strip(p.title))}</span><span class="ev-st ${tone}">${esc(st)}</span><span class="ev-cv" aria-hidden="true"></span></summary><div class="ev-b">${body}${counted}</div></details>`;
 }
 function evCommits() {   // the PRs' read commits, by repo, and any new commits since; a dialog like the evidence limits
   let m = document.getElementById("evm"); if (!m) { m = document.createElement("div"); m.id = "evm"; m.className = "lmod"; document.body.appendChild(m); }

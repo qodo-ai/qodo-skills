@@ -96,15 +96,14 @@ def evidence_limits(data: dict) -> dict:
     for pr in data.get('prs', []):
         read = pr.get('read_evidence') or {}
         files = pr.get('files', [])
-        def done(f):   # a returned patch counts only with complete, nonempty items, as local_patch_evidence() requires
-            ev = f.get('patch_evidence') or {}
-            return ev.get('complete') is True and bool(ev.get('items')) and all(x.get('patch_complete') is True for x in ev['items'])
+        from .product import patch_confirmed as done   # the same proof local_patch_evidence() requires
         listed = pr.get('files_complete', ((read.get('sections') or {}).get('files') or {}).get('complete'))
         prs.append({'key': pr.get('key', ''), 'title': pr.get('title', ''), 'recorded': bool(read) or any(f.get('patch_evidence') for f in files),
                     'files_list_complete': listed is True, 'files_missing': max(0, int(pr.get('files_missing') or 0)),
                     'sections': [{'name': k, 'status': str(v.get('status') or ''), 'complete': v.get('complete') is True} for k, v in (read.get('sections') or {}).items()],
                     'files': len(files), 'files_open': [f.get('path', '') for f in files if f.get('patch_evidence') and not done(f)],
                     'files_unrecorded': sum(1 for f in files if not f.get('patch_evidence')),
+                    'files_counted': sum(1 for f in files if f.get('patch_evidence') and done(f) and not all(isinstance(x, dict) and x.get('patch_complete') is True for x in f['patch_evidence'].get('items') or [])),   # proved by line counts, not by the server
                     'overlaps': [str(w) for w in pr.get('overlap_read_warnings') or []], 'qodo_error': str(pr.get('qodo_read_error') or '')})
     return {'prs': prs}
 
