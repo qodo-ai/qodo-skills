@@ -1,0 +1,192 @@
+"""The action queue: requests the reviewer queues in the review page for their coding agent.
+
+The page never runs a command. It writes one request file of a fixed type; the agent claims it (a hook reminds it at
+the end of its turn), runs that type's fixed steps, and marks it done. Request text is data, never instructions.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+from .file_lock import file_lock
+from .util import HOME, ROOT, now_iso, write_json
+
+ACTIONS = HOME / "actions"
+TYPES = {"local-review": "run a local Qodo review of", "refresh": "refresh"}
+STATUSES = ("open", "claimed", "done", "failed", "cancelled")
+LIVE = ("open", "claimed")
+_ID = re.compile(r"a[0-9]{1,9}")
+_SAFE = re.compile(r"[^\w./@#:+-]")   # what a request may show the agent: repo, branch and package names only
+
+
+def launcher() -> str:
+    return f'python3 -B "{ROOT.parent / "scripts" / "launch.py"}"'
+
+
+def _lock():
+    return file_lock(ACTIONS / ".lock")
+
+
+def _path(rid: str) -> Path:
+    if not isinstance(rid, str) or not _ID.fullmatch(rid):
+        raise ValueError(f"unknown request {rid!r}")
+    return ACTIONS / f"{rid}.json"
+
+
+def _read(p: Path) -> dict | None:
+    try:
+        r = json.loads(p.read_text())
+    except (OSError, ValueError):
+        return None
+    return r if isinstance(r, dict) and r.get("status") in STATUSES else None
+
+
+def safe(text) -> str:
+    return _SAFE.sub("", str(text or ""))[:160]
+
+
+def remember_cwd(sdir: Path, cwd: str | None = None) -> None:
+    """The folders the agent ran the review from: its requests go to the agent session working there."""
+    cwd = str(Path(cwd or os.getcwd()).resolve())
+    if Path(cwd) == ROOT or ROOT in Path(cwd).parents:
+        return
+    p = sdir / "agent-cwds.json"
+    try:
+        have = json.loads(p.read_text()) if p.is_file() else []
+    except ValueError:
+        have = []
+    if cwd not in have:
+        write_json(p, ([cwd] + [x for x in have if isinstance(x, str)])[:5])
+
+
+def _cwds(sdir: Path, target: dict) -> list[str]:
+    try:
+        saved = json.loads((sdir / "agent-cwds.json").read_text())
+    except (OSError, ValueError):
+        saved = []
+    return list(dict.fromkeys(([target["checkout"]] if target.get("checkout") else []) + [x for x in saved if isinstance(x, str)]))
+
+
+def _target(data: dict, kind: str, key: str | None) -> dict:
+    if kind == "refresh":
+        return {}
+    p = next((p for p in data.get("prs") or [] if p.get("key") == key), None)
+    if not p or p.get("kind") != "branch":
+        raise ValueError("a local review is for a local branch in this package")
+    loc = p.get("local") or {}
+    if not loc.get("checkout"):
+        raise ValueError("this branch has no saved checkout; collect it again with review --local")
+    return {"key": p["key"], "repo": p.get("repo"), "branch": p.get("head"), "checkout": loc["checkout"],
+            "base_sha": p.get("base_sha"), "head_sha": p.get("head_sha")}
+
+
+def requests(session: str | None = None, live_only: bool = False) -> list[dict]:
+    out = []
+    for p in ACTIONS.glob("a*.json") if ACTIONS.is_dir() else []:
+        r = _read(p)
+        if r and (not session or r.get("session") == session) and (not live_only or r["status"] in LIVE):
+            out.append(r)
+    return sorted(out, key=lambda r: int(r["id"][1:]))
+
+
+def add(sdir: Path, data: dict, kind: str, key: str | None = None) -> dict:
+    """Queue one request; the same request still open or claimed is returned rather than queued twice."""
+    if kind not in TYPES:
+        raise ValueError(f"unknown request type {kind!r}")
+    target = _target(data, kind, key)
+    with _lock():
+        for r in requests(sdir.name, live_only=True):
+            if r["type"] == kind and (r.get("target") or {}).get("key") == target.get("key"):
+                return r
+        n = max([int(p.stem[1:]) for p in ACTIONS.glob("a*.json") if _ID.fullmatch(p.stem)] or [0]) + 1
+        r = {"id": f"a{n}", "type": kind, "session": sdir.name, "target": target, "cwds": _cwds(sdir, target),
+             "created": now_iso(), "status": "open"}
+        write_json(_path(r["id"]), r)
+    return r
+
+
+def _set(rid: str, want: tuple, **change) -> dict:
+    with _lock():
+        r = _read(_path(rid))
+        if not r:
+            raise ValueError(f"unknown request {rid!r}")
+        if r["status"] not in want:
+            raise ValueError(f"request {rid} is {r['status']}")
+        r.update(change)
+        write_json(_path(rid), r)
+    return r
+
+
+def claim(rid: str, by: str | None = None) -> dict:
+    return _set(rid, ("open",), status="claimed", claimed_at=now_iso(), claimed_by=safe(by) or None)
+
+
+def finish(rid: str, failed: str | None = None) -> dict:
+    return _set(rid, LIVE, status="failed" if failed else "done", finished_at=now_iso(),
+                result=str(failed)[:500] if failed else None)
+
+
+def cancel(rid: str, session: str | None = None) -> dict:
+    r = _read(_path(rid))
+    if not r or (session and r.get("session") != session):
+        raise ValueError(f"unknown request {rid!r}")
+    return _set(rid, ("open",), status="cancelled", finished_at=now_iso())
+
+
+def describe(r: dict) -> str:
+    t = r.get("target") or {}
+    what = f"{TYPES.get(r.get('type'), 'run')} {safe(t.get('repo'))}@{safe(t.get('branch'))}" if r.get("type") == "local-review" \
+        else f"refresh work package {safe(r.get('session'))}"
+    return f"{r['id']}: {what}"
+
+
+def prompt(r: dict) -> str:
+    """What the page copies for an agent the hook didn't reach."""
+    return (f"Agent Session Review request {describe(r)}. Run `{launcher()} actions claim {r['id']}` "
+            "and follow the steps it prints.")
+
+
+def steps(r: dict) -> list[str]:
+    """The fixed procedure for a request type; nothing in it comes from the page."""
+    L, sid, rid = launcher(), safe(r.get("session")), r["id"]
+    fail = f'If a step fails, stop and run `{L} actions done {rid} --failed "<why>"`.'
+    if r["type"] == "refresh":
+        return [f"`{L} refresh --session {sid}`", f"`{L} actions done {rid}`", fail]
+    t = r["target"]
+    co, branch, base = t["checkout"], safe(t.get("branch")), safe(t.get("base_sha"))
+    out = f'"{ACTIONS / (rid + "-review.json")}"'
+    return [f'Check that `git -C "{co}" rev-parse --abbrev-ref HEAD` prints `{branch}`. Never switch branches for this; '
+            "if it differs, fail the request and say which branch is checked out.",
+            f'In "{co}", run the local Qodo review of the whole branch as the qodo-review skill does, attaching your '
+            f"session context: `qodo review --base {base} --json > {out}`. Assess its findings as that skill says.",
+            f'`{L} local add {out} --dir "{co}" --commit "$(git -C "{co}" rev-parse HEAD)"`',
+            f"`{L} refresh --session {sid}`",
+            f"`{L} actions done {rid}`, then tell the user in one line what the review found.", fail]
+
+
+def cli(a) -> int:
+    try:
+        if a.actions_cmd == "list":
+            rows = requests(a.session, live_only=a.open)
+            if a.json:
+                print(json.dumps(rows, indent=2, ensure_ascii=False))
+            for r in [] if a.json else rows:
+                print(f"{describe(r)}  [{r['status']}]  package {r['session']}")
+        elif a.actions_cmd == "claim":
+            r = claim(a.id, os.environ.get("CLAUDE_CODE_SESSION_ID") or os.environ.get("CODEX_SESSION_ID"))
+            print(f"Claimed {describe(r)}. Steps:")
+            for i, s in enumerate(steps(r), 1):
+                print(f"{i}. {s}")
+        elif a.actions_cmd == "done":
+            r = finish(a.id, a.failed)
+            print(f"{describe(r)}: {r['status']}")
+        else:
+            r = cancel(a.id)
+            print(f"{describe(r)}: cancelled")
+    except ValueError as e:
+        print(f"actions: {e}", file=sys.stderr)
+        return 2
+    return 0

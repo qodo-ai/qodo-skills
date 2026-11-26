@@ -354,6 +354,9 @@ class Handler(SimpleHTTPRequestHandler):
                                "url": None if k != APP and missing_content(k, data) else "/index.html" if k == APP else f"/s/{k}"}
                                for k, v in STYLES.items() if v["ready"]],
                                "recipes": _saved_recipes()})
+        if self.path == "/api/actions":   # this package's requests for the coding agent, and the prompt to copy for each
+            from . import actions as A
+            return self._json({"requests": [{**r, "prompt": A.prompt(r)} for r in A.requests(self.sdir.name)]})
         if self.path == "/api/memory":
             return self._json(self._memory())
         if self.path == "/api/live":
@@ -535,6 +538,14 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(self._publish(body, data))
             if self.path == "/api/refresh":
                 return self._json(self._refresh(data))
+            if self.path in ("/api/action", "/api/action-cancel"):   # queue a request for the coding agent; the page runs nothing
+                from . import actions as A
+                b = body if isinstance(body, dict) else {}
+                try:
+                    r = A.cancel(b.get("id"), self.sdir.name) if self.path.endswith("cancel") else A.add(self.sdir, data, b.get("type"), b.get("key"))
+                except ValueError as e:
+                    return self._json({"error": str(e)}, 400)
+                return self._json({"ok": True, "request": r, "prompt": A.prompt(r)})
             if self.path == "/api/sources":   # Settings › Work packages: change the folder, or "" for the default
                 path = (body or {}).get("path") if isinstance(body, dict) else None
                 if path is not None and not isinstance(path, str):
