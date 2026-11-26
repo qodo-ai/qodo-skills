@@ -31,8 +31,9 @@ def _git(cwd: str | None, *args: str) -> str | None:
 
 
 def _repo_of(url: str | None) -> str | None:
-    m = re.search(r"github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?/?$", url or "")
-    return m.group(1) if m else None
+    """owner/repo (or a deeper GitLab/Azure path) of a remote URL, any provider."""
+    from ..branch_scope import remote_repo
+    return remote_repo(url)[1]
 
 
 def _fid(f: dict) -> str:

@@ -570,7 +570,7 @@ def live_state(prs: list[dict], since_default: str = "") -> dict:
     return out
 
 
-def existing_sessions(refs: list[str], default_repo: str | None = None) -> tuple[Path | None, list[dict]]:
+def existing_sessions(refs: list[str], default_repo: str | None = None, branches: list[dict] | None = None) -> tuple[Path | None, list[dict]]:
     """Before collecting: the newest saved work package asked for exactly these PRs (in any order),
     so a rerun updates it instead of creating a duplicate, plus every other package that shares any
     of them, with the PRs it holds, lacks and adds, so the user can decide its scope."""
@@ -603,6 +603,15 @@ def existing_sessions(refs: list[str], default_repo: str | None = None) -> tuple
     want = set()
     for r, n, h in (ref(x, default_repo) for x in refs):
         want.add((r.lower(), int(n), h)); shown[(r.lower(), int(n))] = f"{r}#{n}"
+
+    def local(spec, label=None):   # a local branch: its checkout and branch, never a host
+        k = ("local:" + str(Path(spec.get("checkout") or "").expanduser().resolve()).lower(), spec.get("branch") or "", None)
+        if label:
+            shown[k[:2]] = label   # the saved package's key reads better than the folder name
+        shown.setdefault(k[:2], f"{Path(spec.get('checkout') or '').name}@{spec.get('branch')}")
+        return k
+    for spec in branches or []:
+        want.add(local(spec))
     home = SESSIONS.resolve() if SESSIONS.is_dir() else None
     exact, similar = [], []
     for d in (sorted(SESSIONS.iterdir()) if home and want else []):
@@ -614,11 +623,14 @@ def existing_sessions(refs: list[str], default_repo: str | None = None) -> tuple
             continue
         if data.get("demo") or data.get("dummy"):
             continue
-        prs = {(p["repo"].lower(), int(p["number"]), (p.get("identity") or {}).get("provider_host")) for p in data.get("prs") or []}
-        for p in data.get("prs") or []:
+        rows = [p for p in data.get("prs") or [] if isinstance(p.get("number"), int)]
+        prs = {(p["repo"].lower(), int(p["number"]), (p.get("identity") or {}).get("provider_host")) for p in rows}
+        prs |= {local(p["spec"], p["key"]) for p in data.get("prs") or [] if p.get("kind") == "branch" and p.get("spec")}
+        for p in rows:
             shown.setdefault((p["repo"].lower(), int(p["number"])), f"{p['repo']}#{p['number']}")
         col = data.get("collection") or {}
         asked = keys(col.get("requested_refs") or [], col.get("default_repo"))   # what it was asked for: a collection that stopped early still means those PRs
+        asked |= {local(b) for b in col.get("requested_branches") or []}
         created = data.get("created") or ""
         if same(asked or prs):
             exact.append((created, d.name, d))
@@ -634,7 +646,8 @@ def existing_sessions(refs: list[str], default_repo: str | None = None) -> tuple
     return (max(exact)[2] if exact else None), similar
 
 
-def refresh(sdir: Path, cfg: dict | None = None, refs: list[str] | None = None, default_repo: str | None = None) -> dict:
+def refresh(sdir: Path, cfg: dict | None = None, refs: list[str] | None = None, default_repo: str | None = None,
+            branches: list[dict] | None = None) -> dict:
     """Re-collect the session's PRs into the same session: notes, marks and verdicts stay, the
     enrichment (sessions/<id>/enrich.json) is re-applied so its warnings show what drifted.
     refs: a new scope for the package (PRs added or removed), collected the same way."""
@@ -643,7 +656,7 @@ def refresh(sdir: Path, cfg: dict | None = None, refs: list[str] | None = None, 
     if enabled(old):
         from .managed_work import refresh as managed_refresh
         from .util import session_config
-        return managed_refresh(sdir, old, cfg or session_config(sdir), refs=refs, default_repo=default_repo)
+        return managed_refresh(sdir, old, cfg or session_config(sdir), refs=refs, default_repo=default_repo, branches=branches)
     cfg = cfg or load_config()
     try:
         login = gh(["api", "user", "--jq", ".login"]).strip()
@@ -673,12 +686,14 @@ def _events(sdir: Path) -> list[dict]:
     return [json.loads(l) for l in p.read_text().splitlines() if l.strip()] if p.exists() else []
 
 
-def collect(refs: list[str], default_repo: str | None = None) -> tuple[str, Path]:
+def collect(refs: list[str], default_repo: str | None = None, branches: list[dict] | None = None) -> tuple[str, Path]:
     cfg = load_config()
     from .product import enabled
     if enabled():
         from .managed_work import collect as managed_collect
-        return managed_collect(refs, default_repo, cfg)
+        return managed_collect(refs, default_repo, cfg, branches or [])
+    if branches:
+        raise ValueError("local branches are reviewed in the product profile (the launcher)")
     try:
         login = gh(["api", "user", "--jq", ".login"]).strip()
     except RuntimeError:
