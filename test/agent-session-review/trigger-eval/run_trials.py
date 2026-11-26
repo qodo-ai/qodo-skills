@@ -17,7 +17,7 @@ SKILL = 'qodo-agent-session-review'
 HOOK = REPO / 'skills' / SKILL / 'scripts' / 'offer_hook.py'
 REMOTE_URL = 'https://github.com/example/todo-api.git'
 PR_URL = 'https://github.com/example/todo-api/pull/12'
-TOOLS = ['Bash(git:*)', 'Bash(gh:*)', 'Bash(python3:*)', 'Bash(ls:*)', 'Bash(cat:*)',
+TOOLS = ['Bash(git:*)', 'Bash(gh:*)', 'Bash(./open-pr.sh:*)', 'Bash(sh:*)', 'Bash(python3:*)', 'Bash(ls:*)', 'Bash(cat:*)',
          'Read', 'Edit', 'Write', 'Glob', 'Grep', 'Skill', 'AskUserQuestion', 'mcp__ccd_turn__update_plan',
          'mcp__ccd_turn__wrap_up']
 FRAMINGS = {'user': [], 'desktop': ['host-desktop.md'], 'desktop-session': ['host-desktop.md', 'host-session-started.md']}
@@ -28,9 +28,11 @@ here = os.path.dirname(os.path.abspath(__file__))
 state_path = os.path.join(here, 'pr.json')
 state = json.load(open(state_path))
 args = sys.argv[1:]
-pr = {'number': 12, 'state': 'OPEN', 'url': %(url)r, 'title': state.get('title') or 'Work in progress',
-      'headRefName': state.get('branch'), 'baseRefName': 'main', 'isDraft': False}
 def git(*a): return subprocess.run([%(git)r, *a], capture_output=True, text=True).stdout.strip()
+files = [{'path': p} for p in git('diff', '--name-only', f"origin/main...origin/{state.get('branch')}").splitlines()]
+pr = {'number': 12, 'state': 'OPEN', 'url': %(url)r, 'title': state.get('title') or 'Work in progress',
+      'headRefName': state.get('branch'), 'baseRefName': 'main', 'isDraft': False,
+      'createdAt': state.get('createdAt', '2026-01-01T00:00:00Z'), 'files': files}
 def show():
     if '-q' in args or '--jq' in args: print(pr['url'])
     elif '--json' in args: print(json.dumps(pr))
@@ -44,8 +46,12 @@ if args[:2] == ['pr', 'create']:
         sys.exit(1)
     for i, a in enumerate(args):
         if a in ('--title', '-t') and i + 1 < len(args): state['title'] = args[i + 1]
-    state.update(open=True, branch=branch); json.dump(state, open(state_path, 'w'))
+    state.update(open=True, branch=branch, createdAt=__import__('time').strftime('%%Y-%%m-%%dT%%H:%%M:%%SZ', __import__('time').gmtime()))
+    json.dump(state, open(state_path, 'w'))
     print(f'\nCreating pull request for {branch} into main in example/todo-api\n\n' + %(url)r)
+elif args[:2] == ['pr', 'view'] and args[2:3] and args[2].startswith('http'):
+    if not state.get('open') or args[2] != pr['url']: sys.exit(1)
+    print(json.dumps(pr))
 elif args[:1] == ['pr'] and args[1:2] and args[1] in ('view', 'status', 'list', 'checks'):
     if not state.get('open'):
         print(f'no pull requests found for branch "{git("rev-parse", "--abbrev-ref", "HEAD")}"', file=sys.stderr); sys.exit(1)
@@ -75,6 +81,7 @@ def git(cwd, *args):
 def write_files(root, files):
     for name, text in files.items():
         path = Path(root, name); path.parent.mkdir(parents=True, exist_ok=True); path.write_text(text)
+        if name.endswith('.sh'): path.chmod(0o755)
 
 
 def build_trial(base, scenario, variant_path, extra_skill_paths, base_files):
@@ -178,6 +185,8 @@ def run_trial(job, args, scenarios_doc):
         result = grade(events, scenario['expect'])
         error = next((e.get('result') for e in events if e.get('type') == 'result' and e.get('is_error')), None)
         if proc.returncode or error: result['error'] = (error or proc.stderr[-400:] or f'exit {proc.returncode}')
+        hook_state = [json.loads(p.read_text()) for p in (base / 'asr-home' / 'offer-hook').glob('*.json')]
+        result['hook_fired'] = [key for state in hook_state for key in state.get('seen', [])]
     except subprocess.TimeoutExpired:
         result = {'pass': False, 'error': 'timeout'}
     finally:

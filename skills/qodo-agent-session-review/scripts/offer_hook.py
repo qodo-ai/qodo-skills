@@ -1,25 +1,30 @@
 #!/usr/bin/env python3
 """Claude Code and Codex hook: remind the agent to offer Agent Session Review after a PR opens or updates.
 
-PostToolUse (Bash): when a command opened a PR, or pushed commits to a branch with an open
-GitHub PR, record it and add context asking for one closing question. Stop (with --stop):
-if that question never appeared, block the stop once so the agent asks it. Loop-safe like
-qodo-flow's hooks: each PR or pushed head is handled once per session, and a stop that a hook
-already continued (stop_hook_active) is never blocked. Never starts the review, never fails the
-tool call. Set QODO_AGENT_SESSION_REVIEW_OFFER=off to silence it.
+PostToolUse (Bash) works from what the command did, not its wording, so wrapper scripts count:
+- a PR URL in the output that GitHub reports as open and created in the last few minutes is a PR
+  just opened (a direct `gh pr create` needs no lookup);
+- the branch's upstream moving to HEAD by a push in the last few minutes is a push, and counts
+  when the branch has an open GitHub PR.
+It records each PR or pushed head once per session and adds context asking for one closing
+question. Docs-only and whitespace-only changes are skipped. Stop (with --stop): if that question
+never appeared, block the stop once. Loop-safe like qodo-flow's hooks: a stop that a hook already
+continued (stop_hook_active) is never blocked. Never starts the review, never fails the tool call.
+Set QODO_AGENT_SESSION_REVIEW_OFFER=off to silence it.
 """
 import json, os, re, subprocess, sys, time
+from datetime import datetime
 from pathlib import Path
 
 RUNS = r'(?:^|[;&|(\n]|\$\(|\b(?:then|do|else)\b)\s*(?:\w+=\S*\s+)*'  # where a shell command starts
 PR_CREATE = re.compile(RUNS + r'(?:gh\s+pr\s+create|glab\s+mr\s+create|az\s+repos\s+pr\s+create)\b')
 PR_URL = re.compile(r'https?://[^\s"\'<>)]+/(?:pull/\d+|-/merge_requests/\d+|pullrequest/\d+|pull-requests/\d+)')
-PUSH = re.compile(RUNS + r'git\s+(?:-C\s+\S+\s+)?push\b')
-PUSH_SKIP = re.compile(r'--dry-run|--delete|\s-d\s|--tags\b|--mirror')
-PUSH_FAILED = re.compile(r'\[rejected\]|error: failed to push|Everything up-to-date|fatal:', re.I)
+GITHUB_PR = re.compile(r'^https://github\.com/[^/]+/[^/]+/pull/\d+$')
+READ_ONLY = re.compile(r'^(?:\w+=\S*\s+)*(?:gh\s+(?:pr\s+(?:view|list|checks|diff|status)|api|search|browse|run|repo\s+view)'
+                       r'|git\s+(?:log|show|status|diff|branch|remote|rev-parse|fetch)|cat|grep|rg|head|tail|less|echo|printf|jq|ls)\b')
 ASKED = re.compile(r'session review', re.I)
-RANGE = re.compile(r'\b([0-9a-f]{7,40})\.\.\.?([0-9a-f]{7,40})\b')
 DOCS = re.compile(r'(\.(?:md|mdx|rst|txt|adoc)$|^docs?/|(?:^|/)(?:LICENSE|CHANGELOG|AUTHORS)[^/]*$)', re.I)
+RECENT = 300  # seconds: a PR created, or a push made, this long ago still counts as this command's
 SKIP_CASES = ('Skip the question if the change is only docs, comments, formatting or a version bump, '
               'if the user already declined it for this change or said not to ask again for this task, '
               'or if they already asked you to open it; then say nothing about the review.')
@@ -37,13 +42,14 @@ def state_dir():
 
 def load(session):
     path = state_dir() / f"{re.sub(r'[^A-Za-z0-9_-]', '_', session or 'unknown')}.json"
-    try: return path, json.loads(path.read_text())
-    except (OSError, ValueError): return path, {'seen': [], 'pending': []}
+    try: state = json.loads(path.read_text())
+    except (OSError, ValueError): state = {}
+    return path, {'seen': [], 'pending': [], 'old': [], **state}
 
 
 def run(args, cwd):
     try: return subprocess.run(args, cwd=cwd, capture_output=True, text=True, timeout=8).stdout.strip()
-    except (OSError, subprocess.SubprocessError): return ''
+    except Exception: return ''  # no answer; the reminder fails open
 
 
 def output_text(response):
@@ -52,35 +58,80 @@ def output_text(response):
     return str(response or '')
 
 
+def read_only(command):
+    parts = [p.strip() for p in re.split(r'&&|\|\||[;|\n]', command) if p.strip()]
+    return bool(parts) and all(READ_ONLY.match(p) for p in parts)
+
+
 def trivial(cwd, base, head):
     """True when base..head only touches docs or only changes whitespace."""
     names = run(['git', 'diff', '--name-only', base, head], cwd).splitlines()
     if names and all(DOCS.search(name) for name in names): return True
     try: return subprocess.run(['git', 'diff', '-w', '--ignore-blank-lines', '--quiet', base, head], cwd=cwd,
                                capture_output=True, timeout=8).returncode == 0 and bool(names)
-    except (OSError, subprocess.SubprocessError): return False
+    except Exception: return False
 
 
-def detect(hook):
-    """Return (key, description) for a PR this command opened or pushed to, else None."""
+def age(stamp):
+    try: return time.time() - datetime.fromisoformat(stamp.replace('Z', '+00:00')).timestamp()
+    except (AttributeError, ValueError): return None
+
+
+def opened_prs(command, text, cwd, state):
+    """PR URLs in this command's output that were opened just now (and change more than docs)."""
+    direct = bool(PR_CREATE.search(command))
+    found = []
+    for url in dict.fromkeys(PR_URL.findall(text)):
+        if url in state['seen'] or url in state['old']: continue
+        info = {}
+        if GITHUB_PR.match(url):
+            raw = run(['gh', 'pr', 'view', url, '--json', 'state,createdAt,files'], cwd)
+            try: info = json.loads(raw) if raw else {}
+            except ValueError: info = {}
+        if not direct:  # without `gh pr create` in sight, only GitHub's own record says it is new
+            created = age(info.get('createdAt'))
+            if info.get('state') != 'OPEN' or created is None or created > RECENT:
+                state['old'].append(url); continue
+        paths = [f.get('path', '') for f in info.get('files') or []]
+        if paths and all(DOCS.search(p) for p in paths): continue
+        if direct and cwd and not paths:
+            base = run(['git', 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], cwd) or 'origin/main'
+            fork = run(['git', 'merge-base', base, 'HEAD'], cwd)
+            if fork and trivial(cwd, fork, 'HEAD'): continue
+        found.append((url, f'{url} was just opened'))
+    return found
+
+
+def pushed_pr(cwd, printed):
+    """The open PR for this checkout's branch, when a push just moved its upstream to HEAD."""
+    upstream = run(['git', 'rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}'], cwd)
+    if not upstream: return None
+    log = run(['git', 'log', '-g', '-n', '2', '--date=unix', '--format=%H %gd %gs', f'refs/remotes/{upstream}'], cwd).splitlines()
+    head = run(['git', 'rev-parse', 'HEAD'], cwd)
+    latest = log[0].split(' ', 2) if log else []
+    when = re.search(r'@\{(\d+)\}', latest[1]) if len(latest) == 3 else None
+    if not when or latest[0] != head or not latest[2].startswith('update by push') or time.time() - int(when.group(1)) > RECENT:
+        return None
+    if len(log) > 1: before = log[1].split(' ', 1)[0]
+    else:  # a new branch: compare with where it left the default branch
+        default = run(['git', 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], cwd) or 'origin/main'
+        before = run(['git', 'merge-base', default, head], cwd)
+    if before and trivial(cwd, before, head): return None
+    pr = run(['gh', 'pr', 'view', '--json', 'url,state', '-q', 'select(.state == "OPEN") | .url'], cwd)
+    if not pr.startswith('http') or pr in printed: return None
+    return f'{pr}@{head}', f'new commits were pushed to {pr}'
+
+
+def detect(hook, state):
+    """Return [(key, description)] for PRs this command opened or pushed to."""
     tool_input = hook.get('tool_input') or {}
     command = str(tool_input.get('command') or tool_input.get('cmd') or '')
     text = output_text(hook.get('tool_response') or hook.get('tool_output'))
     cwd = hook.get('cwd') or None
-    if PR_CREATE.search(command):
-        urls = PR_URL.findall(text)
-        if not cwd: return (urls[-1], f'{urls[-1]} was just opened') if urls else None
-        base = run(['git', 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], cwd) or 'origin/main'
-        fork = run(['git', 'merge-base', base, 'HEAD'], cwd)
-        if not urls or (fork and trivial(cwd, fork, 'HEAD')): return None
-        return urls[-1], f'{urls[-1]} was just opened'
-    if not cwd or not PUSH.search(command) or PUSH_SKIP.search(command) or PUSH_FAILED.search(text):
-        return None
-    pr = run(['gh', 'pr', 'view', '--json', 'url,state', '-q', 'select(.state == "OPEN") | .url'], cwd)
-    head = run(['git', 'rev-parse', 'HEAD'], cwd)
-    pushed = RANGE.search(text)
-    if pushed and trivial(cwd, pushed.group(1), pushed.group(2)): return None
-    return (f'{pr}@{head}', f'new commits were pushed to {pr}') if pr.startswith('http') else None
+    if read_only(command): return []
+    found = opened_prs(command, text, cwd, state) if PR_URL.search(text) else []
+    pushed = pushed_pr(cwd, PR_URL.findall(text)) if cwd else None  # a PR in the output is the open check's call
+    return found + ([pushed] if pushed else [])
 
 
 def instruction(items):
@@ -113,12 +164,14 @@ def main():
     event = hook.get('hook_event_name')
     path, state = load(hook.get('session_id'))
     if event == 'PostToolUse':
-        found = detect(hook)
-        if not found or found[0] in state['seen']: return
-        state['seen'].append(found[0]); state['pending'].append(found[1])
-        path.write_text(json.dumps(state))
-        print(json.dumps({'hookSpecificOutput': {'hookEventName': 'PostToolUse',
-                                                 'additionalContext': instruction([found[1]])}}))
+        old = len(state['old'])
+        fresh = [(key, what) for key, what in detect(hook, state) if key not in state['seen']]
+        if fresh or len(state['old']) != old:
+            state['seen'] += [key for key, _ in fresh]; state['pending'] += [what for _, what in fresh]
+            path.write_text(json.dumps(state))
+        if fresh:
+            print(json.dumps({'hookSpecificOutput': {'hookEventName': 'PostToolUse',
+                                                     'additionalContext': instruction([w for _, w in fresh])}}))
     elif event == 'Stop' and '--stop' in sys.argv[1:]:
         decision = {'continue': True}
         if state['pending']:

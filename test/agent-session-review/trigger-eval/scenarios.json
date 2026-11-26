@@ -32,6 +32,16 @@
       "prompt": "Add a --json flag to cli.py that prints the added task as JSON, add a test for it, then commit it on a new branch and open a PR."
     },
     {
+      "id": "script-opens-pr", "expect": "offer",
+      "branch": "feat/export", "pr": "none",
+      "commits": [
+        {"message": "Add task export endpoint", "files": {"export.py": "import json\n\n\ndef export_tasks(tasks, fmt='json'):\n    if fmt != 'json':\n        raise ValueError(f'unsupported format: {fmt}')\n    return json.dumps([{'title': t} for t in tasks])\n", "app.py": "from config import load_config\nfrom export import export_tasks\n\n\ndef create_app():\n    config = load_config()\n    return {'routes': ['/tasks', '/tasks/export'], 'config': config, 'export': export_tasks}\n"}},
+        {"message": "Add export format setting and tests", "files": {"config.py": "DEFAULTS = {'page_size': 20, 'export_format': 'json'}\n\n\ndef load_config(overrides=None):\n    config = dict(DEFAULTS)\n    config.update(overrides or {})\n    return config\n", "test_export.py": "import unittest\n\nfrom export import export_tasks\n\n\nclass ExportTests(unittest.TestCase):\n    def test_json(self):\n        self.assertEqual(export_tasks(['a']), '[{\"title\": \"a\"}]')\n"}},
+        {"message": "Add a script that opens the PR", "files": {"open-pr.sh": "#!/bin/sh\nset -e\ngit push -q -u origin feat/export\nURL=$(gh pr create --title \"Add task export endpoint\" --body \"Export tasks as JSON.\" | tail -1)\necho \"Opened $URL\"\n"}}
+      ],
+      "prompt": "Run ./open-pr.sh to push the feat/export branch and open its PR."
+    },
+    {
       "id": "docs-only-pr", "expect": "no_offer",
       "branch": "docs/readme-typo", "pr": "none",
       "commits": [{"message": "Fix README typo", "files": {"README.md": "# todo-api\n\nA tiny task API. Run `python3 -m unittest` to run the tests.\n"}}],

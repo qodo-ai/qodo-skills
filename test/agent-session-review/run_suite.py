@@ -42,6 +42,8 @@ GIT_CASES = (
     'tests.test_branch_scope.BranchScopeTests.test_when_a_branch_has_no_local_review_then_finding_review_is_an_empty_state_not_an_error',
     'tests.test_branch_scope.BranchScopeTests.test_when_triage_files_are_named_for_a_branch_then_gaps_the_check_and_walkthrough_agree',
     'tests.test_offer_hook.OfferHookTests.test_when_the_pr_only_changes_docs_then_nothing_is_added',
+    'tests.test_offer_hook.OfferHookTests.test_when_a_script_pushes_to_an_open_pr_then_the_offer_context_is_added_once',
+    'tests.test_offer_hook.OfferHookTests.test_when_a_new_docs_branch_is_pushed_and_its_pr_opened_then_nothing_is_added',
 )
 
 
