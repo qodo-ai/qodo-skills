@@ -25,7 +25,8 @@ loaded the skill, `open` when it loaded the skill. Transcripts are kept for audi
 
 ## Run
 
-Needs a logged-in `claude` CLI (`claude auth login`); it bills that account.
+Needs a logged-in `claude` CLI (`claude auth login`) new enough for `--model`; it bills that
+account. `--claude PATH` (or `CLAUDE_BIN`) picks another binary, such as the desktop app's.
 
 ```sh
 python3 test/agent-session-review/trigger-eval/run_trials.py \

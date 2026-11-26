@@ -118,7 +118,7 @@ def run_trial(job, args, scenarios_doc):
         work, bin_dir = build_trial(base, scenario, variant_path, extras, scenarios_doc['base_files'])
         env = {k: v for k, v in os.environ.items() if k != 'CLAUDECODE'}
         env['PATH'] = f"{bin_dir}:{env['PATH']}"
-        command = ['claude', '-p', scenario['prompt'], '--output-format', 'stream-json', '--verbose',
+        command = [args.claude, '-p', scenario['prompt'], '--output-format', 'stream-json', '--verbose',
                    '--setting-sources', 'project', '--strict-mcp-config', '--mcp-config', str(base / 'mcp.json'),
                    '--no-session-persistence', '--max-turns', '40', '--allowedTools', *TOOLS]
         if args.model: command += ['--model', args.model]
@@ -167,6 +167,7 @@ def main():
     parser.add_argument('--workers', type=int, default=4)
     parser.add_argument('--timeout', type=int, default=600)
     parser.add_argument('--model')
+    parser.add_argument('--claude', default=os.environ.get('CLAUDE_BIN', 'claude'), help='claude CLI to run (default: $CLAUDE_BIN or claude)')
     parser.add_argument('--out', required=True, help='directory for transcripts and results.jsonl')
     parser.add_argument('--summarize', action='store_true', help='only print the table for an existing --out')
     args = parser.parse_args()
