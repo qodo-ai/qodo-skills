@@ -11,9 +11,10 @@ tool call. Set QODO_AGENT_SESSION_REVIEW_OFFER=off to silence it.
 import json, os, re, subprocess, sys, time
 from pathlib import Path
 
-PR_CREATE = re.compile(r'\b(?:gh\s+pr\s+create|glab\s+mr\s+create|az\s+repos\s+pr\s+create)\b')
+RUNS = r'(?:^|[;&|(\n]|\$\(|\b(?:then|do|else)\b)\s*(?:\w+=\S*\s+)*'  # where a shell command starts
+PR_CREATE = re.compile(RUNS + r'(?:gh\s+pr\s+create|glab\s+mr\s+create|az\s+repos\s+pr\s+create)\b')
 PR_URL = re.compile(r'https?://[^\s"\'<>)]+/(?:pull/\d+|-/merge_requests/\d+|pullrequest/\d+|pull-requests/\d+)')
-PUSH = re.compile(r'\bgit\s+push\b')
+PUSH = re.compile(RUNS + r'git\s+(?:-C\s+\S+\s+)?push\b')
 PUSH_SKIP = re.compile(r'--dry-run|--delete|\s-d\s|--tags\b|--mirror')
 PUSH_FAILED = re.compile(r'\[rejected\]|error: failed to push|Everything up-to-date|fatal:', re.I)
 ASKED = re.compile(r'session review', re.I)

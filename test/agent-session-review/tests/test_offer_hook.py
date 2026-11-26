@@ -65,6 +65,12 @@ class OfferHookTests(unittest.TestCase):
         git('-c', 'user.name=t', '-c', 'user.email=t@example.test', 'commit', '-q', '-m', 'code')
         self.assertIsNotNone(self.fire({**self.opened(url='https://github.com/o/r/pull/13'), 'cwd': str(repo)}))
 
+    def test_when_a_command_only_mentions_pr_create_then_nothing_is_added(self):
+        for command in ('echo "run gh pr create next"', "grep -n 'gh pr create' notes.md"):
+            self.assertIsNone(self.fire({**self.opened(session=command), 'tool_input': {'command': command}}), command)
+        chained = {**self.opened(session='chain'), 'tool_input': {'command': 'git push -u origin x && GH_PROMPT_DISABLED=1 gh pr create -f'}}
+        self.assertIsNotNone(self.fire(chained))
+
     def test_when_pr_creation_fails_or_the_hook_is_off_then_nothing_is_added(self):
         failed = {**self.opened(), 'tool_response': {'stderr': 'aborted: you must first push the current branch'}}
         self.assertIsNone(self.fire(failed))
