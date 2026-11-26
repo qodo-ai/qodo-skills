@@ -45,15 +45,18 @@ class WidgetDataViewTests(unittest.TestCase):
 
     def test_a_failed_read_leads_with_each_reason_in_order(self):
         html = self.run_js("wBody('verdict')")
-        self.assertIn("<b>Some of this widget's data couldn't be read.</b>", html)
-        self.assertIn("<b>Commit statuses</b> for #1, #2 couldn't be read. Qodo: provider permission limited (403); GitHub: HTTP 403: API rate limit exceeded.", html)   # one line for both PRs, tool prefix gone
+        self.assertIn("<b>The agent couldn't fetch this data from Qodo.</b>", html)   # Qodo by name, never its gateway
+        self.assertIn("The agent couldn't fetch <b>Commit statuses</b> for #1, #2 from Qodo: Qodo's app on the git provider doesn't have permission to read it (403). "
+                      "GitHub didn't work either: GitHub's rate limit was reached (403).", html)   # one line for both PRs, each step in words with its code
         self.assertIn("Use Refresh to try again.", html)
         self.assertIn("codebase: codebase read-review-data kind=statuses → codebase/read-review-data: provider permission limited (403)", html)   # the raw chain under Technical details
         self.assertLess(html.index("wmiss"), html.index("verdict content"))   # the banner above the widget, which still shows
-        self.assertIn("CI checks via GitHub", html)   # and the value GitHub supplied
+        self.assertIn("CI checks via GitHub", html)   # and the value GitHub supplied, with why Qodo couldn't
+        self.assertIn("Couldn't fetch CI checks from Qodo: Qodo's app on the git provider doesn't have permission to read it (403). Shown from GitHub instead.", html)
 
     def test_a_chain_step_never_tried_asks_for_a_refresh(self):
         html = self.run_js("wdNote('old')")
+        self.assertIn("The agent couldn't fetch <b>Commit statuses</b> for #1 from Qodo:", html)
         self.assertIn("This package was collected before the GitHub step existed: use Refresh to try it.", html)
 
     def test_a_value_from_the_first_step_has_no_tag(self):
@@ -72,10 +75,26 @@ class WidgetDataViewTests(unittest.TestCase):
 
     def test_the_pr_filter_narrows_the_banner(self):
         html = self.run_js("wdNote('verdict')", pr=[PR2])
-        self.assertIn("<b>Commit statuses</b> for #2 couldn't", html); self.assertNotIn("#1", html.split("Technical details")[0])
+        self.assertIn("<b>Commit statuses</b> for #2 from Qodo", html); self.assertNotIn("#1", html.split("Technical details")[0])
 
     def test_no_widget_data_changes_nothing(self):
         self.assertEqual(self.run_js("[wdNote('verdict'), wdSrc('verdict'), wBody('verdict')]", wd={}), ["", "", "<p>verdict content</p>"])
+
+    def test_raw_read_errors_read_as_words_with_their_code(self):
+        cases = {"codebase/read-review-data: MT-VALIDATION (exit 1)": "Qodo rejected the request (MT-VALIDATION, exit 1)",
+                 "codebase/get-change-context: MT-AUTH-EXPIRED; owner action required": "Qodo couldn't sign in; log in to Qodo again (MT-AUTH-EXPIRED)",
+                 "codebase/read-review-data: unreadable response (exit 2)": "Qodo returned something the agent couldn't read (exit 2)",
+                 "Managed read operation budget exhausted; remaining evidence is unavailable": "the review's read limit ran out before this (read budget)",
+                 "read unavailable": "Qodo doesn't offer this read for this repository (unavailable)",
+                 "something new": "something new"}
+        out = self.run_js("[" + ",".join(f"wdPlain({{via:'codebase',error:{json.dumps(e)}}})" for e in cases) + "]")
+        self.assertEqual(out, list(cases.values()))
+        self.assertEqual(self.run_js("wdPlain({via:'github',error:'HTTP 404: Not Found'})"), "GitHub couldn't find it (404)")
+        self.assertNotIn("litegit", self.part.lower())
+
+    def test_a_qodo_field_with_no_other_source_says_so(self):
+        wd = {"widgets": {"x": {"state": "unavailable", "fields": [{"field": "pr.risk", "pr": PR1, "state": "unavailable", "attempts": [{"via": "qodo", "ok": False, "error": "MT-VALIDATION (exit 1)"}]}]}}, "fields": FIELDS}
+        self.assertIn("The agent couldn't fetch <b>Qodo risk assessment</b> for #1 from Qodo: Qodo rejected the request (MT-VALIDATION, exit 1). There's no other source for it.", self.run_js("wdNote('x')", wd=wd))
 
     def test_the_part_is_joined_into_the_page(self):
         styles = (util.ROOT / "cockpit/styles.py").read_text()
