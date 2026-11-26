@@ -46,7 +46,19 @@ def qodo_findings(pr: dict, cfg: dict) -> list[dict]:
     return got
 
 
+def branch_findings(pr: dict, cfg: dict) -> list[dict]:
+    """A local branch has no PR review yet: its findings are the author's local `qodo review` runs of the branch."""
+    reviews = qodo_local.fetch(pr, cfg)
+    last = reviews[-1] if reviews else None
+    pr["qodo_source"] = "local" if last else "none"
+    pr["local_review"] = {"commit": last.get("commit"), "ran_at": last.get("ran_at") or last.get("added_at"), "runs": len(reviews),
+                          "at_head": bool(last.get("commit")) and last.get("commit") == pr.get("head_sha")} if last else None
+    return qodo_local.collect(pr, cfg) if last else []
+
+
 def collect_findings(pr: dict, cfg: dict) -> list[dict]:
+    if pr.get("kind") == "branch":
+        return branch_findings(pr, cfg)
     out, seen = [], set()
     for name in cfg.get("adapters", ["qodo_comments"]):
         from ..product import enabled
@@ -75,13 +87,15 @@ def annotation_checks(cfg: dict) -> list[str]:
 
 def scan_summary(pr: dict, cfg: dict, findings: list[dict]) -> list[dict]:
     """Which scanners ran on the PR and what they concluded, clean runs included."""
-    if "scanners" not in cfg.get("adapters", ["qodo_comments"]):
+    if "scanners" not in cfg.get("adapters", ["qodo_comments"]) or pr.get("kind") == "branch":
         return []
     return scanners.scans(pr, cfg, findings)
 
 
 def pr_context(pr: dict, cfg: dict) -> dict:
     out: dict = {}
+    if pr.get("kind") == "branch":
+        return out
     for name in cfg.get("adapters", ["qodo_comments"]):
         fn = getattr(REGISTRY.get(name), "pr_context", None)
         if fn:

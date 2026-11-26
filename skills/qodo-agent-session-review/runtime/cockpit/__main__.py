@@ -74,6 +74,9 @@ def main(argv=None):
     r.add_argument("--new", action="store_true", help="collect a separate work package even when a saved one shares these PRs")
     r.add_argument("--into", metavar="SESSION", help="change that saved package's scope to exactly these PRs (adding and removing PRs) and refresh it")
     r.add_argument("--style", choices=style_names(), help=STYLE_HELP)
+    r.add_argument("--local", action="append", metavar="CHECKOUT", help="Pre-PR: review this checkout's feature branch against its base (repeatable, one per repo)")
+    r.add_argument("--branch", help="with one --local: the branch (default: the one checked out)")
+    r.add_argument("--base", help="with one --local: the base to compare with (default: origin's default branch)")
 
     sub.add_parser("packages", help="the saved work packages as JSON (id, title, PRs, created), newest first")
     g = sub.add_parser("gaps", help="the default layout's widgets that are still empty, and what fills each one"); g.add_argument("--session"); g.add_argument("--json", action="store_true")
@@ -151,12 +154,23 @@ def main(argv=None):
         from .server import serve
         if a.demo:
             session, sdir = collect_demo()
-        elif a.refs:
+        elif a.refs or a.local:
             from .collect import existing_sessions, refresh
+            if (a.branch or a.base) and len(a.local or []) != 1:
+                sys.exit("--branch and --base go with exactly one --local checkout.")
+            branches = [{"checkout": str(Path(c).expanduser().resolve()), **({"branch": a.branch} if a.branch else {}),
+                         **({"base": a.base} if a.base else {})} for c in a.local or []]
+            if branches and not all(b.get("branch") for b in branches):
+                from .branch_scope import BranchError, git
+                for b in branches:
+                    try:
+                        b.setdefault("branch", git(b["checkout"], "rev-parse", "--abbrev-ref", "HEAD").strip())
+                    except BranchError as e:
+                        sys.exit(str(e))
             from .adapters.managed import BudgetExceeded
             if a.new and a.into:
                 sys.exit("Use --new or --into, not both.")
-            sdir, similar = (_session_dir(a.into), []) if a.into else (None, []) if a.new else existing_sessions(a.refs, a.repo)
+            sdir, similar = (_session_dir(a.into), []) if a.into else (None, []) if a.new else existing_sessions(a.refs, a.repo, branches)
             if similar and not sdir:   # the same outcome, perhaps: the user decides the scope before anything is collected
                 print("Similar work packages already exist. Nothing was collected; ask the user which they want:")
                 for s in similar[:5]:
@@ -171,16 +185,21 @@ def main(argv=None):
                 for s in similar:
                     print(f"Note: work package {s['id']} ({s['title']}) also holds {len(s['held'])} of these PRs.")
                 try:
-                    done = refresh(sdir, refs=a.refs if a.into else None, default_repo=a.repo)
+                    done = refresh(sdir, refs=a.refs if a.into else None, default_repo=a.repo,
+                                   **({"branches": branches} if a.into and branches else {}))
                 except BudgetExceeded as e:   # the saved package is rolled back untouched rather than overwritten with part of the evidence
                     sys.exit(f"{e}. Work package {sdir.name} was left as it was; retry, or use --new to collect what fits into a separate package.")
                 session = done["session"]; (sdir.parent / "latest").write_text(session)
                 for w in done.get("warnings") or []:
                     print(f"warning: {w}")
             else:
-                session, sdir = collect(a.refs, a.repo)
+                from .branch_scope import BranchError
+                try:
+                    session, sdir = collect(a.refs, a.repo, branches)
+                except BranchError as e:
+                    sys.exit(f"Pre-PR: {e}")
         else:
-            sys.exit("Give PR refs or --demo.")
+            sys.exit("Give PR refs, --local <checkout> for a local branch, or --demo.")
         print(f"Collected session {session} -> {sdir / 'review-data.json'}")
         from .actions import remember_cwd
         remember_cwd(sdir)

@@ -1,0 +1,117 @@
+import json
+import os
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from cockpit import branch_scope as B
+from cockpit import collect as c
+from cockpit import managed_work as M
+from cockpit.adapters import branch_findings, qodo_local
+
+
+def git(cwd, *args):
+    return subprocess.run(['git', '-C', str(cwd), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def feature_repo(root):
+    repo = Path(root) / 'repo'
+    repo.mkdir()
+    git(repo, 'init', '-q', '-b', 'main')
+    git(repo, 'config', 'user.email', 't@example.com'); git(repo, 'config', 'user.name', 'Tess')
+    (repo / 'a.py').write_text('a\nb\nc\n'); (repo / 'gone.txt').write_text('old\n'); (repo / 'ren.txt').write_text('r\n')
+    git(repo, 'add', '-A'); git(repo, 'commit', '-qm', 'base')
+    git(repo, 'remote', 'add', 'origin', 'git@github.com:o/r.git')
+    git(repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
+    git(repo, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main')
+    git(repo, 'checkout', '-qb', 'feat/x')
+    (repo / 'a.py').write_text('a\nB\nc\nd\n'); git(repo, 'rm', '-q', 'gone.txt'); git(repo, 'mv', 'ren.txt', 'renamed.txt')
+    (repo / 'bin.dat').write_bytes(b'\x00\x01')
+    git(repo, 'add', '-A'); git(repo, 'commit', '-qm', 'feat: change a (PLT-12)', '-m', 'Why it changed')
+    (repo / 'a.py').write_text('a\nB\nc\nd\ndirty\n')
+    return repo
+
+
+class BranchScopeTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.repo = feature_repo(self.root)
+
+    def test_when_a_feature_branch_is_collected_then_its_diff_commits_and_local_state_are_read(self):
+        e = B.collect({'checkout': str(self.repo)}, resolve=False)
+        self.assertEqual((e['key'], e['kind'], e['number'], e['base'], e['head']), ('o/r@feat/x', 'branch', None, 'main', 'feat/x'))
+        files = {f['path']: f for f in e['files']}
+        self.assertEqual(set(files), {'a.py', 'gone.txt', 'renamed.txt', 'bin.dat'})
+        self.assertEqual((files['a.py']['additions'], files['a.py']['deletions']), (2, 1))
+        self.assertEqual(files['renamed.txt']['previous'], 'ren.txt')
+        self.assertTrue(files['bin.dat']['binary'])
+        self.assertEqual(files['gone.txt']['hunks'][0]['lines'][0][0], '-')
+        self.assertEqual(e['commits'][0]['subject'], 'feat: change a (PLT-12)')
+        self.assertIn('Why it changed', e['body'])
+        self.assertEqual((e['local']['uncommitted'], e['local']['pushed'], e['url']), (1, False, 'https://github.com/o/r'))
+        self.assertEqual(e['read_evidence']['sections']['checks']['status'], 'not_applicable')
+        from cockpit.product import patch_confirmed
+        self.assertTrue(all(patch_confirmed(f) for f in e['files']))
+
+    def test_when_the_branch_has_no_work_of_its_own_then_it_is_refused(self):
+        git(self.repo, 'checkout', '-q', '-f', 'main')
+        with self.assertRaises(B.BranchError):
+            B.collect({'checkout': str(self.repo)}, resolve=False)
+        git(self.repo, 'checkout', '-q', '--detach', 'feat/x')
+        with self.assertRaisesRegex(B.BranchError, 'detached'):
+            B.collect({'checkout': str(self.repo)}, resolve=False)
+        self.assertEqual(B.collect({'checkout': str(self.repo), 'branch': 'feat/x'}, resolve=False)['local']['checked_out'], False)
+
+    def test_when_a_remote_url_is_read_then_any_provider_path_is_kept(self):
+        self.assertEqual(B.remote_repo('git@github.com:o/r.git'), ('github.com', 'o/r'))
+        self.assertEqual(B.remote_repo('https://gitlab.com/g/sub/r.git'), ('gitlab.com', 'g/sub/r'))
+        self.assertEqual(B.remote_repo('git@ssh.dev.azure.com:v3/org/proj/r'), ('ssh.dev.azure.com', 'org/proj/r'))
+        self.assertEqual(B.remote_repo('/srv/repo.git'), (None, None))
+
+    def test_when_new_local_commits_land_then_live_state_says_how_many(self):
+        e = B.collect({'checkout': str(self.repo)}, resolve=False)
+        git(self.repo, 'commit', '-qam', 'more')
+        now = B.live(e)
+        self.assertEqual((now['moved'], now['new_commits'], now['local']['uncommitted']), (True, 1, 0))
+
+    def test_when_a_local_review_ran_then_it_is_the_branch_findings(self):
+        e = B.collect({'checkout': str(self.repo)}, resolve=False)
+        with mock.patch.object(qodo_local, 'STORE', self.root / 'local-findings'):
+            self.assertEqual((branch_findings(e, {}), e['qodo_source'], e['local_review']), ([], 'none', None))
+            result = {'findings': [{'id': 'f1', 'title': 'Off by one', 'file_path': 'a.py', 'line': 2, 'side': 'right', 'action_level': 'high'}]}
+            qodo_local.add(result, cwd=str(self.repo), commit=e['head_sha'])
+            found = branch_findings(e, {})
+        self.assertEqual((e['qodo_source'], e['local_review']['at_head']), ('local', True))
+        self.assertEqual([(f['title'], f['source']) for f in found], [('Off by one', 'qodo-local')])
+
+    def test_when_the_same_branch_is_asked_for_again_then_its_package_is_reused(self):
+        sessions = self.root / 'sessions'
+        d = sessions / '20261126-000000-abcd'
+        d.mkdir(parents=True)
+        spec = {'checkout': str(self.repo), 'branch': 'feat/x'}
+        (d / 'review-data.json').write_text(json.dumps({'created': '2026-11-26T00:00:00Z', 'collection': {'requested_refs': [], 'requested_branches': [spec]},
+                                                        'prs': [{'key': 'o/r@feat/x', 'kind': 'branch', 'repo': 'o/r', 'number': None, 'title': 'feat/x', 'spec': spec}]}))
+        with mock.patch.object(c, 'SESSIONS', sessions), mock.patch.dict(os.environ, {'REVIEW_COCKPIT_PRODUCT': '1'}):
+            self.assertEqual(c.existing_sessions([], None, [dict(spec)])[0], d)
+            found, similar = c.existing_sessions(['o/r#9'], None, [dict(spec)])
+        self.assertIsNone(found)
+        self.assertEqual((similar[0]['held'], similar[0]['missing']), (['o/r@feat/x'], ['o/r#9']))
+
+    def test_when_a_pr_opens_for_the_branch_then_the_package_continues_as_that_pr_under_the_same_key(self):
+        spec = {'checkout': str(self.repo), 'branch': 'feat/x'}
+        old = {'collection': {'requested_branches': [spec]}, 'prs': [{**B.collect(spec, resolve=False), 'key': 'o/r@feat/x'}]}
+        row = {'number': 7, 'head_branch': 'feat/x', 'html_url': 'https://github.com/o/r/pull/7'}
+        with mock.patch.object(B, '_identity', return_value=None), mock.patch.object(B, 'open_pr', return_value=row):
+            local, refs, keys = M._branches(old, [], [], False)
+        self.assertEqual((local, refs, keys), ([], ['https://github.com/o/r/pull/7'], {'https://github.com/o/r/pull/7': 'o/r@feat/x'}))
+        with mock.patch.object(B, '_identity', return_value=None), mock.patch.object(B, 'open_pr', return_value=None):
+            local, refs, _ = M._branches(old, [], [], False)
+        self.assertEqual(([p['key'] for p in local], refs), (['o/r@feat/x'], []))
+
+
+if __name__ == '__main__':
+    unittest.main()
