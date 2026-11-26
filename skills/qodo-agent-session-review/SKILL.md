@@ -48,6 +48,12 @@ behaviour, or a schema, API, config or other contract change. Stay silent for:
 - work with no PR yet, or commits not yet pushed. Never push or open a PR to make an offer;
 - a pause for a question or an approval, or time passing.
 
+In the Claude Code and Codex plugins, a hook (`scripts/offer_hook.py`) adds the same reminder
+after a PR opens or a push reaches an open GitHub PR, and again at the end of the turn if the
+question is missing; apply these rules to it. If any hook continues the turn, end with the
+question again. `QODO_AGENT_SESSION_REVIEW_OFFER=off` turns it off; other hosts are listed in
+[host guidance](references/hosts.md).
+
 When qodo-review applies at the same moment, run its final review first and offer the session
 review after its findings are settled, as one question, not two. A skill that opens or pushes the
 PR (for example one that opens cross-repository PRs) finishes first; then offer.
