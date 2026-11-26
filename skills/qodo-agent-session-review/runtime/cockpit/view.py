@@ -113,6 +113,8 @@ def _pr_view(p: dict) -> dict:
     keep = ("id", "source", "category", "severity", "severity_guessed", "status", "closed_as", "verdict", "path", "line", "end_line", "side", "title", "stance", "url", "scanner", "local", "status_why", "qodo_type", "review_source", "git_sha", "review_run_id", "created_at", "commit", "qodo_id", "source_location", "current_anchor")
     return {
         "key": p["key"], "repo": p["repo"], "number": p["number"], "title": p["title"], "url": p.get("url"),
+        **({"kind": "branch", "local": p.get("local"), "local_review": p.get("local_review"), "commits": len(p.get("commits") or []),
+            "authors": p.get("authors")} if p.get("kind") == "branch" else {}),   # Pre-PR: a local branch, not a PR yet
         "author": p.get("author"), "base": p.get("base"), "head": p.get("head"), "head_sha": p.get("head_sha"), "base_sha": p.get("base_sha"),
         "add": p.get("additions", 0), "del": p.get("deletions", 0),
         **({"review_decision_complete": p.get("review_decision_complete")} if p.get("product") else {}), "approvals": p.get("approvals") or [], "changes_requested": p.get("changes_requested") or [],   # human reviews at collection time

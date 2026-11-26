@@ -255,17 +255,24 @@ def handoffs(fl: dict, methods: dict, warn: list[str]) -> None:
 KEEP = ("id", "title", "description", "action_level", "attribution_status", "file_path", "start_line", "end_line", "finding_source", "category")   # what a card needs of each Qodo finding
 
 
+def file_id(p: dict) -> str:
+    """A change's triage file name part: the PR number, or `branch-<name>` for a local branch (no PR number yet)."""
+    import re
+    return str(p["number"]) if p.get("number") is not None else "branch-" + re.sub(r"[^A-Za-z0-9._-]", "-", str(p.get("head") or "local"))
+
+
 def load_triage(tdir: Path, data: dict, warn: list[str]) -> list[dict]:
     out = []
     for p in data["prs"]:
-        html, snap = tdir / f"triage-{p['number']}.html", tdir / f"findings-{p['number']}.json"
+        n = file_id(p)
+        html, snap = tdir / f"triage-{n}.html", tdir / f"findings-{n}.json"
         try:
-            spec = json.loads((tdir / f"triage-{p['number']}.json").read_text()) if (tdir / f"triage-{p['number']}.json").is_file() else {}
+            spec = json.loads((tdir / f"triage-{n}.json").read_text()) if (tdir / f"triage-{n}.json").is_file() else {}
         except ValueError:   # a broken spec mustn't hide the findings snapshot
-            warn.append(f"triage-{p['number']}.json is not valid JSON: ignored"); spec = {}
+            warn.append(f"triage-{n}.json is not valid JSON: ignored"); spec = {}
         repo = (spec.get("pr") or {}).get("repo")
         if repo and repo != p["repo"]:   # same number, another repository
-            warn.append(f"triage-{p['number']}.json is for {repo}, not {p['repo']}: skipped")
+            warn.append(f"triage-{n}.json is for {repo}, not {p['repo']}: skipped")
             continue
         if not html.is_file():   # nothing to triage: Qodo never reviewed it, or every finding is closed
             raw = json.loads(snap.read_text()) if snap.is_file() else None
