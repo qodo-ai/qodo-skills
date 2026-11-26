@@ -386,7 +386,8 @@ function riskHeadline(own = false) {   // own: inside the Risk assessment widget
 }
 const riskHelp = () => (RK && RK.meanings ? `<button class="rhelp" data-rhelp="1" aria-expanded="${!!S.rhelp}" aria-label="What the levels mean" title="What the levels mean">?</button>` : "");
 function bRisk() {   // Merge Risk on top, then Quality, then plan alignment: Hussam's order
-  if (!RK || !RK.scenarios.length) return `<section class="card impact"><div class="ih chead"><b>Merge Risk ${rchip("unknown")}</b></div><p class="muted" style="margin:6px 0 0">${C.risk && C.risk.error ? esc(C.risk.error) : "No failure scenarios to assess yet: the review writes them as parts, each with its three factors."}</p>${riskNoScenarioFolds()}</section>`;
+  if (!RK || !RK.scenarios.length) return `<section class="card impact"><div class="ih chead"><b>Merge Risk ${rchip("unknown")}</b></div>${C.risk && C.risk.error ? missHtml({ what: "Merge Risk couldn't be worked out from this review's data.", fix: "Use Refresh to try again; if it happens again, report it with the details below.", detail: C.risk.error })
+    : `<p class="muted" style="margin:6px 0 0">No failure scenarios to assess yet: the review writes them as parts, each with its three factors.</p>`}${riskNoScenarioFolds()}</section>`;
   const range = RK.range ? ` <span class="muted">could be ${esc(RW(RK.range[0]))}–${esc(RW(RK.range[1]))}</span>` : "";
   const none = RK.source === "none" ? ` <span class="muted">· not assessed yet: the review hasn't written the factors</span>` : "";
   const help = riskHelp();
@@ -2214,7 +2215,7 @@ function wfullDraw() {
   const B = BLOCKS[WFULL], fresh = !m, body = m && m.querySelector(".wfm-b"), top = body && m.dataset.w === WFULL ? body.scrollTop : 0;   // a new widget starts at its top
   const seq = wseq(), done = WFULL === WDONE;
   if (!m) { m = document.createElement("div"); m.id = "wfm"; m.className = "lmod"; document.body.appendChild(m); }
-  m.innerHTML = `<div class="lmod-c wfm-c" role="dialog" aria-modal="true" aria-label="Reader">${rdHead(true)}<div class="wfm-b sbody">${done ? wdoneHtml(seq) : rdTitle(WFULL, WFPAGE) + widgetHtml(WFULL)}</div>${rdFoot(true)}</div>`;   // Reader in Stepper: the header steps, the body holds the widget with its title
+  m.innerHTML = `<div class="lmod-c wfm-c" role="dialog" aria-modal="true" aria-label="Reader">${rdHead(true)}<div class="wfm-b sbody">${done ? wdoneHtml(seq) : rdTitle(WFULL, WFPAGE) + wBody(WFULL)}</div>${rdFoot(true)}</div>`;   // Reader in Stepper: the header steps, the body holds the widget with its title
   if (B && B.after) B.after(m);   // a widget's own setup (Finding review fills its frames here), in this dialog
   if (m.dataset.w === "system" && WFULL !== "system" && BLOCKS.system) BLOCKS.system.after();   // stepping off System hands the map back to the page's copy
   m.querySelector(".wfm-b").scrollTop = top; m.dataset.w = WFULL; if (fresh) m.querySelector("[data-wfm-close]").focus();
@@ -2516,7 +2517,7 @@ function render() {
   const c = counts(), blocks = curBlocks();
   wpkMark();   // the PR filter (in the work package menu) narrows every widget
   const parts = EDIT ? curPage().widgets.map((w) => ({ id: "w-" + w, label: wname(w), icon: w }))
-    : blocks.map((b) => [b, (has(b) && widgetHtml(b)) || wEmpty(b)]).map(blockSec);
+    : blocks.map((b) => [b, wBody(b)]).map(blockSec);
   SECS = parts.length > 1;   // several widgets: listed in the nav as a sub-menu
   const FOLD = SECS || !OPENV();   // widgets fold by the Page view, however many the page holds
   if (!EDIT) parts.forEach((s) => { if (s.sub) return; const n = c[s.id] || 0, w = PCOUNT[s.id] || (parts.length === 1 && PCOUNT[S.tab]);   // the count lives in the widget's header, never above it
@@ -2524,8 +2525,8 @@ function render() {
   document.body.classList.toggle("tab-system", blocks.includes("system"));
   if (!blocks.includes("system") && typeof CM !== "undefined" && CM.endWalk) CM.endWalk();   // its bar sits on the page, not in the tab
   $("#tabs").innerHTML = navHtml(c, parts);
-  $("#panel").innerHTML = EDIT ? editHtml() : S.pr !== "all" && !S.pr.length ? `<p class="lempty">No PRs are selected. Pick one or more in the Workpackage menu's PR filter, or <button type="button" class="btn sm" data-pr-all>show all PRs</button>.</p>` : !blocks.length ? `<p class="lempty">This page has no widgets yet. Click <b>Edit</b> to add some.</p>` : VMODE === "tabs" ? wtabsHtml(parts) : FOLD ? `<div class="scol">${parts.map((p) => OPENV() ? soloHtml(p) : secHtml(p, SECT[S.tab], parts[0].id)).join("")}</div>`
-    : parts.map(soloHtml).join("");
+  $("#panel").innerHTML = EDIT ? editHtml() : gapHtml() + (S.pr !== "all" && !S.pr.length ? `<p class="lempty">No PRs are selected. Pick one or more in the Workpackage menu's PR filter, or <button type="button" class="btn sm" data-pr-all>show all PRs</button>.</p>` : !blocks.length ? `<p class="lempty">This page has no widgets yet. Click <b>Edit</b> to add some.</p>` : VMODE === "tabs" ? wtabsHtml(parts) : FOLD ? `<div class="scol">${parts.map((p) => OPENV() ? soloHtml(p) : secHtml(p, SECT[S.tab], parts[0].id)).join("")}</div>`
+    : parts.map(soloHtml).join(""));
   document.documentElement.style.setProperty("--hh", headH() + "px"); tocMark(); accFit(); psecFit(); caMark(); pmEyeFit(); unlinkWidgets();   // a full-screen widget follows the page's changes
   if (!EDIT) blocks.forEach((b) => BLOCKS[b] && BLOCKS[b].after && BLOCKS[b].after());   // parts may be a page's own sections now
   if (READER === "scroll") rdDraw();   // Reader's copy follows the page
@@ -3385,7 +3386,6 @@ const WEMPTY = { builder: "No execution paths were written for this review. Ask 
   codechg: "No code changes tree was written for this review. Ask the coding agent for one.",
   triage: "No findings triage was built for these PRs. Ask the coding agent for one.",
   system: "This review has no system map. It's drawn when the coding agent writes one with the review." };
-const wEmpty = (b) => `<p class="wempty">${esc(WEMPTY[b] || `${(WIDGETS[b] || [b])[0]} has nothing to show for this review yet.`)}</p>`;   // a widget with no data keeps its place and says why
 const curPage = () => LAYOUT.pages.find((p) => p.id === S.tab) || LAYOUT.pages[0];
 const WOPEN = {};   // folding sections (the walkthrough's flows) opened or closed by hand; otherwise they follow EXPAND
 function widgetHtml(b) {   // a page-sized widget shows its own sections one after another

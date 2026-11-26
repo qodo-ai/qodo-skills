@@ -228,7 +228,7 @@ function sBuilder(tree) {
   if (out.length === 1 && SECT[S.tab] === undefined) SECT[S.tab] = out[0].id;   // one section: open it
   return out;
 }
-const bwEmpty = (tree) => !CRM.builder ? `<p class="muted">The execution paths haven't been written for this review. Ask the coding agent for one.</p>`
+const bwEmpty = (tree) => !CRM.builder ? `<p class="wempty">${tree ? "The code changes tree hasn't" : "The execution paths haven't"} been written for this review. Ask the coding agent for ${tree ? "it" : "them"}.</p>`   // each widget names itself
   : `${bwHead(tree)}<p class="muted">${tree ? "Everything is hidden by the filters above." : "No flows were written for these PRs."}</p>`;
 
 /* Finding review: every PR's triaged Qodo findings as one review: summary, fix estimates, each finding with its code and an action, one prompt for the agent */
