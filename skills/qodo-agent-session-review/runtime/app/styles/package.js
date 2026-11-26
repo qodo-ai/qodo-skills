@@ -517,8 +517,7 @@ function bIssues() {
   const dRow = (d) => `<li><span><b>${md(d.text)}</b><span class="muted">${esc(shortPr(d.pr))}${(d.effects || []).length ? ` · silent: ${esc(d.effects.join(", "))}` : ""}</span>${d.why ? `<span class="qwhy">${md(d.why)}</span>` : ""}${d.status !== "planned" ? decCalls(d) : ""}</span></li>`;
   const plan = DECS.length || HEADSUP.length ? `<p class="bkick">Plan alignment</p><div class="bfolds qfolds">` + KIND.filter(([st]) => nd(st).length).map(([st, name, tone]) => flowFold("qp:" + st, name, chipOf(tone, String(nd(st).length)), `<ul class="qlist qdec">${nd(st).map(dRow).join("")}</ul>`, false, st === "planned" ? "ci" : "dec", "chip")).join("")
     + (HEADSUP.length ? flowFold("qp:heads", "Heads-ups still open", chipOf("medium", String(HEADSUP.length)), `<ul class="qlist">${HEADSUP.map((h) => `<li><span><b>${md(h.text)}</b>${h.why ? `<span class="qwhy">${md(h.why)}</span>` : ""}</span></li>`).join("")}</ul>`, false, "flag", "chip") : "") + `</div>` : "";
-  const dr = ((KIT.host.styles || []).find((x) => x.id === "decisions") || {}).url;
-  const more = `<div class="rcopyrow qmore">${hasQuality() ? `<button class="btn sm" data-qsec="findings" data-qall="1">All of it in the Quality tab →</button>` : ""}${dr ? ` <a class="btn sm" href="${esc(dr)}">Decision Review →</a>` : ""}</div>`;
+  const more = `<div class="rcopyrow qmore">${hasQuality() ? `<button class="btn sm" data-qsec="findings" data-qall="1">All of it in the Quality tab →</button>` : ""}</div>`;
   return `<section class="card issues">${summary}${found}${plan}${more}</section>`;
 }
 function productToolsRow(list) {
@@ -675,8 +674,6 @@ function decisionsLine(title = "Agent decisions", planOnly = false) {
   const ds = planOnly ? DECS.filter((d) => d.source && d.source !== "inferred") : DECS;   // plan alignment: only decisions set against a real plan; heads-ups stay
   if (!ds.length && !HEADSUP.length) return "";
   const n = (st) => ds.filter((d) => d.status === st).length, open = !!S.open.dec;
-  const dr = ((KIT.host.styles || []).find((x) => x.id === "decisions") || {}).url;
-  const link = dr ? `<a class="pmap-tog" href="${esc(dr)}" title="Every decision with its code; accept, ask why or ask for a fix">Decision Review →</a>` : "";
   const tog = `<button class="pmap-tog" data-tog="dec" aria-expanded="${open}">${open ? "▾ Fold" : "▸ Details"}</button>`;
   const sum = [n("unplanned") && `<span class="rk high">▲ ${n("unplanned")} ${planOnly ? `coding agent decision${n("unplanned") === 1 ? "" : "s"} not in the plan` : "decided on its own"}</span>`, n("changed") && `<span class="rk medium">● ${n("changed")} done differently${planOnly ? " from the plan" : ""}</span>`,
     n("missing") && `<span class="rk medium">○ ${n("missing")} planned, missing</span>`, HEADSUP.length && `<span class="gap">⚑ ${HEADSUP.length} heads-up${HEADSUP.length === 1 ? "" : "s"} still open</span>`,
@@ -684,8 +681,8 @@ function decisionsLine(title = "Agent decisions", planOnly = false) {
   const MARK = { unplanned: ["high", "▲"], changed: ["medium", "●"], missing: ["medium", "○"] };
   const top = ["unplanned", "changed", "missing"].flatMap((st) => ds.filter((d) => d.status === st)).slice(0, 5);
   const list = open ? `<ul class="declist">${top.map((d) => `<li><span class="rk ${MARK[d.status][0]}">${MARK[d.status][1]}</span> ${md(d.text)} <span class="muted">${esc(shortPr(d.pr))}${(d.effects || []).length ? ` · silent: ${esc(d.effects.join(", "))}` : ""}</span></li>`).join("")}${HEADSUP.slice(0, 3).map((h) => `<li><span class="gap">⚑</span> ${md(h.text)} <span class="muted">heads-up${h.pr ? " · " + esc(shortPr(h.pr)) : ""}</span></li>`).join("")}</ul>${(() => { const more = ds.filter((d) => MARK[d.status]).length - top.length;
-    return more > 0 ? `<p class="inote">${more} more ${dr ? `in <a href="${esc(dr)}">Decision Review</a>` : "in Decision Review"}, each with its code.</p>` : ""; })()}` : "";
-  return `<div class="checks-line"><div class="chead"><b class="ctitle">${title}</b><span class="dacts">${open ? link : ""}${tog}</span></div><div class="srow"><span class="isum">${sum}</span></div>${list}</div>`;
+    return more > 0 ? `<p class="inote">${more} more in the Agent decisions widget, each with its code.</p>` : ""; })()}` : "";
+  return `<div class="checks-line"><div class="chead"><b class="ctitle">${title}</b><span class="dacts">${tog}</span></div><div class="srow"><span class="isum">${sum}</span></div>${list}</div>`;
 }
 const impactRow = (r) => `<div class="ir ${r.risk}"><span class="rk ${r.risk}" title="Regression risk">${RISK[r.risk][0]} ${RISK[r.risk][1]}${r.door === "one-way" ? `<br><span class="door one sm">▲ one-way</span>` : ""}</span>
     <div class="ib"><b>${esc(r.component)}</b>${r.change ? ` <span class="muted">· ${md(r.change)}</span>` : ""}${r.affects.length ? `<div class="ia">→ ${r.affects.map(esc).join(", ")}</div>` : ""}${r.fails ? `<div class="iw"><b>If it breaks:</b> ${md(r.fails)}</div>` : r.why ? `<div class="iw">${md(r.why)}</div>` : ""}${r.notice ? `<div class="iw ${silent(r) ? "gap" : ""}"><b>We'd notice:</b> ${md(r.notice)}</div>` : ""}${r.undo ? `<div class="iw"><b>Undo:</b> ${md(r.undo)}</div>` : ""}</div>
@@ -1353,8 +1350,6 @@ async function srvPing() {   // every 15 s: is the local server still answering?
   finally { clearTimeout(t); srvPaint(); }
 }
 if (KIT.served && !C.demo) { srvPing(); setInterval(srvPing, 15000); setInterval(srvPaint, 5000); }   // the "ago" keeps up between pings
-const LAYOUT1 = { cockpit: "Agent Session Review", focus: "Focus", risk: "Briefing", package: "Work Package", guided: "Guided", behavior: "Behavior", console: "Console", onepage: "One-page", decisions: "Decisions" };   // short layout labels
-const oneWord = (s) => LAYOUT1[s.id] || String(s.name || "").split(" ")[0];
 const MICON = {
   gear: '<svg class="sico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>',
   layout: '<svg class="sico" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>',
@@ -1369,9 +1364,9 @@ function keysHtml() {   // the keys for the part of the page being read; clickin
       : `<button class="kd-row" ${a ? `data-kd="${a}"` : "disabled"}><span class="kd-k"><kbd>${esc(k)}</kbd></span><span>${esc(t)}</span></button>`; }).join("")}</div>`;
 }
 function settingsHtml() {   // the Settings modal: its tabs down the left, like a small side menu; the open one on the right
-  const tabs = [["general", "General", MICON.gear], KIT.served && ["packages", "File paths", MICON.folder], ["style", "Review style", MICON.layout], ["keys", "Shortcuts", MICON.keys]].filter(Boolean);
+  const tabs = [["general", "General", MICON.gear], KIT.served && ["packages", "File paths", MICON.folder], ["keys", "Shortcuts", MICON.keys]].filter(Boolean);
   if (!tabs.some((t) => t[0] === SETTAB)) SETTAB = "general";
-  const body = SETTAB === "keys" ? keysHtml() : SETTAB === "style" ? stylesTab()
+  const body = SETTAB === "keys" ? keysHtml()
     : SETTAB === "packages" ? `<p class="smod-k">File paths</p><div class="smod-r smod-src"><span><b>Work package folder</b><em>The Workpackage menu lists the packages in this folder, and new reviews are collected into it</em></span>
         <form class="src-f" data-src-form><input class="src-in" name="path" spellcheck="false" autocomplete="off" placeholder="Loading…" aria-label="Work package folder"><button class="btn pri sm" type="submit">Save</button><button class="wz-ic src-rv" type="button" data-reveal="sessions" aria-label="Show the work package folder in Finder" title="Show in Finder">${MICON.folder}</button></form>
         <p class="src-m" aria-live="polite"></p></div>`
@@ -1407,25 +1402,9 @@ function setOpen(on) {
   if (on) { const vm = document.querySelector(".vw-m"), vb = document.querySelector("[data-vw]"); if (vm) vm.hidden = true; if (vb) vb.setAttribute("aria-expanded", "false"); m.innerHTML = settingsHtml(); m.hidden = false; (m.querySelector(".smod-t[aria-selected=true]") || m).focus(); if (SETTAB === "packages") srcLoad(); } else m.hidden = true;
 }
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.querySelector(".smod:not([hidden])")) { e.stopPropagation(); setOpen(false); } }, true);
-function stylesTab() {   // Settings › Review style: every style and saved layout, one row each with what it is
-  const H = KIT.host, here = H.style === "focus", own = here && RECIPE !== FOCUS ? RECIPE : null;
-  const fUrl = (H.styles.find((s) => s.id === "focus" && s.url && !s.needs) || {}).url;
-  const opt = (tag, attrs, name, on, what, later) => `<${tag} class="hopt vw-r smod-r sty-r${on ? " on" : ""}${later ? " later" : ""}" role="radio" aria-checked="${on}"${attrs}><i class="hrad" aria-hidden="true"></i><span><b>${esc(name)}</b>${what ? `<em title="${esc(what)}">${esc(what)}</em>` : ""}</span>${later ? "<em class=\"sty-ask\">Copy for Claude</em>" : ""}</${tag}>`;
-  const items = H.styles.slice().sort((a, b) => (b.id === "package") - (a.id === "package")).map((s) => s.id === H.style && !own ? opt("div", "", s.name, true, s.what)
-    : s.id === "focus" && here ? opt("button", ` data-ck-recipe="focus"`, s.name, false, s.what)
-    : s.id === H.style || (s.url && !s.needs) ? opt("a", ` href="${esc(s.url)}"`, s.name, false, s.what)
-    : s.ask ? opt("button", ` data-ck-ask="${esc(s.ask)}"`, s.name, false, "Claude Code makes this layout first: copy the request and paste it there", true) : "").join("");
-  const mine = KIT.recipes().map((r) => own && own.id === r.id ? opt("div", "", r.name, true, r.about)
-    : here ? opt("button", ` data-ck-recipe="${esc(r.id)}"`, r.name, false, r.about)
-    : fUrl ? opt("a", ` href="${esc(fUrl)}#style-${esc(r.id)}"`, r.name, false, r.about) : "").join("");
-  const create = here ? `<button class="ck-create" data-ck="create">＋ Create your own</button>` : fUrl ? `<a class="ck-create" href="${esc(fUrl)}#create">＋ Create your own</a>` : "";
-  return `<p class="smod-k">Review styles</p><div class="sty-l" role="radiogroup" aria-label="Review styles">${items}</div>`
-    + (mine || create ? `<p class="smod-k smod-k2">Your styles</p><div class="sty-l" role="radiogroup" aria-label="Your styles">${mine}</div>${create}` : "");
-}
 document.addEventListener("click", (e) => {
   const so = e.target.closest && e.target.closest("[data-settings-open]"); if (so) return setOpen(true);   // the gear opens Settings straight away
   const st = e.target.closest && e.target.closest("[data-settab]"); if (st) { SETTAB = st.dataset.settab; const m = document.querySelector(".smod"); m.innerHTML = settingsHtml(); m.querySelector(`[data-settab="${SETTAB}"]`).focus(); if (SETTAB === "packages") srcLoad(); return; }
-  if (e.target.closest && e.target.closest('.smod [data-ck-recipe], .smod [data-ck="create"]')) return setOpen(false);   // a style picked here: the page re-lays out behind
   const sk = e.target.closest && e.target.closest(".smod [data-kd]"); if (sk) { setOpen(false); return dockGo(sk.dataset.kd); }   // a shortcut clicked does it
   const wd = e.target.closest && e.target.closest("[data-wide]");
   if (wd) { WIDE = !WIDE; viewSet("wide", WIDE); wd.setAttribute("aria-checked", String(WIDE)); document.body.classList.toggle("wide", WIDE); return keepScroll(() => {}); }
@@ -3586,11 +3565,11 @@ function lgalHtml() {
   const card = (g) => { const nw = g.pages.reduce((a, x) => a + x.widgets.length, 0);
     return `<div class="wtile lgt">${lgSketch(g)}<span class="wt-n"><b>${esc(g.name)}</b></span><span class="wt-d">${esc(g.what)}</span>
       <span class="lg-pages">${g.pages.map((x) => esc(x.label) + (x.widgets.length > 1 && LGMODE[lgMode(x, g.views)] ? ` <em>(${LGMODE[lgMode(x, g.views)]})</em>` : "")).join(" · ")}</span>
-      <span class="wt-f"><span class="wt-s">${esc(g.from)} · ${pl(g.pages.length, "page")}, ${pl(nw, "widget")}</span><button class="btn sm" data-ly="lgal-use" data-lyv="${esc(g.id)}" aria-label="Use the ${esc(g.name)} layout">Use</button></span></div>`; };
+      <span class="wt-f"><span class="wt-s">${pl(g.pages.length, "page")}, ${pl(nw, "widget")}</span><button class="btn sm" data-ly="lgal-use" data-lyv="${esc(g.id)}" aria-label="Use the ${esc(g.name)} layout">Use</button></span></div>`; };
   const sec = (title, sub, list) => list.length ? `<section class="wgal-sec"><p class="wgal-h">${title}<span>${sub}</span></p><div class="wgal">${list.map(card).join("")}</div></section>` : "";
-  const cards = sec("Review styles", "Each review style rebuilt as a Work Package layout", LGAL);   // the styles, then yours
+  const cards = sec("Layouts", "Ready-made ways to lay out a review", LGAL);
   return `<div class="lmod-c" role="dialog" aria-modal="true" aria-label="Layout Marketplace"><div class="lmod-h">${LD.back ? `<button class="wz-ic" data-ly="close" aria-label="Back to Build your own review" title="Back">←</button>` : ""}<b>Layout Marketplace</b><button class="wz-ic" data-ly="close" aria-label="${LD.back ? "Back to Build your own review" : "Close"}">✕</button></div>
-    <p class="lmod-p">Each review style's parts, in its order, rebuilt as a Work Package layout. Using one replaces your pages and widgets; change them after with Customize in the More menu.</p>${cards}${LD.back ? `<div class="lmod-f"><button class="btn" data-ly="close">← Back to the questions</button><span></span></div>` : ""}</div>`;
+    <p class="lmod-p">Using a layout replaces your pages and widgets; change them after with Customize in the More menu.</p>${cards}${LD.back ? `<div class="lmod-f"><button class="btn" data-ly="close">← Back to the questions</button><span></span></div>` : ""}</div>`;
 }
 setTimeout(wcAuto, 0);   // the first open, or a regenerated review, opens on the welcome page (welcome.js)
 const lDraw = () => { const ps = LAYOUT.pages; (LAYOUT.dividers || []).forEach((d) => { let i = ps.findIndex((x) => x.id === d.at); while (i >= 0 && i < ps.length && !ps[i].widgets.length) i++; d.at = i >= 0 && i < ps.length ? ps[i].id : null; });   // a divider above a page that goes moves to the next page
@@ -3693,7 +3672,6 @@ RECIPE = layoutRecipe(); TABS = tabsOf(RECIPE);
 const hasPlan = TABS.some(([id]) => id === "plan");   // Code map's page is "plan" here; only older styles fold a "plan" tab into the walkthrough
 const h0 = ((location.hash || "").slice(1) || "").replace(/^plan$/, hasPlan ? "plan" : "walk");
 if (S.tab === "plan" && !hasPlan) S.tab = "walk";
-if (/^style-/.test(h0)) { const r = findRecipe(h0.slice(6)); if (r) { RECIPE = r; store.set(KIT.ACTIVE, r.id); } }   // a link from another style's menu
 else if (TABS.some(([id]) => id === h0) || Object.hasOwn(BLOCKS, h0)) S.tab = h0;   // render() finds the tab holding a block
 else if (C.system && /^[cn]-/.test(h0)) S.tab = "system";   // a link to one contract or part opens the Contract Map (#system opens the tab)
 if (LAYOUT.home && TABS.some(([id]) => id === LAYOUT.home) && !/^style-/.test(h0) && !(C.system && /^[cn]-/.test(h0))) { S.tab = LAYOUT.home; save(); try { history.replaceState(null, "", "#" + LAYOUT.home); } catch (_) {} }   // a home page wins on every load
