@@ -139,7 +139,7 @@ const bwWhat = (s, k) => { let t = TECH[String(s.path || "").split(".").pop().to
   if (t && /^(TypeScript|JavaScript)$/.test(t[0]) && (k === "hook" || k === "component")) t = TECH.tsx;   // hooks and components are React whatever the file ends in
   if (!t) return k ? kindChip(k) : "";
   return `<span class="bf-tech" title="${esc(t[0])}${kw ? " " + esc(kw) : ""}, in ${esc(base(s.path || ""))}">${mitImg(t[1])}${esc(t[0])}${kw ? " " + esc(kw) : ""}</span>`; };
-const repoOf = (s) => String((s && (s.repo || s.pr)) || "").split("#")[0];
+const repoOf = (s) => String((s && (s.repo || s.pr)) || "").split(/[#@]/)[0];
 function bwCross(arr, i) {   // a repo boundary above the first step and wherever the flow moves into another repo; it names the repo below it
   const r = repoOf(arr[i]), prev = arr.slice(0, i).reverse().find((x) => !x.boundary), p = repoOf(prev);
   return r && (!prev || r !== p) ? `<li class="bf-rx" role="separator" aria-label="${prev ? "Into" : "Starts in"} ${esc(r)}"><span class="bf-rxl">${GHICON}<b title="${esc(r)}">${esc(r.split("/").pop())}</b></span></li>` : "";
@@ -319,7 +319,8 @@ function triCard(x) {
 const triQuiet = (c) => c.reviewed === false ? "not reviewed by Qodo" : c.state ? `Qodo review ${esc(c.state)}` : c.closed ? "every finding is closed" : "no Qodo findings";
 
 function bTriage() {
-  if (!TRI.length) return `<p class="tri-none">No findings triage was built for these PRs. Ask the coding agent for one.</p>`;
+  const br = typeof brTriage === "function" ? brTriage() : "";   // local branches: their findings come from the local Qodo review
+  if (!TRI.length) return br + (br && !C.prs.some((p) => p.kind !== "branch") ? "" : `<p class="tri-none">No findings triage was built for these PRs. Ask the coding agent for one.</p>`);
   const all = triAll(), open = all.filter((x) => !tClosed(x)), closed = all.length - open.length, quiet = TRI.filter((t) => prOn(t.pr) && !t.targets);
   const cnt = (f) => open.filter((x) => (f === "new" ? x.isNew : !x.isNew && x.verdict === f)).length;
   const fbtn = (v, t, n) => `<button class="pv" data-tfilt="${v}" aria-pressed="${TV.filter === v}">${t}<span class="dfn">${n}</span></button>`;
@@ -335,7 +336,7 @@ function bTriage() {
   const est = `<details class="dcard tblock" data-tk="_est"${TV.open._est ?? true ? " open" : ""}><summary><span class="dnum">±</span><span class="dtitle">Fix estimates</span><span class="chev" aria-hidden="true"></span></summary><div class="dbody"><div class="tests"><span>All open findings</span>${open.some((x) => !x.isNew) ? diffnums(aa, ar) : '<span class="muted">None open</span>'}<span class="muted">${open.some((x) => !x.isNew) ? pl1(open.filter((x) => !x.isNew).length, "finding") : ""}</span><span>Recommended findings only</span>${fixes.length ? diffnums(fa, fr) : '<span class="muted">None open</span>'}<span class="muted">${fixes.length ? pl1(fixes.length, "finding") : ""}</span></div></div></details>`;
   const promptCard = `<details class="dcard tblock" data-tk="_prompt"${TV.open._prompt ?? true ? " open" : ""}><summary><span class="dnum">&gt;_</span><span class="dtitle">Prompt for the agent</span><span class="tmeta"><span class="muted ttally">${triTally(all)}</span></span><span class="chev" aria-hidden="true"></span></summary><div class="dbody tprompt-b">${triPromptBody(all)}</div></details>`;
   const hid = TV.closed ? 0 : closed;
-  return tools + summary + est + `<div class="tdiv"><span>${pl1(open.length, "open finding")}${closed ? ` · ${closed} closed${hid ? " hidden" : ""}` : ""}</span></div><div class="dlist">${all.map(triCard).join("")}</div>` + promptCard
+  return br + tools + summary + est + `<div class="tdiv"><span>${pl1(open.length, "open finding")}${closed ? ` · ${closed} closed${hid ? " hidden" : ""}` : ""}</span></div><div class="dlist">${all.map(triCard).join("")}</div>` + promptCard
     + (quiet.length ? `<p class="tri-none">${quiet.map((t) => `${esc(shortPr(t.pr))}: ${triQuiet(t.counts || {})}`).join(" · ")}</p>` : "");
 }
 const triTally = (all) => { const open = all.filter((x) => !tClosed(x)), n = (v) => open.filter((x) => tSt(x).action === v).length, und = open.filter((x) => !tSt(x).action).length;

@@ -291,7 +291,9 @@ def reviewers(data, cfg, max_calls):
     excluded = {p.get('author') for p in data['prs']} | {data.get('reviewer_login')}
     owned, gaps = {}, {}
     for pr in data['prs']:
-        identity = pr['identity']
+        identity = pr.get('identity')
+        if not identity:   # a local branch Qodo doesn't know: no history to suggest reviewers from
+            continue
         try:
             if calls >= max_calls:
                 break

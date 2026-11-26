@@ -113,5 +113,47 @@ class BranchScopeTests(unittest.TestCase):
         self.assertEqual(([p['key'] for p in local], refs), (['o/r@feat/x'], []))
 
 
+    def test_when_a_branch_is_shown_then_the_page_gets_its_branch_fields_and_parts(self):
+        from cockpit import styles, view, walkthrough
+        e = B.collect({'checkout': str(self.repo)}, resolve=False)
+        self.assertEqual(walkthrough.file_id(e), 'branch-feat-x')
+        self.assertEqual(walkthrough.file_id({'number': 12}), '12')
+        shown = view._pr_view({**e, 'findings': [], 'attention': {}})
+        self.assertEqual((shown['kind'], shown['local']['uncommitted'], shown['head']), ('branch', 1, 'feat/x'))
+        js = (styles.STYLES_DIR / 'scope.js').read_text()
+        for name in ('function brVerdict', 'function brTriage', 'Ask the agent to run a local review', 'Nothing runs in this page'):
+            self.assertIn(name, js)
+        self.assertIn("('/*@SCOPE@*/', 'scope.js')", Path(styles.__file__).read_text())
+
+
+    def test_when_the_reviewer_queues_a_local_review_then_the_widget_says_the_agent_runs_it_next_turn(self):
+        from cockpit import styles
+        stub = """
+const document = { addEventListener() {}, head: { insertAdjacentHTML() {} } }, location = {}, setTimeout = () => {}, fetch = () => Promise.reject();
+const esc = (s) => String(s), pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`, isOpen = (f) => !f.status, shortPr = (k) => k, vrBlocks = () => true;
+const VDICON = { ok: '', no: '' }, KIT = { served: true, openFindings: () => [] };
+const P = { key: 'o/r@feat/x', kind: 'branch', repo: 'o/r', head: 'feat/x', findings: [], local: { uncommitted: 2 } };
+const C = { prs: [P] }, prs = () => C.prs;
+"""
+        out = {}
+        for state in ('none', 'open', 'claimed', 'failed'):
+            setup = '' if state == 'none' else f"ACTS = [{{ id: 'a1', type: 'local-review', status: '{state}', target: {{ key: 'o/r@feat/x' }}, prompt: 'p', result: 'checkout is on main' }}];"
+            code = stub + (styles.STYLES_DIR / 'scope.js').read_text() + setup + 'console.log(JSON.stringify([brTriage(), brVerdict(C.prs)]));'
+            done = subprocess.run(['node', '-e', code], capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            out[state] = ' '.join(json.loads(done.stdout))
+        self.assertIn('Run a local review to see findings.', out['none'])
+        self.assertIn('Ask the agent to run a local review', out['none'])
+        self.assertIn("It runs at the end of the agent's next turn. Nothing runs in this page.", out['none'])
+        self.assertIn('Run a local review first', out['none'])
+        self.assertIn('Queued for the agent', out['open'])
+        self.assertIn('Cancel request', out['open'])
+        self.assertIn('Agent is running the local review', out['claimed'])
+        self.assertIn("The agent couldn't run it: checkout is on main", out['failed'])
+        self.assertIn('Queue again', out['failed'])
+        for html in out.values():
+            self.assertNotIn('Ready to merge', html)
+
+
 if __name__ == '__main__':
     unittest.main()

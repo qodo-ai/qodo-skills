@@ -15,6 +15,7 @@ from pathlib import Path
 from .memory import OKF
 from .styles import _recipes
 from .util import ROOT, mem_path, memory_on, now_iso, session_config, slug
+from .walkthrough import file_id
 
 APP = ROOT / "app"
 
@@ -102,9 +103,9 @@ def export(sdir: Path, out: Path | None = None, *, fragment: bool = False, title
     from .styles import APP, as_document, menu, names, render, require, missing_content, saved_style
     style = require(style or saved_style(session_config(sdir)))
     data = json.loads((sdir / "review-data.json").read_text())
-    name = slug("-".join(str(p["number"]) for p in data["prs"][:4]) + "-review" + ("" if style == APP else f"-{style}"))
+    name = slug("-".join(file_id(p) for p in data["prs"][:4]) + "-review" + ("" if style == APP else f"-{style}"))
     out = out or sdir / "share" / f"{name}{'-artifact' if fragment else ''}.html"
-    stem = slug("-".join(str(p["number"]) for p in data["prs"][:4]) + "-review")
+    stem = slug("-".join(file_id(p) for p in data["prs"][:4]) + "-review")
     # An artifact host serves the fragment at its own address, under no file name, so the other style pages can't
     # link back to it: they link to a full copy of this style, written next to them, instead.
     home = f"{stem}-{style}.html" if fragment and with_styles else out.name

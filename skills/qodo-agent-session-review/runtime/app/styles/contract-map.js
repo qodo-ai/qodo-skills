@@ -201,7 +201,7 @@ const CM = (() => {
     config: "Config", cli: "CLI", file: "File", budget: "Budget", capability: "Capability" };
   const TIER = ["Read these first", "Then these", "The rest of the changes", "Unchanged, for context"];
   const RISK = { high: "High risk", medium: "Medium risk", low: "Low risk" };
-  const short = (k) => "#" + String(k).split("#").pop();
+  const short = (k) => String(k).includes("#") ? "#" + String(k).split("#").pop() : String(k).split("@").slice(1).join("@");
   const plain = (s) => String(s || "").replace(/`/g, "");
   const safeUrl = (u) => /^https?:\/\//.test(String(u || "")) ? u : null;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;

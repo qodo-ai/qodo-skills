@@ -51,7 +51,7 @@ function evPr(p) {   // one PR in the dialog: folded unless it has gaps
 function evCommits() {   // the PRs' read commits, by repo, and any new commits since; a dialog like the evidence limits
   let m = document.getElementById("evm"); if (!m) { m = document.createElement("div"); m.id = "evm"; m.className = "lmod"; document.body.appendChild(m); }
   const row = (p) => { const v = LIVE[p.key] || {};
-    return `<li><a href="${esc(p.url || "#")}${p.url ? "/commits" : ""}" target="_blank" rel="noopener"><b>#${esc(String(p.key).split("#").pop())}</b><span class="ev-t">${esc(strip(p.title || ""))}</span></a><code>${esc(String(p.head_sha || "").slice(0, 7))}</code>${v.moved ? `<span class="ev-st warn">${v.new_commits > 0 ? pl(v.new_commits, "new commit") : "new commits"}</span>` : ""}</li>`; };
+    return `<li><a href="${esc(p.url || "#")}${p.url ? "/commits" : ""}" target="_blank" rel="noopener"><b>${esc(evTag(p.key))}</b><span class="ev-t">${esc(strip(p.title || ""))}</span></a><code>${esc(String(p.head_sha || "").slice(0, 7))}</code>${v.moved ? `<span class="ev-st warn">${v.new_commits > 0 ? pl(v.new_commits, "new commit") : "new commits"}</span>` : ""}</li>`; };
   const repos = [...new Set(C.prs.map((p) => p.repo))].map((r) => `<div class="ev-repo"><p class="ev-l">${GHICON}${esc(r)}</p><ul class="ev-cm">${C.prs.filter((p) => p.repo === r).map(row).join("")}</ul></div>`).join("");
   m.innerHTML = `<div class="lmod-c evm-c" role="dialog" aria-modal="true" aria-label="PR commits"><div class="lmod-h"><b>PR commits</b><button type="button" class="wz-ic" data-ev-close aria-label="Close" title="Close (Esc)">✕</button></div>
     <p class="lmod-p">The commit each PR was read at. A PR with new commits since then needs a refresh to show them.</p>${repos}</div>`;
@@ -81,7 +81,7 @@ document.addEventListener("keydown", (e) => { const m = document.getElementById(
 const RKFRESH = { unverified: "the latest saved, not checked against the live PR", historical: "an older saved attempt" };
 function rkSrc() {
   const qs = (C.risk && C.risk.qodo) || []; if (!qs.length) return "";
-  const row = (q) => { const n = `#${esc(String(q.key).split("#").pop())}`;
+  const row = (q) => { const n = esc(evTag(q.key));
     if (!q.used) return `<li>${n}: ${esc(q.why_not || "no saved Qodo assessment")}; the review's own scenarios are shown.</li>`;
     const lim = q.limitations.slice(0, 3).map(esc).join(" · ") + (q.limitations.length > 3 ? ` · ${q.limitations.length - 3} more` : "");
     return `<li>${n}: Qodo's saved assessment${q.head_sha ? ` at <code>${esc(q.head_sha.slice(0, 7))}</code>` : ""}${q.assessed_at ? `, ${esc(String(q.assessed_at).slice(0, 10))}` : ""}; ${esc(RKFRESH[q.freshness] || `freshness ${q.freshness || "unknown"}`)}${q.status && q.status !== "complete" ? `; ${esc(q.status)}` : ""}${q.compatible === false ? "; made with an older rubric" : ""}.${lim ? `<br><span class="muted">Limitations: ${lim}</span>` : ""}</li>`; };
@@ -95,6 +95,7 @@ function vdStale(ps) {
 }
 /* missing or failed widget data, in words (package.js's WEMPTY says what each empty widget needs) */
 const WERR = { system: C.system_error };   // a widget whose data failed to build: the error, shown as its detail
+const evTag = (k) => String(k).includes("#") ? "#" + String(k).split("#").pop() : String(k).split("@").slice(1).join("@");   // #12, or a local branch's name
 function missHtml(m) {   // missing or failed data, in words: what's missing, why, what you can do; the raw detail folded below. m: {what, why?, fix?, items?: [li html], detail?}
   return `<div class="wmiss" role="status"><p><b>${esc(m.what)}</b>${m.why ? ` ${esc(m.why)}` : ""}</p>${m.fix ? `<p class="wmiss-fix">${esc(m.fix)}</p>` : ""}${m.items ? `<ul class="wmiss-l">${m.items.join("")}</ul>` : ""}`
     + `${m.detail ? `<details class="wmiss-d"><summary>Technical details</summary><pre>${esc(String(m.detail))}</pre></details>` : ""}</div>`;

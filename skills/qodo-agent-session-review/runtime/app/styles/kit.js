@@ -12,8 +12,8 @@ const KIT = (() => {
   document.querySelectorAll("script.case-data").forEach((el) => { cases[el.dataset.case] = JSON.parse(el.textContent); });
   const caseIds = Object.keys(cases);
   const pick = () => { const h = (location.hash || "").slice(1); return cases[h] ? h : caseIds[0]; };
-  const short = (key) => "#" + key.split("#")[1];
-  const repoShort = (key) => key.split("/")[1].split("#")[0];
+  const short = (key) => key.includes("#") ? "#" + key.split("#")[1] : key.split("@").slice(1).join("@");   // a local branch's key is owner/repo@branch
+  const repoShort = (key) => key.split("/")[1].split(/[#@]/)[0];
   const base = (p) => String(p ?? "").split("/").pop();
   const TIERS = ["deep", "review", "skim", "skip"];
   const TIER_NAME = { deep: "Deep read", review: "Read", skim: "Skim", skip: "Skip" };
