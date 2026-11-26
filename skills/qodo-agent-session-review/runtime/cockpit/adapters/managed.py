@@ -360,7 +360,7 @@ class Client:
         decision_known = decision_known and evidence['reviews'].get('complete') is True
         if not decision_known:
             human = {'approvals': [], 'changes_requested': []}
-        return {'key': f"{identity['repo']}#{number}", 'repo': identity['repo'], 'number': number,
+        pr = {'key': f"{identity['repo']}#{number}", 'repo': identity['repo'], 'number': number,
                 'provider': identity['provider'], 'provider_host': identity['provider_host'], 'repository_url': identity.get('repository_url'),
                 'product': True, 'identity': identity, 'title': change.get('title') or f'Change {number}', 'body': change.get('body') or '',
                 'url': change.get('url'), 'author': change.get('author'), 'head': change.get('source_branch'), 'base': change.get('target_branch'),
@@ -370,6 +370,9 @@ class Client:
                 '_threads': None, 'provider_threads': evidence['threads'], 'summary': '', 'risk': '', 'diagrams': [],
                 'read_evidence': {'capabilities': caps, 'context': context, 'sections': evidence},
                 'review_decision_complete': decision_known, **human}
+        from ..qodo_risk import read as read_risk
+        read_risk(self, pr, context)   # Qodo's saved merge risk, when the CLI offers it
+        return pr
 
 
 

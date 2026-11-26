@@ -72,3 +72,13 @@ document.addEventListener("click", (e) => { const t = e.target.closest ? e.targe
     return fetch("/api/open-external", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ link: true }) }).then((r) => (r.ok ? r.json() : Promise.reject())).then((j) => evLink(j.url), () => toast("Couldn't make a link; reload the page")); }
   const m = document.getElementById("evm"); if (m && (t.id === "evm" || t.closest("[data-ev-close]"))) m.remove(); });
 document.addEventListener("keydown", (e) => { const m = document.getElementById("evm"); if (m && e.key === "Escape") { e.stopPropagation(); m.remove(); } }, true);
+/* Merge Risk's source per PR: Qodo's saved assessment (with its freshness and limitations) or why the review's own scenarios stand in */
+const RKFRESH = { unverified: "the latest saved, not checked against the live PR", historical: "an older saved attempt" };
+function rkSrc() {
+  const qs = (C.risk && C.risk.qodo) || []; if (!qs.length) return "";
+  const row = (q) => { const n = `#${esc(String(q.key).split("#").pop())}`;
+    if (!q.used) return `<li>${n}: ${esc(q.why_not || "no saved Qodo assessment")}; the review's own scenarios are shown.</li>`;
+    const lim = q.limitations.slice(0, 3).map(esc).join(" · ") + (q.limitations.length > 3 ? ` · ${q.limitations.length - 3} more` : "");
+    return `<li>${n}: Qodo's saved assessment${q.head_sha ? ` at <code>${esc(q.head_sha.slice(0, 7))}</code>` : ""}${q.assessed_at ? `, ${esc(String(q.assessed_at).slice(0, 10))}` : ""}; ${esc(RKFRESH[q.freshness] || `freshness ${q.freshness || "unknown"}`)}${q.status && q.status !== "complete" ? `; ${esc(q.status)}` : ""}${q.compatible === false ? "; made with an older rubric" : ""}.${lim ? `<br><span class="muted">Limitations: ${lim}</span>` : ""}</li>`; };
+  return `<div class="rksrc muted" style="font-size:12.5px;margin:6px 0"><b>Source</b><ul style="margin:2px 0 0;padding-left:18px">${qs.map(row).join("")}</ul></div>`;
+}

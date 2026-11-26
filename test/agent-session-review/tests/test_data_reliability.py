@@ -5,10 +5,10 @@ import subprocess
 import unittest
 from unittest import mock
 
-from cockpit import managed_work, product, util
-from cockpit.adapters.managed import Client, PermissionDenied, patch_proof
+from cockpit import managed_work, product, qodo_risk, risk, util
+from cockpit.adapters.managed import Client, PermissionDenied, ReadError, patch_proof
 from cockpit.styles import evidence_limits
-from tests.test_product import ID, REV, fixture, page
+from tests.test_product import HEAD, ID, REV, fixture, page
 
 PATCH = '@@ -1,2 +1,2 @@\n-old\n+new\n same\n'
 
@@ -194,6 +194,105 @@ class StatusesAndAnnotationsTests(unittest.TestCase):
                 section = pr['read_evidence']['sections']['annotations']
                 self.assertFalse(section['complete'])
                 self.assertEqual(section['status'], status)
+
+
+def factor(level, *reasons, limitations=()):
+    return {'level': level, 'status': 'complete' if not limitations else 'partial', 'reasons': list(reasons), 'limitations': list(limitations)}
+
+
+def saved_risk(head=HEAD, **risk):
+    assessment = {'status': 'partial', 'risk_level': 'medium', 'risk_range': {'lower': 'medium', 'upper': 'medium'},
+                  'snapshot': {'head_sha': head, 'repository_id': '42'}, 'assessed_at': '2026-11-20T10:00:00Z',
+                  'summary': 'Changes the token refresh path.', 'limitations': ['Consumers in other repositories were not inspected.'],
+                  'blast_radius': factor('medium', 'Two services call it.'), 'potential_damage': factor('high', 'Sign-in breaks.'),
+                  'behavioral_complexity': factor('low', 'One branch.', limitations=['Retry timing unverified.']),
+                  'scenarios': [{'id': 's1', 'changed_behavior': 'Token refresh retries'}],
+                  'groups': [{'scenario_id': 's1', 'group_id': 'g1', 'blast_radius': factor('medium', 'Two services call it.'),
+                              'potential_damage': factor('high', 'Sign-in breaks.'), 'behavioral_complexity': factor('low', 'One branch.'),
+                              'risk_level': 'medium', 'risk_range': {'lower': 'medium', 'upper': 'medium'}, 'rule_ids': ['T2.high-low']}],
+                  'recommendation': {'profile': 'complete'}, **risk}
+    return {'pr_url': 'https://github.com/org/repo/pull/1', 'requested_head_sha': head, 'run': {'id': 'r', 'status': 'completed'},
+            'is_latest_attempt': True, 'freshness': 'unverified', 'compatible_versions': True, 'risk': assessment, 'risk_analysis_md': '...'}
+
+
+class SavedMergeRiskTests(unittest.TestCase):
+    def change(self, answer, present=True, native_id='42'):
+        calls = []
+        def read(group, tool, **args):
+            if (group, tool) == qodo_risk.TOOL:
+                calls.append(args)
+                return answer()
+            out = fixture(group, tool, **args)
+            if tool == 'get-change-context':
+                out['change']['target_repository'] = {'provider': 'github', 'native_id': native_id} if native_id else {}
+            return out
+        with mock.patch.object(Client, 'read', side_effect=read), mock.patch.object(qodo_risk, 'available', return_value=present):
+            return Client().change('org/repo', 1), calls
+
+    def assess(self, prs, impact=()):
+        return risk.assess({'prs': prs, 'impact': list(impact)})
+
+    AGENT = {'component': 'Agent scenario', 'prs': ['org/repo#1'], 'factors': {'radius': {'level': 'small', 'why': 'w'}, 'damage': {'level': 'low', 'why': 'w'}, 'complexity': {'level': 'low', 'why': 'w'}}}
+
+    def test_without_the_tool_nothing_is_read_and_the_review_impact_decides(self):
+        pr, calls = self.change(lambda: self.fail('read without the tool'), present=False)
+        self.assertEqual((calls, pr['qodo_risk']), ([], {'state': 'absent'}))
+        out = self.assess([pr], [self.AGENT])
+        self.assertEqual((out['source'], out['qodo'], [s['component'] for s in out['scenarios']]), ('review', [], ['Agent scenario']))
+        self.assertEqual(render_risk_source(out), '')   # the absent tool leaves no trace on the page
+
+    def test_qodo_saved_risk_for_the_head_replaces_the_review_rows_for_that_pr(self):
+        pr, calls = self.change(lambda: saved_risk())
+        self.assertEqual(calls, [{'pr_url': 'https://github.com/org/repo/pull/1', 'repository_id': '42', 'head_sha': HEAD}])
+        self.assertEqual(pr['qodo_risk']['state'], 'observed')
+        other = {'key': 'org/other#2', 'head_sha': HEAD}
+        out = self.assess([pr, other], [self.AGENT, {**self.AGENT, 'component': 'Other scenario', 'prs': ['org/other#2']}])
+        self.assertEqual([(s['component'], s.get('source', 'review')) for s in out['scenarios']], [('Other scenario', 'review'), ('Token refresh retries', 'qodo')])
+        qodo = next(s for s in out['scenarios'] if s.get('source') == 'qodo')
+        self.assertEqual((qodo['risk'], qodo['factors']['damage']['level'], qodo['factors']['damage']['why']), ('medium', 'high', 'Sign-in breaks.'))
+        self.assertEqual((out['source'], out['level']), ('mixed', 'medium'))
+        [summary] = out['qodo']
+        self.assertTrue(summary['used'])
+        self.assertEqual(summary['freshness'], 'unverified')
+        self.assertEqual(summary['limitations'], ['Consumers in other repositories were not inspected.', 'Retry timing unverified.'])
+        html = render_risk_source(out)
+        self.assertIn("Qodo's saved assessment at <code>bbbbbbb</code>, 2026-11-20; the latest saved, not checked against the live PR; partial.", html)
+        self.assertIn('Limitations: Consumers in other repositories were not inspected. · Retry timing unverified.', html)
+
+    def test_no_saved_assessment_falls_back_to_the_review_impact(self):
+        def missing():
+            raise ReadError('pr-review-session/risk: MT-NOT-FOUND (exit 1)')
+        cases = {'not_found': missing, 'pending': lambda: {**saved_risk(), 'risk': None, 'run': {'status': 'started'}},
+                 'failed': lambda: {**saved_risk(), 'risk': None, 'run': {'status': 'failed'}},
+                 'unavailable': lambda: saved_risk(status='unavailable', risk_level=None),
+                 'observed': lambda: saved_risk(head='c' * 40)}   # saved for an older commit
+        for state, answer in cases.items():
+            with self.subTest(state):
+                pr, _ = self.change(answer)
+                self.assertEqual(pr['qodo_risk']['state'], state)
+                out = self.assess([pr], [self.AGENT])
+                self.assertEqual([s['component'] for s in out['scenarios']], ['Agent scenario'])
+                self.assertFalse(out['qodo'][0]['used'])
+                self.assertIn("the review's own scenarios are shown", render_risk_source(out))
+
+    def test_without_the_provider_repository_id_it_never_guesses_one(self):
+        pr, calls = self.change(lambda: self.fail('read without an id'), native_id=None)
+        self.assertEqual((calls, pr['qodo_risk']['state']), ([], 'no_repository_id'))
+
+    def test_a_failed_catalog_read_counts_as_absent(self):
+        with mock.patch('cockpit.ask.catalog', side_effect=PermissionDenied('blocked')):
+            self.assertFalse(qodo_risk.available())
+        with mock.patch('cockpit.ask.catalog', return_value={'pr-review-session risk': {}}):
+            self.assertTrue(qodo_risk.available())
+
+
+def render_risk_source(assessment):
+    source = (util.ROOT / 'app/styles/evidence.js').read_text()
+    code = source[source.index('const RKFRESH'):]
+    stubs = 'const esc=String,C={risk:' + json.dumps(assessment) + '};'
+    out = subprocess.run(['node', '-e', stubs + code + ';process.stdout.write(JSON.stringify(rkSrc()));'], capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
 
 
 if __name__ == '__main__':

@@ -392,7 +392,7 @@ function bRisk() {   // Merge Risk on top, then Quality, then plan alignment: Hu
   const help = riskHelp();
   const levels = S.rhelp && RK.meanings ? `<div class="rlevels" role="note">${["low", "medium", "high", "unknown"].map((l) => `<p><b class="rlvl ${rtone(l)}">${esc(RW(l))}</b> ${esc(RK.meanings[l])}.</p>`).join("")}<p class="muted">The level comes from the riskiest scenario, through two fixed tables (How it was decided, below).</p></div>` : "";
   const head = (SECS && !range && !none ? "" : `<div class="ih chead"><b class="rtitle"><span class="rtname">Merge Risk </span>${SECS ? "" : rchip(RK.level) + help}${range}${none}</b></div>`) + levels
-    + riskHeadline();
+    + riskHeadline() + rkSrc();
   return `<section class="card impact risk">${head}${riskAssess()}<div class="rwide">${riskRadar()}<p class="muted rnote">The chart shows each factor's highest level across the scenarios. It's a picture; the two tables in How it was decided decide.</p></div>${riskFolds()}</section>`;
 }
 /* Merge Risk as five widgets: the assessment with its chart, one per factor, then Go deeper */
@@ -403,7 +403,7 @@ const rCard = (h) => h ? `<section class="card impact risk">${h}</section>` : ""
 function bRiskSum() {   // what would go wrong across the top, then the level's range and the chart of each factor's highest level
   if (!rOn()) return bRisk();
   const range = RK.range ? `<p class="muted">Could be ${esc(RW(RK.range[0]))}–${esc(RW(RK.range[1]))}.</p>` : "";
-  return rCard((RK.headline ? `<div class="rtop">${riskHeadline(true)}</div>` : "") + range + `<div class="rwide">${riskRadar()}</div>`);
+  return rCard((RK.headline ? `<div class="rtop">${riskHeadline(true)}</div>` : "") + range + rkSrc() + `<div class="rwide">${riskRadar()}</div>`);
 }
 const bRiskText = () => (rOn() && RK.headline ? rCard(riskHeadline(true)) : "");   // what would go wrong, in a widget of its own
 const bRiskAxis = (w) => rOn() ? rCard(riskAxis(RFX[w])) : "";

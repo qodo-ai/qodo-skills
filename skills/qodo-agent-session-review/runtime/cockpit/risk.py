@@ -130,9 +130,14 @@ def assess(data: dict, crit: dict | None = None) -> dict:
     """The work package's Merge Risk: each scenario through the tables, then the riskiest one. A scenario the
     skill hasn't assessed is Unknown on every factor. `crit`: the resolved criticality map (cockpit.criticality)."""
     from .criticality import gate
+    from .qodo_risk import scenarios as qodo_scenarios, summary as qodo_summary
+    qodo = [x for x in (qodo_summary(p) for p in data.get("prs") or []) if x]
+    covered = {x["key"] for x in qodo if x["used"]}   # Qodo's saved assessment for the PR's head replaces the review's rows for it
     rows = data.get("impact") or []
     scenarios = []
     for i, r in enumerate(rows):
+        if r.get("prs") and set(r["prs"]) <= covered:
+            continue
         fx = r.get("factors") or {}
         levels = {f: (fx.get(f) or {}).get("level", "unknown") for f in FACTORS}
         res = scenario_risk(levels)
@@ -141,6 +146,9 @@ def assess(data: dict, crit: dict | None = None) -> dict:
                           "factors": {f: fx.get(f) or {"level": "unknown", "why": "Not assessed."} for f in FACTORS},
                           "criticality": cr["level"], "criticality_from": cr, "contained": fx.get("contained"), "flag": fx.get("flag"),
                           "recoverability": fx.get("recoverability") or r.get("undo") or "", **res})
+    for p in data.get("prs") or []:
+        if p.get("key") in covered:
+            scenarios += qodo_scenarios(p, len(rows) + len(scenarios))
     known = [s for s in scenarios if s["risk"] != "unknown"]
     # the riskiest scenario decides; among equals, the worst damage, then the widest reach, then the hardest change
     fr = lambda s, f: SCALES[f].index(s["factors"][f]["level"]) if s["factors"][f]["level"] in SCALES[f] else -1
@@ -163,7 +171,8 @@ def assess(data: dict, crit: dict | None = None) -> dict:
     for f in FACTORS:
         ks = [s["factors"][f]["level"] for s in scenarios if s["factors"][f]["level"] in SCALES[f]]
         picture[f] = max(ks, key=SCALES[f].index) if ks else "unknown"
-    out = {"source": "review" if any(s["assessed"] for s in scenarios) else "none", "version": RULES_VERSION,
+    by = {s.get("source", "review") for s in scenarios if s["assessed"]}
+    out = {"source": "mixed" if len(by) > 1 else by.pop() if by else "none", "qodo": qodo, "version": RULES_VERSION,
             "level": level, "range": rng, "deciding": deciding, "scenarios": scenarios, "picture": picture,
             "effort": EFFORT[level], "approval": approval(data, level, gate=gate(crit) if crit else None), "words": WORDS, "tables": {"T1": T1, "T2": T2},
             "meaning": MEANING[level], "meanings": MEANING}
