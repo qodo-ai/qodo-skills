@@ -200,16 +200,25 @@ class ProductTests(unittest.TestCase):
                 self.assertFalse(r['ok']); self.assertFalse(r['provider_writes'])
 
     def test_no_gh_sentinel_across_product_collection_refresh_and_source(self):
+        # gh runs only as a declared read-chain step after a managed read falls short; complete managed reads never reach it
         from cockpit import collect as c, managed_work, system
         from cockpit.util import load_config
         real_fetch=getattr(qodo_cli,'_real_fetch',qodo_cli.fetch)
-        calls=[]
+        calls,gh_calls=[],[]
+        text='@@ -0,0 +1 @@\n+hello\n'
+        def complete(group,tool,**args):
+            if tool=='read-review-data' and args['kind']=='patch':
+                return page([{'path':'a.py','patch':text,'offset_bytes':0,'total_available_bytes':len(text),'available_text_complete':True,'patch_complete':None}],complete=None)
+            if tool=='read-review-data' and args['kind']=='files':
+                return page([{'filename':'a.py','additions':1,'deletions':0,'patch_available':True}])
+            return fixture(group,tool,**args)
         def run(argv,**kw):
-            self.assertNotEqual(Path(argv[0]).name,'gh')
+            if Path(argv[0]).name=='gh':
+                gh_calls.append(argv);return subprocess.CompletedProcess(argv,1,'','gh blocked')
             group,tool=read_tool(argv);args={}
             args=json.loads(Path(argv[argv.index('--args-file')+1]).read_text())
             calls.append(tool)
-            return subprocess.CompletedProcess(argv,0,json.dumps(fixture(group,tool,**args)),'')
+            return subprocess.CompletedProcess(argv,0,json.dumps(complete(group,tool,**args)),'')
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ,{'REVIEW_COCKPIT_PRODUCT':'1'}), mock.patch('subprocess.run',side_effect=run), mock.patch.object(qodo_cli,'fetch',real_fetch), mock.patch('cockpit.notes.collect'):
             cfg=load_config(); cfg['memory']['enabled']=False
             with mock.patch.object(c,'SESSIONS',Path(tmp)):
@@ -223,6 +232,7 @@ class ProductTests(unittest.TestCase):
                 system._excerpt('org/repo','a.py',HEAD,1,1,{'n':0,'until':__import__('time').monotonic()+10})
                 self.assertTrue(json.loads((sd/'review-data.json').read_text())['product'])
         self.assertIn('get-change-context',calls); self.assertIn('list-prs',calls); self.assertIn('read-file',calls)
+        self.assertEqual(gh_calls,[])
 
     def test_template_resources_export_and_product_notice(self):
         from cockpit import styles
@@ -286,11 +296,11 @@ class CheckpointFixTests(unittest.TestCase):
             else: out=fixture(group,tool,**params)
             return subprocess.CompletedProcess(argv,0,json.dumps(out),'')
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ,{'REVIEW_COCKPIT_PRODUCT':'1','REVIEW_COCKPIT_QODO':'qodo'}), mock.patch.object(c,'SESSIONS',Path(tmp)), mock.patch('subprocess.run',side_effect=run), mock.patch.object(qodo_cli,'fetch',real_fetch):
-            budget=ReadBudget(max_calls=17,seconds=180)
+            budget=ReadBudget(max_calls=18,seconds=180)
             with read_operation(budget):
                 _,sd=managed_work.collect(['org/repo#1'],None,c.load_config())
             data=json.loads((sd/'review-data.json').read_text())
-            self.assertLessEqual(len(calls),17)
+            self.assertLessEqual(len(calls),18)
             self.assertEqual(len(calls),budget.calls)
             self.assertIn('findings',calls); self.assertIn('for-pr',calls); self.assertIn('list-prs',calls)
             self.assertTrue(data['managed_read_budget']['exhausted'])

@@ -100,11 +100,12 @@ def evidence_limits(data: dict) -> dict:
         listed = pr.get('files_complete', ((read.get('sections') or {}).get('files') or {}).get('complete'))
         prs.append({'key': pr.get('key', ''), 'title': pr.get('title', ''), 'recorded': bool(read) or any(f.get('patch_evidence') for f in files),
                     'files_list_complete': listed is True, 'files_missing': max(0, int(pr.get('files_missing') or 0)),
-                    'sections': [{'name': k, 'status': str(v.get('status') or ''), 'complete': v.get('complete') is True,
+                    'sections': [{'name': k, 'status': str(v.get('status') or ''), 'complete': v.get('complete') is True, 'source': str(v.get('source') or ''),
                                   **({'capability': True, 'note': str(v.get('note') or '')} if v.get('status') == 'permission_limited' else {})}   # a permission Qodo's access lacks
                                  for k, v in (read.get('sections') or {}).items()],
                     'files': len(files), 'files_open': [f.get('path', '') for f in files if f.get('patch_evidence') and not done(f)],
                     'files_unrecorded': sum(1 for f in files if not f.get('patch_evidence')),
+                    'files_github': sum(1 for f in files if (f.get('patch_evidence') or {}).get('source') == 'github'),
                     'files_counted': sum(1 for f in files if f.get('patch_evidence') and done(f) and not all(isinstance(x, dict) and x.get('patch_complete') is True for x in f['patch_evidence'].get('items') or [])),   # proved by line counts, not by the server
                     'overlaps': [str(w) for w in pr.get('overlap_read_warnings') or []], 'qodo_error': str(pr.get('qodo_read_error') or '')})
     return {'prs': prs}
@@ -185,6 +186,8 @@ def render(style: str, sdir: Path, *, mode: str = "snapshot", title: str | None 
             "styles": menu(sdir, data, mode, links),
             "missing": missing_content(style, data), "recipes": _recipes(),
             "session": sdir.name if mode == "serve" else None}
+    from .widget_schema import for_page
+    host["widget_data"] = for_page(data, sdir)   # each displayed widget: valid, gap or unavailable, by the stored widget data schema
     if mode == "serve":   # your app settings, the same in every session; a snapshot keeps its reader's own
         from . import appstate
         host["app"] = {"keys": list(appstate.APP_KEYS), "state": appstate.load(), "path": str(appstate.path())}

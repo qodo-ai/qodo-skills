@@ -20,7 +20,7 @@ export function selected(path) {
   safe(path);
   if (path.split('/').some((part) => part.startsWith('.') && part !== '.keep')) return false;
   return path === 'app/favicon.svg'
-    || /^(cockpit\/.*\.py|app\/.*\.(?:html|js|css)|config\.json|LICENSE|NOTICE(?:\.txt)?|fixtures\/(?:build_demo\.py|demo-[^/]+\.json|demo-memory\/.*\.md))$/.test(path);
+    || /^(cockpit\/.*\.py|app\/.*\.(?:html|js|css)|config\.json|schema\/[^/]+\.json|LICENSE|NOTICE(?:\.txt)?|fixtures\/(?:build_demo\.py|demo-[^/]+\.json|demo-memory\/.*\.md))$/.test(path);
 }
 
 function matches(path, patterns) {

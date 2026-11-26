@@ -16,7 +16,7 @@ from tests.test_product import fixture, ID, HEAD, REV, page
 
 
 class IntegratedProductTests(unittest.TestCase):
-    def test_global_auth_stops_but_scoped_provider_denial_does_not_retry_or_fallback(self):
+    def test_global_auth_stops_but_scoped_provider_denial_moves_to_the_next_chain_step(self):
         for code in ('token_expired','invalid_token'):
             with mock.patch('subprocess.run',return_value=subprocess.CompletedProcess([],1,json.dumps({'error':{'code':code}}),'')) as run:
                 with self.assertRaises(PermissionDenied):Client('qodo').read('codebase','get-change-context')
@@ -33,7 +33,10 @@ class IntegratedProductTests(unittest.TestCase):
             return fixture(group,tool,**params)
         with mock.patch.object(Client,'read',side_effect=read):pr=Client().change('org/repo',1)
         self.assertIn('history',seen);self.assertEqual(seen.count('statuses'),1)
-        self.assertEqual(pr['read_evidence']['sections']['statuses']['status'],'permission_limited')
+        statuses=pr['read_evidence']['sections']['statuses']
+        self.assertEqual(statuses['status'],'permission_limited')   # the managed read isn't retried; the chain's GitHub step was tried and failed here
+        self.assertEqual([a['via'] for a in statuses['attempts']],['codebase','github'])
+        self.assertFalse(any(a['ok'] for a in statuses['attempts']))
 
     def test_incomplete_paths_cannot_approve_and_unqualified_owners_remain_unchecked(self):
         def read(group,tool,**args):

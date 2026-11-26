@@ -1,4 +1,4 @@
-"""Bounded Qodo CLI managed repository reads. Never falls back to a provider client.
+"""Bounded Qodo CLI managed repository reads. A provider client runs only as a declared read-chain step (cockpit.read_chain).
 
 Raw page envelopes are retained alongside normalized data: exhaustion is not completeness,
 capability is not permission, and an observed change revision is not an atomic snapshot.
@@ -38,7 +38,8 @@ class ReadError(RuntimeError):
 
 
 class ScopedPermissionDenied(ReadError):
-    """This provider read is unavailable; independent authorized reads may continue."""
+    """This provider read is unavailable; independent authorized reads continue, and a field whose schema declares
+    a read chain (cockpit.read_chain) tries its next step, GitHub with the user's own gh credentials included."""
 
 
 class BudgetExceeded(ReadError):
@@ -166,11 +167,11 @@ def decode_result(result, group, tool):
             raise RateLimited(f'{group}/{tool}: {code}', reset_wait(metadata))
         provider_refused = str(metadata.get('upstream_stage') or '').endswith('_to_provider') and str(metadata.get('upstream_status')) in ('401', '403')
         if provider_refused and code.upper() not in ('MT-AUTH-MISSING', 'MT-AUTH-EXPIRED', 'MT-AUTH-INVALID'):   # the provider refused Qodo's app (MT-AUTH-FORBIDDEN): this read only
-            raise ScopedPermissionDenied(f'{group}/{tool}: provider permission limited ({metadata["upstream_status"]}); no retry or fallback')
+            raise ScopedPermissionDenied(f'{group}/{tool}: provider permission limited ({metadata["upstream_status"]}); not retried; the field\'s read chain tries its next step')
         if code.upper().startswith('MT-AUTH-'):
             raise PermissionDenied(f'{group}/{tool}: {code}; owner action required')
         if str(metadata.get('upstream_status')) in ('401', '403'):
-            raise ScopedPermissionDenied(f'{group}/{tool}: provider permission limited ({metadata["upstream_status"]}); no retry or fallback')
+            raise ScopedPermissionDenied(f'{group}/{tool}: provider permission limited ({metadata["upstream_status"]}); not retried; the field\'s read chain tries its next step')
         if any(x in code.upper() for x in ('PERMISSION', 'FORBIDDEN', 'DENIED', 'NOT-IN-SCOPE', 'UNAUTHORIZED', 'NO-CREDENTIAL', 'NOT_LOGGED_IN', 'TOKEN_EXPIRED', 'INVALID_TOKEN')):
             raise PermissionDenied(f'{group}/{tool}: {code}; owner action required')
         raise ReadError(f'{group}/{tool}: {code} (exit {result.returncode})')
@@ -328,12 +329,17 @@ class Client:
                 evidence[kind] = self.annotations(identity, number, revision, evidence['checks'])
             else:
                 evidence[kind] = capability_gap(self.pages(identity, kind, number, revision), kind, identity)
+        from .. import read_chain
+        chain_pr, patch_cache = {'number': number, 'head_sha': context.get('head_sha')}, {}
+        read_chain.sections(self, identity, chain_pr, evidence)   # each field's declared next steps, when its first read fell short
         files = []
         for index, f in enumerate(evidence['files']['items']):
             path = next(f[k] for k in ('filename', 'path', 'filepath') if isinstance(f.get(k), str) and f[k].strip())
             patch = {'items': [], 'complete': None, 'status': 'unavailable'}
-            if index < MAX_PATCHES and (caps.get('review_reads') or {}).get('patch') is True and f.get('patch_available') is not False:
-                patch = prove_patch(self.pages(identity, 'patch', number, revision, path=path), f)
+            if index < MAX_PATCHES and f.get('patch_available') is not False:
+                if (caps.get('review_reads') or {}).get('patch') is True:
+                    patch = prove_patch(self.pages(identity, 'patch', number, revision, path=path), f)
+                patch = read_chain.patch(self, identity, chain_pr, f, path, patch, patch_cache)
             text =''.join(x.get('patch') or x.get('content') or '' for x in patch['items'] if isinstance(x, dict))
             files.append({'path': path, 'previous': f.get('previous_filepath') or f.get('previous_filename'),
                           'additions': f.get('additions', 0), 'deletions': f.get('deletions', 0),
