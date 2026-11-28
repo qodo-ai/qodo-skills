@@ -15,6 +15,7 @@ from pathlib import Path
 LAUNCHER = Path(__file__).resolve().parent / 'launch.py'
 MAX_AGE = 24 * 3600
 SAFE = re.compile(r'[^\w./@#:+-]')
+QUOTE_BREAK = re.compile(r'["`$\r\n]')   # what could leave the double quotes a launcher path is printed in; Windows' \ and ~ are fine
 PKG = re.compile(r'\b\d{8}-\d{6}-[0-9a-f]{4}\b')   # a work package id
 RUNTIME = re.compile(r'(?:launch\.py|-m\s+cockpit)\b[^\n;&|]*?\s(review|refresh|serve)\b')   # the runtime's commands that open a package
 SAID = re.compile(r'(?:Collected session|Updating work package|Agent Session Review: \S+\s+\(session) (\d{8}-\d{6}-[0-9a-f]{4})\b')   # what they print, behind a wrapper too
@@ -93,7 +94,7 @@ def open_requests(cwd, session=None):
 def launcher_of(r):
     """The launcher of the install whose page queued the request, so its steps and runtime match; else this one."""
     p = Path(str(r.get('launcher') or ''))
-    return p if p.name == 'launch.py' and p.parent.name == 'scripts' and p.is_file() and not SAFE.search(str(p).replace(' ', '')) else LAUNCHER
+    return p if p.name == 'launch.py' and p.parent.name == 'scripts' and p.is_file() and not QUOTE_BREAK.search(str(p)) else LAUNCHER
 
 
 def describe(r):

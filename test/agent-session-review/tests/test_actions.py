@@ -110,10 +110,14 @@ class ActionsHookTests(unittest.TestCase):
         self.assertIn('actions claim a1`', out['reason'])
         self.assertIn('a1 (run a local Qodo review of o/r@feat/x)', out['reason'])
         self.assertEqual(self.stop(), {'continue': True})   # shown to this session already
-        other = self.home / 'install' / 'scripts'; other.mkdir(parents=True); (other / 'launch.py').write_text('')
-        self.queue('a9'); r = json.loads((self.home / 'actions' / 'a9.json').read_text())
-        (self.home / 'actions' / 'a9.json').write_text(json.dumps({**r, 'launcher': str(other / 'launch.py')}))
-        self.assertIn(f'python3 -B "{other / "launch.py"}" actions claim a9`', self.stop(session='c9')['reason'])   # the install that queued it
+        other = self.home / 'RUNNER~1 x' / 'scripts'; other.mkdir(parents=True); (other / 'launch.py').write_text('')   # a Windows short name and a space are fine
+        evil = self.home / 'a$(x)' / 'scripts'; evil.mkdir(parents=True); (evil / 'launch.py').write_text('')
+        for rid, launcher in (('a9', other), ('a10', evil)):
+            self.queue(rid); r = json.loads((self.home / 'actions' / f'{rid}.json').read_text())
+            (self.home / 'actions' / f'{rid}.json').write_text(json.dumps({**r, 'launcher': str(launcher / 'launch.py')}))
+        reason = self.stop(session='c9')['reason']
+        self.assertIn(f'python3 -B "{other / "launch.py"}" actions claim a9`', reason)   # the install that queued it, as it wrote it
+        self.assertNotIn('$(x)', reason)   # a path that could leave its quotes: this hook's own launcher instead
         self.assertEqual(self.stop(session='c2')['decision'], 'block')   # another session in the folder sees it once
 
     def ran(self, command, output='', session='c1'):   # PostToolUse (Bash): says nothing, binds the package it opened

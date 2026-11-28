@@ -25,7 +25,7 @@ _SAFE = re.compile(r"[^\w./@#:+-]")   # what a request may show the agent: repo,
 def launcher(r: dict | None = None) -> str:
     """The launcher of the install that wrote the request (the page's runtime), else this one."""
     p = Path(str((r or {}).get("launcher") or ""))
-    if not (p.name == "launch.py" and p.parent.name == "scripts" and p.is_file() and '"' not in str(p)):
+    if not (p.name == "launch.py" and p.parent.name == "scripts" and p.is_file() and not re.search(r'["`$\r\n]', str(p))):   # nothing that leaves its quotes
         p = ROOT.parent / "scripts" / "launch.py"
     return f'python3 -B "{p}"'
 
