@@ -198,6 +198,32 @@ class Norm:
         return out[:20]
 
 
+def normalize_flows(raw, prs: dict, ref, budget, known: set, ids: set, cost_ids: set, warn: list) -> list[dict]:
+    """`system.flows`: each step's text, the contract or component it names, and its PR, code, data, cost and part."""
+    steps_of, flows = Norm(prs, ref, budget), []
+    for i, f in enumerate(raw or [], 1):
+        if not isinstance(f, dict) or not f.get("steps"):
+            continue
+        steps = []
+        for s in f["steps"]:
+            if not isinstance(s, dict) or not s.get("text"):
+                continue
+            st = {"text": _s(s["text"], 500)}
+            sc = re.sub(r"\s+", "-", str(s.get("contract") or ""))
+            if sc in known:
+                st["contract"] = sc
+            elif s.get("contract"):
+                warn.append(f"system.flows {i}: step names unknown contract {s['contract']}")
+            if s.get("component") in ids:
+                st["component"] = s["component"]
+            st.update(steps_of.step(s, f"system.flows {i}", warn, cost_ids))
+            steps.append(st)
+        if not steps:
+            warn.append(f"system.flows {i}: no valid steps; left out"); continue
+        flows.append({"id": _s(f.get("id") or f"f{i}", 40), "title": _s(f.get("title"), 120), **({"question": _s(f["question"], 200)} if f.get("question") else {}), "steps": steps})
+    return flows
+
+
 def normalize(raw: dict, prs: dict, ref, budget, comps: list, cons: list, raw_cons: list, warn: list) -> dict:
     """The new parts of `system`, added to the checked components and contracts in place; returns the package-level keys."""
     from .system import COMPONENT_KINDS
