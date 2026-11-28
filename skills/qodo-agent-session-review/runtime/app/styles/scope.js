@@ -6,6 +6,8 @@ function scopeCount(ps) {   // "2 PRs · 1 local branch"
   return [(n || !b) && pl(n, "PR"), b && `${b} local branch${b === 1 ? "" : "es"}`].filter(Boolean).join(" · ");
 }
 const BRCHIP = `<span class="chip br-chip" title="A local branch: no pull request yet"><svg class="sico" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>Local only</span>`;   // Lucide monitor
+const BRPC = BRCHIP.match(/<svg[^]*?<\/svg>/)[0];
+const brHost = (ps) => ps.every((p) => isBr(p) && !p.url) ? BRPC.replace('class="sico" viewBox="0 0 24 24" aria-hidden="true"', 'class="sico br-pc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" role="img" aria-label="Local only: not on the remote"') : "";   // Package contents' repo icon for branches never pushed: the computer, not a GitHub link
 const brChip = () => BRCHIP;   // every widget's "a local branch, no PR": one neutral chip, never a sentence
 const brIcon = (cls = "") => `<svg${cls ? ` class="${cls}"` : ""} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Local branch"><line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>`;   // Lucide git-branch
 let ACTS = [];   // this package's requests for the coding agent, read from the server (served pages only)
@@ -86,7 +88,8 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 .br-w.bad{color:var(--bad,#e5484d)}
 .vd-br .vd-na{grid-column:1/-1;margin:4px 0 0}
 .pkst svg[aria-label="Local branch"]{width:16px;height:16px}
+.pkgh svg.br-pc{fill:none;stroke:currentColor}
 </style>`);
 if (typeof WDACT === "object" && KIT.served) WDACT.local = { label: "Run local reviews", run: brRunAll };   // the notification center's action slot: the same queued request
-Object.assign(globalThis, { isBr, scopeCount, brIcon, brChip, brReviewed, brRunAll, brAction });   // package.js reaches these through globalThis, so its functions also run without this part; brRunAll/brAction for the notification center
+Object.assign(globalThis, { isBr, scopeCount, brIcon, brChip, brHost, brReviewed, brRunAll, brAction });   // package.js reaches these through globalThis, so its functions also run without this part; brRunAll/brAction for the notification center
 setTimeout(actLoad, 0);
