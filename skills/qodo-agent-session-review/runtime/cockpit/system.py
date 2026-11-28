@@ -312,30 +312,9 @@ def _normalize(raw, data: dict, fetch: bool = True) -> tuple[dict | None, list[s
         if bad:
             warn.append(f"system.{c['id']}.depends: unknown contracts {', '.join(bad)}")
         c["depends"] = [d for d in c["depends"] if d in known]
-    from .system_detail import Norm, normalize as normalize_detail   # fields, queries, cache, costs, boundaries, unknowns
+    from .system_detail import normalize as normalize_detail, normalize_flows   # fields, queries, cache, costs, boundaries, unknowns; flows
     extra = normalize_detail(raw, prs, _ref, budget, comps, cons, raw.get("contracts") or [], warn)
-    steps_of, cost_ids = Norm(prs, _ref, budget), {c["id"] for c in extra.get("costs") or []}
-    flows = []
-    for i, f in enumerate(raw.get("flows") or [], 1):
-        if not isinstance(f, dict) or not f.get("steps"):
-            continue
-        steps = []
-        for s in f["steps"]:
-            if not isinstance(s, dict) or not s.get("text"):
-                continue
-            st = {"text": _s(s["text"], 500)}
-            sc = re.sub(r"\s+", "-", str(s.get("contract") or ""))
-            if sc in known:
-                st["contract"] = sc
-            elif s.get("contract"):
-                warn.append(f"system.flows {i}: step names unknown contract {s['contract']}")
-            if s.get("component") in ids:
-                st["component"] = s["component"]
-            st.update(steps_of.step(s, f"system.flows {i}", warn, cost_ids))
-            steps.append(st)
-        if not steps:
-            warn.append(f"system.flows {i}: no valid steps; left out"); continue
-        flows.append({"id": _s(f.get("id") or f"f{i}", 40), "title": _s(f.get("title"), 120), **({"question": _s(f["question"], 200)} if f.get("question") else {}), "steps": steps})
+    flows = normalize_flows(raw.get("flows"), prs, _ref, budget, known, ids, {c["id"] for c in extra.get("costs") or []}, warn)
     return {"summary": _s(raw.get("summary"), 1500), "components": comps, "contracts": cons, "flows": flows,
             "superseded": [str(k) for k in raw.get("superseded") or []][:20], **extra}, warn
 
