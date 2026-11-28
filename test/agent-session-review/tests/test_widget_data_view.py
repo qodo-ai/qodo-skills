@@ -117,6 +117,11 @@ class WidgetDataViewTests(unittest.TestCase):
 
     def test_the_page_decorates_titles_and_puts_the_bell_beside_refresh(self):
         self.assertIn('rf.after(bell)', self.part)   # the header's last item, after Refresh
+        self.assertIn('document.addEventListener("mouseover", (e) => { if (!wdOut(e.target)) wdBell(true); });', self.part)   # opens on hover
+        self.assertIn("wdBellT = setTimeout(() => wdBell(false), 300);", self.part)   # closes after the pointer leaves, with a grace to reach the list
+        self.assertIn('document.addEventListener("focusout", (e) => { if (!wdOut(e.target) && wdOut(e.relatedTarget)) wdBell(false); });', self.part)   # and when focus leaves
+        css = (util.ROOT / "app/styles/package.html").read_text()
+        self.assertIn(".wdn-c{position:absolute; top:-6px; right:-6px;", css)   # the count on the bell's top-right corner
         self.assertIn('box.querySelector("h2")', self.part)   # the warning icon on the title of the page, Reader or full-screen view
         self.assertIn('if (t.closest(".wd-tipw")) return e.preventDefault();', self.part)   # a click on the icon never folds the widget
         self.assertIn("new MutationObserver(", self.part)   # after every redraw
