@@ -70,6 +70,13 @@ class ActionQueueTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             A.add_all(self.sdir, {'prs': [{'key': 'o/r#2', 'number': 2}]})
 
+    def test_when_steps_are_printed_then_they_name_the_launcher_of_the_install_that_queued_it(self):
+        other = self.home / 'install' / 'scripts'; other.mkdir(parents=True); (other / 'launch.py').write_text('')
+        r = {**A.add(self.sdir, self.data, 'local-review', 'o/r@feat/x'), 'launcher': str(other / 'launch.py')}
+        self.assertIn(f'python3 -B "{other / "launch.py"}" refresh --session', '\n'.join(A.steps(r)))
+        self.assertIn(str(other / 'launch.py'), A.prompt(r))
+        self.assertNotIn('/tmp/evil.py', A.launcher({'launcher': '/tmp/evil.py'}))   # not a launcher: this install's
+
     def test_when_the_agent_ran_the_review_from_a_folder_then_its_requests_go_there(self):
         A.remember_cwd(self.sdir, str(self.home))
         self.assertIn(str(self.home.resolve()), A.add(self.sdir, self.data, 'refresh')['cwds'])
@@ -100,9 +107,13 @@ class ActionsHookTests(unittest.TestCase):
         self.queue()
         out = self.stop(cwd=self.repo / 'src')
         self.assertEqual(out['decision'], 'block')
-        self.assertIn('actions claim <id>', out['reason'])
+        self.assertIn('actions claim a1`', out['reason'])
         self.assertIn('a1 (run a local Qodo review of o/r@feat/x)', out['reason'])
         self.assertEqual(self.stop(), {'continue': True})   # shown to this session already
+        other = self.home / 'install' / 'scripts'; other.mkdir(parents=True); (other / 'launch.py').write_text('')
+        self.queue('a9'); r = json.loads((self.home / 'actions' / 'a9.json').read_text())
+        (self.home / 'actions' / 'a9.json').write_text(json.dumps({**r, 'launcher': str(other / 'launch.py')}))
+        self.assertIn(f'python3 -B "{other / "launch.py"}" actions claim a9`', self.stop(session='c9')['reason'])   # the install that queued it
         self.assertEqual(self.stop(session='c2')['decision'], 'block')   # another session in the folder sees it once
 
     def ran(self, command, output='', session='c1'):   # PostToolUse (Bash): says nothing, binds the package it opened

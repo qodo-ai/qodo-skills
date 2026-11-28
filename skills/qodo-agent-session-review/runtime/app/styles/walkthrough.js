@@ -355,7 +355,7 @@ function triSync(f) {   // after typing a note: the parts that depend on it, in 
   const b = document.querySelector(".tprompt-b"); if (b) b.innerHTML = triPromptBody(all);
   const t = document.querySelector(".ttally"); if (t) t.textContent = triTally(all);
 }
-const triHeadSub = () => { if (!TRI.length && C.prs.some((p) => p.kind === "branch" && !p.local_review)) return "";   // a branch not reviewed yet: no count to show
+const triHeadSub = () => { if (!TRI.length && C.prs.some((p) => p.kind === "branch" && (!p.local_review || p.local_review.failed))) return "";   // a branch not reviewed yet: no count to show
   const open = triAll().filter((x) => !tClosed(x)), fix = open.filter((x) => !x.isNew && x.verdict === "fix").length;
   return chip(pl1(open.length, "open finding"), "pkn") + (fix ? chip(pkDot(["warn", `${fix} to fix`]), "pkn") : ""); };
 const triSave = () => store.set(TSKEY, TS);

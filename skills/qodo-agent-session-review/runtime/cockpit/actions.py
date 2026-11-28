@@ -22,8 +22,12 @@ _ID = re.compile(r"a[0-9]{1,9}")
 _SAFE = re.compile(r"[^\w./@#:+-]")   # what a request may show the agent: repo, branch and package names only
 
 
-def launcher() -> str:
-    return f'python3 -B "{ROOT.parent / "scripts" / "launch.py"}"'
+def launcher(r: dict | None = None) -> str:
+    """The launcher of the install that wrote the request (the page's runtime), else this one."""
+    p = Path(str((r or {}).get("launcher") or ""))
+    if not (p.name == "launch.py" and p.parent.name == "scripts" and p.is_file() and '"' not in str(p)):
+        p = ROOT.parent / "scripts" / "launch.py"
+    return f'python3 -B "{p}"'
 
 
 def _lock():
@@ -103,7 +107,7 @@ def add(sdir: Path, data: dict, kind: str, key: str | None = None) -> dict:
                 return r
         n = max([int(p.stem[1:]) for p in ACTIONS.glob("a*.json") if _ID.fullmatch(p.stem)] or [0]) + 1
         r = {"id": f"a{n}", "type": kind, "session": sdir.name, "target": target, "cwds": _cwds(sdir, target),
-             "created": now_iso(), "status": "open"}
+             "created": now_iso(), "status": "open", "launcher": str(ROOT.parent / "scripts" / "launch.py")}
         write_json(_path(r["id"]), r)
     return r
 
@@ -153,13 +157,13 @@ def describe(r: dict) -> str:
 
 def prompt(r: dict) -> str:
     """What the page copies for an agent the hook didn't reach."""
-    return (f"Agent Session Review request {describe(r)}. Run `{launcher()} actions claim {r['id']}` "
+    return (f"Agent Session Review request {describe(r)}. Run `{launcher(r)} actions claim {r['id']}` "
             "and follow the steps it prints.")
 
 
 def steps(r: dict) -> list[str]:
     """The fixed procedure for a request type; nothing in it comes from the page."""
-    L, sid, rid = launcher(), safe(r.get("session")), r["id"]
+    L, sid, rid = launcher(r), safe(r.get("session")), r["id"]
     fail = f'If a step fails, stop and run `{L} actions done {rid} --failed "<why>"`.'
     if r["type"] == "refresh":
         return [f"`{L} refresh --session {sid}`", f"`{L} actions done {rid}`", fail]

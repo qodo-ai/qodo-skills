@@ -114,6 +114,24 @@ def _excerpt(repo: str, path: str, ref: str, lo: int, hi: int, budget: dict, pro
     return "\n".join(lines[:MAX_EXCERPT]), max(0, len(lines) - MAX_EXCERPT)
 
 
+def _local_excerpt(pr: dict, path: str, ref: str, lo: int, hi: int):
+    """Unchanged code in a local branch's repo, read from its checkout at the cited commit: no provider read."""
+    co = (pr.get("local") or {}).get("checkout") if pr.get("kind") == "branch" else None
+    if not co or not ref or ref.startswith("-") or path.startswith("/"):
+        return None
+    try:
+        sha = subprocess.run(["git", "-C", co, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"], capture_output=True, text=True, timeout=10).stdout.strip()
+        r = subprocess.run(["git", "-C", co, "show", f"{sha}:{path}"], capture_output=True, text=True, timeout=10, errors="replace") if sha else None
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if not r or r.returncode:
+        return None
+    sel = r.stdout.splitlines()[max(0, lo - 1):hi]
+    ev = {"source": "local_git", "path": path, "requested_ref": ref, "resolved_ref": sha, "selection_from": lo, "selection_to": hi,
+          "returned_lines": len(sel), "status": "complete", "complete": True}
+    return "\n".join(sel[:MAX_EXCERPT]), max(0, len(sel) - MAX_EXCERPT), ev
+
+
 def _ref(raw, prs: dict, where: str, warn: list, fetch: dict | None) -> dict | None:
     if not isinstance(raw, dict):
         warn.append(f"{where}: a ref is an object"); return None
@@ -185,8 +203,9 @@ def _ref(raw, prs: dict, where: str, warn: list, fetch: dict | None) -> dict | N
         out['excerpt'] = str(raw['excerpt'])[:4000]
         out['excerpt_cut'] = int(raw.get('excerpt_cut') or 0)
     elif fetch is not None and lo:
-        got = _excerpt(repo, path, out['ref'], lo, hi or lo, fetch, provider_host=source_host) if product else _excerpt(repo, path, out['ref'], lo, hi or lo, fetch)
-        if got and product:
+        got = _local_excerpt(pr, path, out['ref'], lo, hi or lo)   # a local branch: its own checkout, not Qodo or gh
+        got = got or (_excerpt(repo, path, out['ref'], lo, hi or lo, fetch, provider_host=source_host) if product else _excerpt(repo, path, out['ref'], lo, hi or lo, fetch))
+        if got and len(got) == 3:
             text, cut, ev = got
             out.update(excerpt_cut=cut, source_evidence=ev)
             if text is not None:
