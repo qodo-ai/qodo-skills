@@ -123,6 +123,7 @@ const WDHKEY = "cockpit:hide-empty";
 const wdIsDef = () => JSON.stringify(LAYOUT.pages.map((p) => [p.id, p.widgets])) === JSON.stringify(LDEF().pages.map((p) => [p.id, p.widgets]));
 const wdHideOn = () => { const v = store.get(WDHKEY, null); return typeof v === "boolean" ? v : wdIsDef(); };   // no choice yet: on for the default layout, off for your own
 const wdNoneByDef = (b) => { const rs = ((WD && WD.widgets && WD.widgets[b]) || {}).fields || []; return rs.length > 0 && rs.every((r) => r.state === "none"); };
+const wdShown = (b) => EDIT || !WD || !wdHideOn() || !wdNoneByDef(b);   // the Reader, like the pages, leaves out what the preference hides
 function wdHide(tabs) {   // the layout's pages without those widgets; a page left empty goes, its dividers move to the next page
   if (EDIT || !WD || !wdHideOn()) return tabs;
   let carry = []; const out = [];

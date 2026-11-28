@@ -45,6 +45,8 @@ class HideEmptyWidgetsTests(unittest.TestCase):
         self.assertEqual(len(self.run_js(f"wdHide({json.dumps(PAGES)})", saved=False)), 3)
         self.assertEqual(len(self.run_js(f"wdHide({json.dumps(PAGES)})", edit=True)), 3)   # Edit shows every page
         self.assertIn("cockpit:hide-empty", APP_KEYS)   # kept with the other app settings
+        self.assertEqual(self.run_js("[wdShown('assets'), wdShown('verdict'), wdShown('summary')]"), [False, True, True])   # the Reader's list follows the preference
+        self.assertTrue(self.run_js("wdShown('assets')", saved=False)); self.assertTrue(self.run_js("wdShown('assets')", edit=True))
 
     def test_nothing_to_collect_is_not_a_data_warning(self):
         self.assertEqual(self.run_js("wdReason('verdict').text"), "Qodo doesn't have permission to read the CI checks")   # the none field isn't the reason

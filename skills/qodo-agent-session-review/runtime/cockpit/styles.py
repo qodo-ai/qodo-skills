@@ -107,9 +107,13 @@ SECTION_STATUS = {
 SECTION_UNCONFIRMED = ("It was read, but not confirmed complete.", "Use Refresh to read it again.")
 
 
-def section_words(name: str, status: str) -> dict:
-    """One gap as words: {label, why, fix}; the raw name and status stay with it as the detail."""
-    why, fix = SECTION_STATUS.get(status, SECTION_UNCONFIRMED)
+SECTION_FAILED = ("Qodo couldn't read it when the package was collected.", "Use Refresh to read it again.")   # unavailable with an error: a gateway or transport failure, not a missing capability
+
+
+def section_words(name: str, status: str, error: str = "") -> dict:
+    """One gap as words: {label, why, fix}; the raw name and status stay with it as the detail. An `unavailable`
+    read that recorded an error failed this time (Refresh may fix it); without one, the read isn't offered."""
+    why, fix = SECTION_FAILED if status == "unavailable" and error else SECTION_STATUS.get(status, SECTION_UNCONFIRMED)
     return {"label": SECTION_NAMES.get(name, name.replace("_", " ").capitalize()), "why": why, "fix": fix}
 
 
@@ -137,7 +141,7 @@ def evidence_limits(data: dict) -> dict:
         listed = pr.get('files_complete', ((read.get('sections') or {}).get('files') or {}).get('complete'))
         prs.append({'key': pr.get('key', ''), 'title': pr.get('title', ''), 'recorded': bool(read) or any(f.get('patch_evidence') for f in files),
                     'files_list_complete': listed is True, 'files_missing': max(0, int(pr.get('files_missing') or 0)),
-                    'sections': [{'name': k, 'status': str(v.get('status') or ''), 'complete': v.get('complete') is True, 'source': str(v.get('source') or ''), **section_words(k, str(v.get('status') or '')),
+                    'sections': [{'name': k, 'status': str(v.get('status') or ''), 'complete': v.get('complete') is True, 'source': str(v.get('source') or ''), **section_words(k, str(v.get('status') or ''), str(v.get('error') or '')),
                                   **({'capability': True, 'note': str(v.get('note') or '')} if v.get('status') == 'permission_limited' else {})}   # a permission Qodo's access lacks
                                  for k, v in (read.get('sections') or {}).items()],
                     'files': len(files), 'files_open': [f.get('path', '') for f in files if f.get('patch_evidence') and not done(f)],

@@ -2206,7 +2206,7 @@ function wfullDraw() {
 const WDONE = "_done";   // full screen's last step, after every widget
 const wdoneHtml = (seq) => `<div class="wfm-done"><span class="wfm-done-i">${svg('<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>')}</span><h3>All done</h3><p class="muted">You've been through all ${seq.length} widgets in this review, page by page.</p>
   <div class="wfm-done-a"><button type="button" class="btn" data-wfstart>Start again</button><button type="button" class="btn" data-wfm-close>Close</button></div></div>`;
-const wseq = () => LAYOUT.pages.flatMap((p) => p.widgets.filter((w) => BLOCKS[w]).map((w) => [w, p.id]));   // every widget on every page, top to bottom: a widget on two pages counts twice
+const wseq = () => LAYOUT.pages.flatMap((p) => p.widgets.filter((w) => BLOCKS[w] && wdShown(w)).map((w) => [w, p.id]));   // every widget on every page, top to bottom: a widget on two pages counts twice
 let WFPAGE = null;   // the page of the open full-screen widget, so a widget on two pages keeps its place
 const wpos = (seq) => { const i = seq.findIndex(([w, p]) => w === WFULL && p === WFPAGE); return i >= 0 ? i : seq.findIndex(([w]) => w === WFULL); };
 function wfStep(dir) {   // full screen: the previous or next widget; past the last one, All done
@@ -3678,7 +3678,7 @@ RECIPE = layoutRecipe(); TABS = tabsOf(RECIPE);
 const hasPlan = TABS.some(([id]) => id === "plan");   // Code map's page is "plan" here; only older styles fold a "plan" tab into the walkthrough
 const h0 = ((location.hash || "").slice(1) || "").replace(/^plan$/, hasPlan ? "plan" : "walk");
 if (S.tab === "plan" && !hasPlan) S.tab = "walk";
-else if (TABS.some(([id]) => id === h0) || Object.hasOwn(BLOCKS, h0)) S.tab = h0;   // render() finds the tab holding a block
+if (TABS.some(([id]) => id === h0) || Object.hasOwn(BLOCKS, h0)) S.tab = h0;   // render() finds the tab holding a block
 else if (C.system && /^[cn]-/.test(h0)) S.tab = "system";   // a link to one contract or part opens the Contract Map (#system opens the tab)
 if (LAYOUT.home && TABS.some(([id]) => id === LAYOUT.home) && !/^style-/.test(h0) && !(C.system && /^[cn]-/.test(h0))) { S.tab = LAYOUT.home; save(); try { history.replaceState(null, "", "#" + LAYOUT.home); } catch (_) {} }   // a home page wins on every load
 render();
