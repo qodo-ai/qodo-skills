@@ -158,7 +158,14 @@ const C = { prs: [P, Q] }, prs = () => C.prs;
         self.assertIn('No local review yet', out['none'])
         self.assertIn('class="br-ill"', out['none'])   # the empty state's illustration
         self.assertIn('>Run local review<', out['none'])
-        self.assertEqual(out['none'].count('data-actall'), 1)   # one button, in Finding review's empty state; the bell has the other
+        self.assertEqual(out['none'].count('data-actall'), 2)   # one per widget: Finding review's empty state, and Merge status after a failed review
+        failed = stub.replace("const C = { prs: [P, Q] }", "const C = { prs: [{ ...Q, key: 'o/r@feat/x', repo: 'o/r' }, Q] }")
+        done = subprocess.run(['node', '-e', failed + (styles.STYLES_DIR / 'scope.js').read_text() + 'console.log(JSON.stringify([brTriage(), brVerdict(C.prs)]));'], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        tri, verdict = json.loads(done.stdout)
+        self.assertEqual((tri.count('data-actall'), verdict.count('data-actall')), (1, 1))   # every review failed: one button under the rows, one in Merge status
+        self.assertIn('>Run local review</button>', tri)
+        self.assertNotIn('repo_not_connected', tri + verdict)   # no error text in the body
         self.assertIn('>Review failed<', out['none'])   # a short status; the reason is on the title icon's hover
         self.assertIn('1 failed · 1 to run', out['none'])
         for html in out.values():
