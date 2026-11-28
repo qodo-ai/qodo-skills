@@ -12,7 +12,7 @@ never appeared, block the stop once. Loop-safe like qodo-flow's hooks: a stop th
 continued (stop_hook_active) is never blocked. Never starts the review, never fails the tool call.
 Set QODO_AGENT_SESSION_REVIEW_OFFER=off to silence it.
 """
-import json, os, re, subprocess, sys, time
+import json, os, re, shutil, subprocess, sys, time
 from datetime import datetime
 from pathlib import Path
 
@@ -22,7 +22,9 @@ PR_URL = re.compile(r'https?://[^\s"\'<>)]+/(?:pull/\d+|-/merge_requests/\d+|pul
 GITHUB_PR = re.compile(r'^https://github\.com/[^/]+/[^/]+/pull/\d+$')
 GH_READ = re.compile(r'^(?:gh|glab)\s+(?:pr|mr)\s+(?:view|list|checks|diff|status)\b|^(?:gh|glab)\s+(?:search|browse|repo\s+view|run\s+(?:list|view))\b')
 WRITE_FLAG = re.compile(r'\s(?:-X\s*(?:POST|PUT|PATCH)|--method\s+(?:POST|PUT|PATCH)|-[fFd]\b|--(?:field|raw-field|input|data[\w-]*|form|json)\b)', re.I)
-INTERPRETER = re.compile(r'^(?:bash|sh|zsh|python3?|node|ruby|perl|deno|bun|uv\s+run|npx|npm\s+run|pnpm|yarn|make|just|task)\b')
+INTERPRETER = re.compile(r'^(?:bash|sh|zsh|python3?|py|node|ruby|perl|deno|bun|uv\s+run|npx|npm\s+run|pnpm|yarn|make|just|task'
+                         r'|pwsh|powershell|cmd)(?:\.exe)?\b', re.I)
+SCRIPT_PATH = re.compile(r'^["\']?(?:[A-Za-z]:[\\/]|\.{0,2}[\\/]|~[\\/])|^["\']?[\w.-]+\.(?:sh|py|js|mjs|rb|pl|ps1|cmd|bat)\b', re.I)
 ASKED = re.compile(r'session review', re.I)
 DOCS = re.compile(r'(\.(?:md|mdx|rst|txt|adoc)$|^docs?/|(?:^|/)(?:LICENSE|CHANGELOG|AUTHORS)[^/]*$)', re.I)
 RECENT = 300  # seconds: a PR created, or a push made, this long ago still counts as this command's
@@ -49,7 +51,9 @@ def load(session):
 
 
 def run(args, cwd):
-    try: return subprocess.run(args, cwd=cwd, capture_output=True, text=True, timeout=8).stdout.strip()
+    # shutil.which honours PATHEXT, so gh.cmd/git.exe launchers resolve on Windows too.
+    try: return subprocess.run([shutil.which(args[0]) or args[0], *args[1:]], cwd=cwd, capture_output=True,
+                               text=True, timeout=8).stdout.strip()
     except Exception: return ''  # no answer; the reminder fails open
 
 
@@ -73,8 +77,8 @@ def could_write(command):
         if re.match(r'^(?:curl|http|https|wget|xh)\b', part):
             if WRITE_FLAG.search(part) or re.match(r'^https?\s+(?:POST|PUT|PATCH)\b', part, re.I): return True
             continue
-        if re.match(r'^["\']?(?:\.{0,2}/|~/)', part) or re.match(r'^["\']?[\w.-]+\.(?:sh|py|js|mjs|rb|pl)\b', part): return True
-        if INTERPRETER.match(part) and not re.match(r'^\S+\s+(?:-[cme]\b|--version)', part): return True
+        if SCRIPT_PATH.match(part): return True
+        if INTERPRETER.match(part) and not re.match(r'^\S+\s+(?:-[cme]\b|--version|/c\s+(?:dir|echo|type)\b)', part, re.I): return True
     return False
 
 
@@ -82,7 +86,7 @@ def trivial(cwd, base, head):
     """True when base..head only touches docs or only changes whitespace."""
     names = run(['git', 'diff', '--name-only', base, head], cwd).splitlines()
     if names and all(DOCS.search(name) for name in names): return True
-    try: return subprocess.run(['git', 'diff', '-w', '--ignore-blank-lines', '--quiet', base, head], cwd=cwd,
+    try: return subprocess.run([shutil.which('git') or 'git', 'diff', '-w', '--ignore-blank-lines', '--quiet', base, head], cwd=cwd,
                                capture_output=True, timeout=8).returncode == 0 and bool(names)
     except Exception: return False
 
@@ -132,7 +136,9 @@ def pushed_pr(cwd, printed):
         default = run(['git', 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], cwd) or 'origin/main'
         before = run(['git', 'merge-base', default, head], cwd)
     if before and trivial(cwd, before, head): return None
-    pr = run(['gh', 'pr', 'view', '--json', 'url,state', '-q', 'select(.state == "OPEN") | .url'], cwd)
+    try: current = json.loads(run(['gh', 'pr', 'view', '--json', 'url,state'], cwd) or '{}')  # no jq: cmd.exe mangles quotes
+    except ValueError: current = {}
+    pr = str(current.get('url') or '') if current.get('state') == 'OPEN' else ''
     if not pr.startswith('http') or pr in printed: return None
     return f'{pr}@{head}', f'new commits were pushed to {pr}'
 

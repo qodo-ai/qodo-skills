@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import os
 import subprocess
@@ -8,19 +9,30 @@ import unittest
 from pathlib import Path
 
 HOOK = Path(__file__).resolve().parents[3] / 'skills' / 'qodo-agent-session-review' / 'scripts' / 'offer_hook.py'
-FAKE_GH = '''#!{python}
-import json, os, sys
+FAKE_GH = '''import json, os, sys
 args = sys.argv[1:]
 if args[:2] != ['pr', 'view']: sys.exit(1)
 if len(args) > 2 and args[2].startswith('http'):
-    pr = json.loads(os.environ.get('FAKE_GH_PRS', '{{}}')).get(args[2])
+    pr = json.loads(os.environ.get('FAKE_GH_PRS', '{}')).get(args[2])
     if not pr: sys.exit(1)
     print(json.dumps(pr))
 else:
     url = os.environ.get('FAKE_GH_BRANCH_PR')
     if not url: sys.exit(1)
-    print(url)
+    print(json.dumps({'url': url, 'state': 'OPEN'}))
 '''
+
+
+def install_fake_gh(bin_dir):
+    """A gh on PATH that runs FAKE_GH: gh.cmd on Windows (no shebangs there), a shell launcher elsewhere."""
+    (bin_dir / 'gh.py').write_text(FAKE_GH)
+    if os.name == 'nt':
+        (bin_dir / 'gh.cmd').write_text(f'@"{sys.executable}" "%~dp0gh.py" %*\n')  # write_text adds the \r
+    else:
+        (bin_dir / 'gh').write_text(f'#!/bin/sh\nexec "{sys.executable}" "{bin_dir / "gh.py"}" "$@"\n')
+        (bin_dir / 'gh').chmod(0o755)
+
+
 NOW = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
 OLD = '2026-01-01T00:00:00Z'
 
@@ -30,7 +42,7 @@ class OfferHookTests(unittest.TestCase):
         self.home = tempfile.TemporaryDirectory()
         self.addCleanup(self.home.cleanup)
         bin_dir = Path(self.home.name, 'bin'); bin_dir.mkdir()
-        (bin_dir / 'gh').write_text(FAKE_GH.format(python=sys.executable)); (bin_dir / 'gh').chmod(0o755)
+        install_fake_gh(bin_dir)
         self.env = {'QODO_AGENT_SESSION_REVIEW_HOME': self.home.name, 'PATH': f'{bin_dir}{os.pathsep}{os.environ["PATH"]}'}
 
     def fire(self, event, *args, **env):
@@ -94,6 +106,15 @@ class OfferHookTests(unittest.TestCase):
             event = self.bash(command, '{"seen": ["https://github.com/o/r/pull/1"]}', session=f'read{session}')
             self.assertIsNone(self.fire(event, FAKE_GH_PRS=prs), command)
         self.assertIsNotNone(self.fire(self.bash('./open-pr.sh', 'https://github.com/o/r/pull/1', session='w'), FAKE_GH_PRS=prs))
+
+    def test_when_a_script_is_run_by_a_windows_or_posix_path_then_it_could_open_a_pr(self):
+        spec = importlib.util.spec_from_file_location('offer_hook', HOOK)
+        hook = importlib.util.module_from_spec(spec); spec.loader.exec_module(hook)
+        for command in ('./ship.sh', '"/work/open-prs.sh"', r'.\open-pr.ps1', r'"C:\work\open-prs.cmd"', 'C:/work/ship.sh',
+                        'pwsh -File open-pr.ps1', 'powershell.exe -File open-pr.ps1', 'py tools\\open.py', 'open-pr.bat'):
+            self.assertTrue(hook.could_write(command), command)
+        for command in (r'type C:\work\state.json', 'cmd /c type state.json', 'cat state.json'):
+            self.assertFalse(hook.could_write(command), command)
 
     def test_when_a_script_opens_a_docs_only_pr_then_nothing_is_added(self):
         prs = self.prs(r={'state': 'OPEN', 'createdAt': NOW, 'files': [{'path': 'README.md'}, {'path': 'docs/a.md'}]})
