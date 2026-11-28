@@ -187,6 +187,36 @@ class SystemRenderTests(RenderBase, unittest.TestCase):
         self.assertIn("carries roots", html); self.assertIn("Fan-out", html); self.assertNotIn("data-cmflow", html)   # the stepper under the map walks it
 
 
+class DataPathTests(RenderBase, unittest.TestCase):
+    """A part the data passes through gets its line on the map, and the legend names only kinds the map draws."""
+    def live(self):   # the shape of the Pre-PR test package: a store no contract names, read and written along the flows
+        y = self.resolved()
+        y["components"] = [{"id": "room", "name": "Collaboration server", "kind": "service", "part": "service"},
+                           {"id": "sessions", "name": "Room session map (in memory)", "kind": "store", "part": "cache"},
+                           {"id": "app", "name": "Excalidraw app", "kind": "ui", "part": "ui"}]
+        y["contracts"] = [{**y["contracts"][0], "id": "info", "kind": "event", "from": "room", "to": ["app"],
+                           "data": {"fields": [{"field": "startedAt", "column": "sessions[roomID].startedAt (in-memory Map)", "ref": DEF}],
+                                    "queries": [{"op": "write", "target": "room session map", "part": "cache", "ref": DEF},
+                                                {"op": "read", "target": "room session map", "part": "cache", "ref": DEF}]}}]
+        y["flows"] = [{"title": "Join", "steps": [{"text": "emit join", "component": "app"}, {"text": "handler", "component": "room"},
+                                                   {"text": "read the session", "component": "sessions"}, {"text": "emit info", "contract": "info", "component": "room"},
+                                                   {"text": "toast", "contract": "info", "component": "app"}]}]
+        y["costs"] = []
+        return y
+
+    def test_the_data_path_joins_parts_no_contract_names(self):
+        links = self.run_js(self.live(), "dataLinks().map((l) => l.a + '>' + l.b)")
+        self.assertEqual(sorted(links), ["app>room", "room>sessions", "sessions>room"])   # room>app is the contract's own arrow
+
+    def test_an_older_package_gains_no_line(self):
+        self.assertEqual(self.run_js(self.resolved(), "dataLinks()"), [])
+
+    def test_the_legend_names_only_kinds_the_map_draws(self):
+        y = self.live()
+        self.assertEqual(self.run_js(y, "partsPresent()"), ["ui", "service", "cache"])   # no "Kind not given": every part has one
+        self.assertEqual(self.run_js(y, "fieldPart(Y.contracts[0].data.fields[0])"), "cache")   # stored in the sessions part
+
+
 class StepperTests(unittest.TestCase):
     """The data's path, one step at a time: flat Back and Next inside the widget, never a floating bar or a button to open it."""
     SRC = (util.ROOT / 'app/styles/contract-map.js').read_text()
