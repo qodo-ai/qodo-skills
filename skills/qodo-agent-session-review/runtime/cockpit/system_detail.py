@@ -152,8 +152,8 @@ class Norm:
                 got = self.listed(raw[k], self.cited(raw[k], f"{where}.data.{k}", warn, fn), f"{where}.data.{k}", warn)
                 if got is not None:
                     out[k] = got
-        if raw.get("unknown") and (u := _unknown(raw["unknown"], f"{where}.data", warn)):
-            out["unknown"] = u
+        if "unknown" in raw and (u := self.listed(raw["unknown"], _unknown(raw["unknown"], f"{where}.data", warn), f"{where}.data.unknown", warn)) is not None:
+            out["unknown"] = u   # [] written on purpose: checked, nothing left unknown
         if not out:
             warn.append(f"{where}.data: answers nothing (no fields, queries, cache or unknown); left out"); return None
         return out
@@ -233,10 +233,12 @@ class Norm:
         return out[:20]
 
 
-def normalize_flows(raw, prs: dict, ref, budget, known: set, ids: set, cost_ids: set, warn: list) -> list[dict]:
-    """`system.flows`: each step's text, the contract or component it names, and its PR, code, data, cost and part."""
+def normalize_flows(raw, prs: dict, ref, budget, known: set, ids: set, cost_ids: set, warn: list, extra: dict | None = None) -> list[dict]:
+    """`system.flows`: each step's text, the contract or component it names, and its PR, code, data, cost and part. The
+    section always carries `flows` (the page reads it); `extra["flows_written"]` lists the flows only when the agent wrote
+    them, so the schema can tell `[]` written on purpose ("none") from flows never written (a gap)."""
     steps_of, flows = Norm(prs, ref, budget), []
-    for i, f in enumerate(raw or [], 1):
+    for i, f in enumerate(_list(raw, "system.flows", warn), 1):
         if not isinstance(f, dict) or not f.get("steps"):
             continue
         steps = []
@@ -256,6 +258,8 @@ def normalize_flows(raw, prs: dict, ref, budget, known: set, ids: set, cost_ids:
         if not steps:
             warn.append(f"system.flows {i}: no valid steps; left out"); continue
         flows.append({"id": _s(f.get("id") or f"f{i}", 40), "title": _s(f.get("title"), 120), **({"question": _s(f["question"], 200)} if f.get("question") else {}), "steps": steps})
+    if extra is not None and raw is not None and (w := Norm.listed(raw, [f["id"] for f in flows], "system.flows", warn)) is not None:
+        extra["flows_written"] = w
     return flows
 
 

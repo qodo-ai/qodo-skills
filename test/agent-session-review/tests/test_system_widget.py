@@ -301,6 +301,33 @@ class DataPathTests(RenderBase, unittest.TestCase):
         self.assertEqual(self.run_js(y, "fieldPart(Y.contracts[0].data.fields[0])"), "cache")   # stored in the sessions part
 
 
+class ReReviewFixTests(unittest.TestCase):
+    """The Qodo re-review of qodo-ai/qodo-skills#193 at fa18168, one test per thread."""
+    def state(self, r, field):
+        sysd, warn = normalize(r, data(), fetch=False)
+        rows = {x["field"]: x["state"] for x in widget_schema.validate({**data(), "system": sysd})["widgets"]["system"]["fields"]}
+        return sysd, rows[field], warn
+
+    def test_omitted_flows_stay_a_gap_once_the_package_answers(self):   # 4729076053
+        answered = {k: v for k, v in raw(unknown=[{"what": "x", "why": "y"}]).items() if k != "flows"}
+        sysd, st, _ = self.state(answered, "system.flows")
+        self.assertEqual((sysd["flows"], "flows_written" in sysd, st), ([], False, "gap"))   # the page still reads flows: []
+        self.assertEqual(self.state({**answered, "flows": []}, "system.flows")[1:2], ("none",))   # written empty on purpose
+        dropped, st, warn = self.state({**answered, "flows": [{"title": "f", "steps": [{"no": "text"}]}]}, "system.flows")
+        self.assertEqual((st, "flows_written" in dropped), ("gap", False)); self.assertTrue(any("every entry was left out" in w for w in warn))
+        self.assertEqual(self.state(raw(), "system.flows")[1], "none")   # an older package is not asked
+
+    def test_an_empty_unknown_list_is_a_checked_answer(self):   # 4729076057
+        sysd, st, warn = self.state(raw(contract={"data": {"unknown": []}}), "system.data")
+        self.assertEqual((sysd["contracts"][0]["data"], sysd["contracts_with_data"], st), ({"unknown": []}, ["roots"], "valid"))
+        self.assertFalse(any("answers nothing" in w for w in warn))
+
+    def test_stepping_never_scrolls_the_page_away_from_the_stepper(self):   # 4729076060
+        src = (util.ROOT / 'app/styles/contract-map.js').read_text()
+        walk = src[src.index("  function walkTo(i) {"):src.index("  function endWalk()")]
+        self.assertNotIn("scrollIntoView", walk); self.assertIn('vp.scrollBy({ left:', walk)   # only the map's own scroller moves, sideways
+
+
 class MapLabelTests(unittest.TestCase):
     """e2e run 2: map labels wrap only between the parts of a name, and a part without a valid kind isn't labelled service."""
     SRC = (util.ROOT / 'app/styles/contract-map.js').read_text()

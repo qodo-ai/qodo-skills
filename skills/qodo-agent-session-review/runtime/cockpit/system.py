@@ -314,7 +314,7 @@ def _normalize(raw, data: dict, fetch: bool = True) -> tuple[dict | None, list[s
         c["depends"] = [d for d in c["depends"] if d in known]
     from .system_detail import normalize as normalize_detail, normalize_flows   # fields, queries, cache, costs, boundaries, unknowns; flows
     extra = normalize_detail(raw, prs, _ref, budget, comps, cons, raw.get("contracts") or [], warn)
-    flows = normalize_flows(raw.get("flows"), prs, _ref, budget, known, ids, {c["id"] for c in extra.get("costs") or []}, warn)
+    flows = normalize_flows(raw.get("flows"), prs, _ref, budget, known, ids, {c["id"] for c in extra.get("costs") or []}, warn, extra)
     return {"summary": _s(raw.get("summary"), 1500), "components": comps, "contracts": cons, "flows": flows,
             "superseded": [str(k) for k in raw.get("superseded") or []][:20], **extra}, warn
 
