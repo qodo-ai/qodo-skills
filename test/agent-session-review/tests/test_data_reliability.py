@@ -18,6 +18,13 @@ def chunk(text, offset=0, total=None, **extra):
             'total_available_bytes': len(PATCH.encode()) if total is None else total, 'patch_complete': None, **extra}
 
 
+def js_block(source, start, last=None):
+    """From `start` to the closing brace of the top-level function `last` (default: the block at `start`), so a test
+    runs only the code it means to, whatever later layers add after it in the file."""
+    begin = source.index(start)
+    return source[begin:source.index('\n}\n', source.index(last or start, begin)) + 2]
+
+
 def render_evidence(limits, expression):
     """Run the Fetch requests script (evidence.js) on these limits and return the expression's value."""
     source = (util.ROOT / 'app/styles/evidence.js').read_text().split('document.addEventListener')[0]
@@ -288,7 +295,7 @@ class SavedMergeRiskTests(unittest.TestCase):
 
 def render_risk_source(assessment):
     source = (util.ROOT / 'app/styles/evidence.js').read_text()
-    code = source[source.index('const RKFRESH'):]
+    code = js_block(source, 'const RKFRESH', 'function rkSrc')
     stubs = 'const esc=String,C={risk:' + json.dumps(assessment) + '};'
     out = subprocess.run(['node', '-e', stubs + code + ';process.stdout.write(JSON.stringify(rkSrc()));'], capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
@@ -311,7 +318,7 @@ class StaleFindingsTests(unittest.TestCase):
 
     def stale(self, prs):
         source = (util.ROOT / 'app/styles/evidence.js').read_text()
-        code = 'const esc=String;' + source[source.index('function vdStale'):] + ';process.stdout.write(JSON.stringify(vdStale(' + json.dumps(prs) + ')));'
+        code = 'const esc=String;' + js_block(source, 'function vdStale') + ';process.stdout.write(JSON.stringify(vdStale(' + json.dumps(prs) + ')));'
         out = subprocess.run(['node', '-e', code], capture_output=True, text=True)
         self.assertEqual(out.returncode, 0, out.stderr)
         return json.loads(out.stdout)
