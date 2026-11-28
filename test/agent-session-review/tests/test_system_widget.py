@@ -133,20 +133,29 @@ class SystemRenderTests(unittest.TestCase):
         sysd, _ = normalize(raw(**extra), d, fetch=False)
         return resolve({**d, "system": sysd})
 
-    def test_an_older_package_says_what_was_not_checked(self):
-        y = self.resolved()
-        self.assertEqual(self.run_js(y, "unaskedHtml()"), "")
-        self.assertIn("Not checked: the agent didn't write where queries or calls chain or pile up", self.run_js(y, "costHtml()"))
-        self.assertIn("Not checked", self.run_js(y, "boundHtml()"))
-        self.assertIn("Not checked", self.run_js(y, "dataHtml(Y.contracts[0])"))   # a table contract: its reads and writes
-        self.assertFalse(self.run_js(y, "hasLanes()"))   # the flow keeps its old cards
+    def test_an_older_package_renders_exactly_as_before(self):
+        y = self.resolved()   # only contracts and flows, as written before these questions
+        self.assertFalse(self.run_js(y, "asked()")); self.assertFalse(self.run_js(y, "hasLanes()"))   # the flow keeps its old cards
+        for part in ("unaskedHtml()", "costHtml()", "boundHtml()", "unknownHtml()", "dataHtml(Y.contracts[0])", "askedHtml(Y.contracts[0])"):
+            self.assertEqual(self.run_js(y, part), "", part)   # nothing new is drawn, not even "not checked"
+        src = (util.ROOT / 'app/styles/contract-map.js').read_text()
+        ov = src[src.index("  function overviewHtml() {"):src.index("  function componentHtml(n) {")]
+        self.assertIn('${unaskedHtml()}${hasLanes() ? ', ov); self.assertIn('</div></div></div>${asked() ? `<div class="cm-cols"', ov)   # gated, inline: no new markup
+        self.assertNotIn("unasked", y["contracts"][0])   # no flag on the map or in the list
+        sysd, _ = normalize(raw(), data(), fetch=False)
+        self.assertNotIn("contracts_with_data", sysd)
 
-    def test_checked_and_none_differs_from_not_checked(self):
+    def test_a_package_that_answers_one_question_says_what_it_left_unchecked(self):
+        y = self.resolved(costs=[{"id": "n1", "title": "t", "kind": "chain", "refs": [DEF]}])
+        self.assertIn("Not checked: the agent didn't write which package or module boundaries", self.run_js(y, "boundHtml()"))
+        self.assertIn("Not checked", self.run_js(y, "dataHtml(Y.contracts[0])"))   # a table contract: its reads and writes
+
+    def test_checked_and_none_found_differs_from_not_checked(self):
         y = self.resolved(costs=[], boundaries=[], contract={"data": {"fields": [], "cache": []}})
-        self.assertIn("Checked: nothing in the change chains", self.run_js(y, "costHtml()"))
-        self.assertIn("Checked: the change crosses no", self.run_js(y, "boundHtml()"))
+        self.assertIn("Checked, none found: no query or call chains", self.run_js(y, "costHtml()"))
+        self.assertIn("Checked, none found: the change crosses no", self.run_js(y, "boundHtml()"))
         html = self.run_js(y, "dataHtml(Y.contracts[0])")
-        self.assertIn("Fields: checked, none", html); self.assertIn("Queries: not checked.", html); self.assertIn("Cache: checked, none.", html)
+        self.assertIn("Fields: checked, none found.", html); self.assertIn("Queries: not checked.", html); self.assertIn("Cache: checked, none found.", html)
 
     def test_unasked_changes_stand_out_and_link_to_their_decision(self):
         y = self.resolved(contract={"agent_decision": "o/api#1|d1"},

@@ -462,6 +462,10 @@ const CM = (() => {
   const laneOf = (s) => { const p = s.pr && PRS[s.pr], c = s.contract && CON[s.contract], n = COMP[s.component] || (c && COMP[c.from]);
     return p ? p.repo : s.ref && s.ref.repo ? s.ref.repo : (n && (n.repo || n.group)) || "outside the package"; };
   const hasLanes = () => Y.flows.some((f) => f.steps.some((s) => s.pr || s.ref || s.moves));
+  // a package written before these questions renders as it did; one that answers any of them says what it left unchecked
+  const asked = () => "costs" in Y || "boundaries" in Y || !!Y.unknown || Y.contracts.some((c) => c.data) || hasLanes();
+  // the widget data states: never written is a gap ("not checked"), an empty list written on purpose is none ("checked, none found")
+  const noneFound = (t) => muted(`Checked, none found: ${t}.`);
   function lanesIn(f, fi, avail) {   // one lane per repo, the steps left to right: the data's path from A to B across the PRs
     const steps = f.steps, lanes = [...new Set(steps.map(laneOf))], cost = Object.fromEntries((Y.costs || []).map((k) => [k.id, k]));
     const LW = 104, CW = Math.max(150, Math.min(214, Math.floor(((avail || 0) - LW - 4) / steps.length) || 196)), SW = CW - 24, SH = 116, LH = 134;
@@ -480,12 +484,14 @@ const CM = (() => {
   const fitLanes = () => root && $$("[data-cmlanes]").forEach((el) => { if (el.clientWidth) el.innerHTML = lanesIn(Y.flows[+el.dataset.cmlanes], +el.dataset.cmlanes, el.clientWidth); });   // the steps share the width they're given
   function costHtml() {
     const ks = Y.costs, n = (ks || []).length;
-    return `<div class="sec" data-cmsec="cost"><h4>Hidden cost<span>${n || ""}</span></h4>${!ks ? notChecked("where queries or calls chain or pile up") : !n ? muted("Checked: nothing in the change chains, repeats or fans out.")
+    if (!asked()) return "";
+    return `<div class="sec" data-cmsec="cost"><h4>Hidden cost<span>${n || ""}</span></h4>${!ks ? notChecked("where queries or calls chain or pile up") : !n ? noneFound("no query or call chains, repeats or fans out")
       : ks.map((k) => `<div class="fnd"><span><span class="tg ${k.unasked ? "bad" : "warn"}">${esc(COSTK[k.kind])}</span> <b>${md(k.title)}</b>${k.unasked ? ` <span class="tg bad">not asked for</span>` : ""}</span>${k.count || k.per || "cached" in k ? `<span>${k.count ? `<code>${esc(k.count)}</code>` : ""}${k.per ? ` ${esc(k.per)}` : ""}${k.cached === true ? ` <span class="tg good">cached</span>` : k.cached === false ? ` <span class="tg">not cached</span>` : ""}</span>` : ""}${k.why ? `<small>${md(k.why)}</small>` : ""}<small>${[...k.contracts.map(conBtn), ...k.refs.map(refLink), decBtn(k)].filter(Boolean).join(" · ")}</small></div>`).join("")}</div>`;
   }
   function boundHtml() {
     const bs = Y.boundaries, n = (bs || []).length, ord = Object.keys(HOLD);
-    return `<div class="sec" data-cmsec="bounds"><h4>Boundaries<span>${n || ""}</span></h4>${!bs ? notChecked("which package or module boundaries the change crosses") : !n ? muted("Checked: the change crosses no package or module boundary.")
+    if (!asked()) return "";
+    return `<div class="sec" data-cmsec="bounds"><h4>Boundaries<span>${n || ""}</span></h4>${!bs ? notChecked("which package or module boundaries the change crosses") : !n ? noneFound("the change crosses no package or module boundary")
       : bs.slice().sort((a, b) => ord.indexOf(a.holds) - ord.indexOf(b.holds)).map((b) => `<div class="fnd"><span><span class="tg ${HOLD[b.holds][1]}">${HOLD[b.holds][0]}</span> <b>${md(b.name)}</b>${b.unasked ? ` <span class="tg bad">not asked for</span>` : ""}</span><span>${md(b.rule)}</span>${b.why ? `<small>${md(b.why)}</small>` : ""}<small>${[b.parts.map(compBtn).join(", "), ...b.contracts.map(conBtn), ...b.refs.map(refLink), decBtn(b)].filter(Boolean).join(" · ")}</small></div>`).join("")}</div>`;
   }
   function unknownHtml() {
@@ -494,18 +500,17 @@ const CM = (() => {
   }
   function dataHtml(c) {   // the contract down to storage: API field to column, the queries it runs, its cache
     const d = c.data, line = (t) => `<p class="muted" style="margin:0;font-size:13.5px">${t}</p>`;
-    if (!d) return DATA_KINDS.includes(c.kind) && c.change !== "missing" ? `<div class="sec"><h4>Reads and writes</h4>${notChecked("the fields, queries and cache behind it")}</div>` : "";
+    if (!d) return asked() && DATA_KINDS.includes(c.kind) && c.change !== "missing" ? `<div class="sec"><h4>Reads and writes</h4>${notChecked("the fields, queries and cache behind it")}</div>` : "";
     const part = (k, label, body, none) => !(k in d) ? line(`${label}: not checked.`) : d[k].length ? body(d[k]) : line(none);
     return `<div class="sec"><h4>Reads and writes</h4>
-      ${part("fields", "Fields", (xs) => `<table class="dt"><thead><tr><th>API field</th><th>Stored as</th><th>Code</th></tr></thead><tbody>${xs.map((x) => `<tr><td><code>${esc(x.field)}</code></td><td><code>${esc(x.column)}</code></td><td>${refLink(x.ref, false)}</td></tr>`).join("")}</tbody></table>`, "Fields: checked, none reach storage.")}
-      ${part("queries", "Queries", (xs) => xs.map((q) => `<div class="q"><span class="chips"><span class="kc">${esc(q.op)}</span><code>${esc(q.target)}</code>${q.runs ? `<span class="tg${["per item", "per event"].includes(q.runs) ? " warn" : ""}">runs ${esc(q.runs)}</span>` : ""}<span style="flex:1"></span>${refLink(q.ref)}</span>${q.text ? `<pre>${esc(q.text)}</pre>` : ""}</div>`).join(""), "Queries: checked, it runs none.")}
-      ${part("cache", "Cache", (xs) => xs.map((k) => `<div class="q"><span class="chips"><span class="kc">cache</span><b>${esc(k.where)}</b><span style="flex:1"></span>${refLink(k.ref)}</span>${k.key || k.ttl || k.invalidated ? `<span class="muted">${[k.key && `key ${k.key}`, k.ttl && `TTL ${k.ttl}`, k.invalidated && `invalidated ${k.invalidated}`].filter(Boolean).map(esc).join(" · ")}</span>` : ""}</div>`).join(""), "Cache: checked, none.")}
+      ${part("fields", "Fields", (xs) => `<table class="dt"><thead><tr><th>API field</th><th>Stored as</th><th>Code</th></tr></thead><tbody>${xs.map((x) => `<tr><td><code>${esc(x.field)}</code></td><td><code>${esc(x.column)}</code></td><td>${refLink(x.ref, false)}</td></tr>`).join("")}</tbody></table>`, "Fields: checked, none found.")}
+      ${part("queries", "Queries", (xs) => xs.map((q) => `<div class="q"><span class="chips"><span class="kc">${esc(q.op)}</span><code>${esc(q.target)}</code>${q.runs ? `<span class="tg${["per item", "per event"].includes(q.runs) ? " warn" : ""}">runs ${esc(q.runs)}</span>` : ""}<span style="flex:1"></span>${refLink(q.ref)}</span>${q.text ? `<pre>${esc(q.text)}</pre>` : ""}</div>`).join(""), "Queries: checked, none found.")}
+      ${part("cache", "Cache", (xs) => xs.map((k) => `<div class="q"><span class="chips"><span class="kc">cache</span><b>${esc(k.where)}</b><span style="flex:1"></span>${refLink(k.ref)}</span>${k.key || k.ttl || k.invalidated ? `<span class="muted">${[k.key && `key ${k.key}`, k.ttl && `TTL ${k.ttl}`, k.invalidated && `invalidated ${k.invalidated}`].filter(Boolean).map(esc).join(" · ")}</span>` : ""}</div>`).join(""), "Cache: checked, none found.")}
       ${(d.unknown || []).map((u) => line(`Couldn't establish ${md(u.what)}: ${md(u.why)}`)).join("")}</div>`;
   }
   function askedHtml(c) {   // the Agent decision behind a contract, and the costs that pile up on it
     const ks = (Y.costs || []).filter((k) => k.contracts.includes(c.id));
-    return `${c.unasked ? `<div class="call bad"><b>Not asked for</b><p>The Agent decision behind it, “${md(c.decision_text)}”, is ${esc(DSTAT[c.decision_status])}. <button type="button" class="lk" data-cmdec="${esc(c.agent_decision)}">Open the decision ↗</button></p></div>` : c.agent_decision ? `<p class="muted" style="margin:0;font-size:14px">${decBtn(c)}: ${md(c.decision_text || "")}</p>` : ""}
-      ${ks.length ? `<div class="sec"><h4>Piles up<span>${ks.length}</span></h4>${ks.map((k) => `<div class="fnd"><span><span class="tg ${k.unasked ? "bad" : "warn"}">${esc(COSTK[k.kind])}</span> <b>${md(k.title)}</b></span>${k.count ? `<small><code>${esc(k.count)}</code>${k.per ? ` ${esc(k.per)}` : ""}</small>` : ""}</div>`).join("")}</div>` : ""}`;
+    return `${c.unasked ? `<div class="call bad"><b>Not asked for</b><p>The Agent decision behind it, “${md(c.decision_text)}”, is ${esc(DSTAT[c.decision_status])}. <button type="button" class="lk" data-cmdec="${esc(c.agent_decision)}">Open the decision ↗</button></p></div>` : c.agent_decision ? `<p class="muted" style="margin:0;font-size:14px">${decBtn(c)}: ${md(c.decision_text || "")}</p>` : ""}${ks.length ? `<div class="sec"><h4>Piles up<span>${ks.length}</span></h4>${ks.map((k) => `<div class="fnd"><span><span class="tg ${k.unasked ? "bad" : "warn"}">${esc(COSTK[k.kind])}</span> <b>${md(k.title)}</b></span>${k.count ? `<small><code>${esc(k.count)}</code>${k.per ? ` ${esc(k.per)}` : ""}</small>` : ""}</div>`).join("")}</div>` : ""}`;
   }
   function overviewHtml() {
     const gaps = ORDER.filter((c) => c.change === "missing" || c.open || c.unproven), first = ORDER.filter((c) => c.tier === 0);
@@ -515,8 +520,7 @@ const CM = (() => {
       ${unaskedHtml()}${hasLanes() ? `<div class="sec"><h4>Where the data goes</h4>${Y.flows.map(lanesHtml).join("")}</div>` : Y.flows.length ? `<div class="sec"><h4>Follow the data</h4><div class="flows">${Y.flows.map((f, i) => `<button class="flowb" type="button" data-cmflow="${i}"><b>${esc(f.title)} ▸</b><span>${f.question ? esc(f.question) + " · " : ""}${f.steps.length} steps across ${new Set(f.steps.map((s) => s.contract).filter(Boolean)).size} contracts</span></button>`).join("")}</div></div>` : ""}
       <div class="cm-cols" style="padding:0"><div class="cm-col">${first.length ? `<div class="sec"><h4>Read these first</h4>${clist(first, (c) => `${CHANGE[c.change].toLowerCase()}${flag(c) ? " · " + (flag(c) === "≠" ? "mismatch" : flag(c).toLowerCase()) : ""}`)}</div>` : ""}
         ${gaps.length ? `<div class="sec"><h4>Gaps and open questions</h4>${clist(gaps, (c) => c.change === "missing" ? "nothing builds it" : c.unproven ? "no evidence" : "open question")}</div>` : ""}</div>
-        <div class="cm-col">${mergeHtml()}<div class="sec"><h4>The PRs, as evidence</h4>${C.prs.map((p) => `<div class="fnd"><span><b>${esc(short(p.key))}</b> ${esc(p.title)}</span><small>${(Y.by_pr[p.key] || []).length} contract${(Y.by_pr[p.key] || []).length === 1 ? "" : "s"} · +${p.add} −${p.del} · <button type="button" class="lk" data-cmpr="${esc(p.key)}">show only its contracts</button></small></div>`).join("")}</div></div></div>
-      <div class="cm-cols" style="padding:0"><div class="cm-col">${costHtml()}</div><div class="cm-col">${boundHtml()}</div></div>${unknownHtml()}
+        <div class="cm-col">${mergeHtml()}<div class="sec"><h4>The PRs, as evidence</h4>${C.prs.map((p) => `<div class="fnd"><span><b>${esc(short(p.key))}</b> ${esc(p.title)}</span><small>${(Y.by_pr[p.key] || []).length} contract${(Y.by_pr[p.key] || []).length === 1 ? "" : "s"} · +${p.add} −${p.del} · <button type="button" class="lk" data-cmpr="${esc(p.key)}">show only its contracts</button></small></div>`).join("")}</div></div></div>${asked() ? `<div class="cm-cols" style="padding:0"><div class="cm-col">${costHtml()}</div><div class="cm-col">${boundHtml()}</div></div>` : ""}${unknownHtml()}
       <div class="sec"><h4>On no contract<span>${rest.length} file${rest.length === 1 ? "" : "s"}</span></h4>${rest.length ? `<p class="muted" style="margin:0;font-size:14px">Changed code no contract cites. Read it last, in the Review walkthrough, or skim it.</p><div class="rest">${rest.slice(0, 40).map((r) => `<div><code>${esc(r.path)}</code><span class="muted">${esc(short(r.pr))} · ${r.lines} lines</span><span class="tg">${esc(r.tier ? KIT.TIER_NAME[r.tier] : r.role || "changed")}</span></div>`).join("")}${rest.length > 40 ? `<div><span class="muted">and ${rest.length - 40} more</span></div>` : ""}</div>` : `<p class="muted" style="margin:0;font-size:14px">Every changed file has code a contract cites.</p>`}</div></div>`;
   }
   function componentHtml(n) {
@@ -537,11 +541,9 @@ const CM = (() => {
     const left = `${c.mismatch ? `<div class="call bad"><b>The two sides disagree</b><p>${md(c.mismatch)}</p></div>` : ""}${coll}
       ${c.seam ? `<div class="call"><b>Changed by two PRs in this package</b><p>${esc(c.seam.map(short).join(" and "))} both change how it is defined; read both sides.</p></div>` : ""}
       ${c.open ? `<div class="call"><b>Open question</b><p>${md(c.open)}</p></div>` : ""}
-      ${c.unproven ? `<div class="call bad"><b>Evidence missing</b><p>It claims a change but cites no changed line.</p></div>` : ""}
-      ${askedHtml(c)}
+      ${c.unproven ? `<div class="call bad"><b>Evidence missing</b><p>It claims a change but cites no changed line.</p></div>` : ""}${askedHtml(c)}
       <div class="sec"><h4>What crosses</h4><dl class="io"><dt>FROM</dt><dd>${c.from ? compBtn(c.from) : "?"}</dd><dt>TO</dt><dd>${c.to.map(compBtn).join(", ") || "?"}</dd>${c.carries ? `<dt>CARRIES</dt><dd>${md(c.carries)}</dd>` : ""}${c.reaches ? `<dt>REACHES</dt><dd>${md(reachTxt(c.reaches))}</dd>` : ""}</dl></div>
-      <div class="sec"><h4>${c.change === "missing" ? "What's needed" : "Before → after"}</h4>${ba}</div>
-      ${dataHtml(c)}
+      <div class="sec"><h4>${c.change === "missing" ? "What's needed" : "Before → after"}</h4>${ba}</div>${dataHtml(c)}
       ${c.why || c.door || c.undo ? `<div class="sec"><h4>Why it matters</h4><dl class="io">${c.why ? `<dt>RISK</dt><dd>${md(c.why)}</dd>` : ""}${c.door ? `<dt>DOOR</dt><dd>${esc(c.door)}${c.undo ? `: ${md(c.undo)}` : ""}</dd>` : c.undo ? `<dt>UNDO</dt><dd>${md(c.undo)}</dd>` : ""}</dl></div>` : ""}
       ${(c.intent || []).length ? `<div class="sec"><h4>What the plan asked</h4>${c.intent.map((it) => `<div class="fnd"><span><span class="tg ${icls[it.status]}">${esc(it.status)}</span> ${md(it.text)}</span>${it.source ? `<small>${esc(it.source)}</small>` : ""}</div>`).join("")}</div>` : ""}
       ${c.decision ? `<div class="sec"><h4>Decide</h4><p style="margin:0;font-weight:600">${md(c.decision.ask)}</p>${c.decision.lede ? `<p class="muted" style="margin:0">${md(c.decision.lede)}</p>` : ""}<div class="chips">${c.decision.options.map((o) => `<button class="cm-btn sm${S.decisions[c.id] === o ? " on" : ""}" type="button" data-cmdecide="${esc(o)}" aria-pressed="${S.decisions[c.id] === o}">${esc(o)}</button>`).join("")}</div></div>` : ""}
