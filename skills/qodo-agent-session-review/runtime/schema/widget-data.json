@@ -50,8 +50,8 @@
       "fill": [{"via": "agent", "step": "enrich", "write": "`system`: the contracts the package changes, with code on both sides"}]
     },
     "system.data": {
-      "label": "System: fields, queries and cache", "per": "package", "source": "agent", "file": "review-data.json", "path": "system.contracts",
-      "rule": {"type": "any_item", "key": "data"}, "required": "if_sources_have_it",
+      "label": "System: fields, queries and cache", "per": "package", "source": "agent", "file": "review-data.json", "path": "system.contracts_with_data",
+      "rule": {"type": "nonempty"}, "required": "if_sources_have_it",
       "description": "Per contract: API field to table.column, the queries it runs and any cache, each with its code",
       "purpose": "What each contract reads and writes, down to the query",
       "fill": [{"via": "agent", "step": "enrich", "write": "`system.contracts[].data`: fields, queries and cache, each citing code (references/system-data.md)"}]

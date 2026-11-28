@@ -204,6 +204,8 @@ def normalize(raw: dict, prs: dict, ref, budget, comps: set, cons: list, raw_con
         out["boundaries"] = n.boundaries(raw["boundaries"], comps, known, "system.boundaries", warn)
     if raw.get("unknown"):
         out["unknown"] = _unknown(raw["unknown"], "system", warn)
+    if any("data" in c for c in cons):   # the widget data schema's `system.data` field: which contracts were checked
+        out["contracts_with_data"] = [c["id"] for c in cons if "data" in c]
     return out
 
 
