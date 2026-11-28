@@ -63,7 +63,7 @@ class LegacyStylesRemovedTests(unittest.TestCase):
     def test_the_cli_still_reaches_the_notes_app(self):
         from cockpit import __main__ as cli
         err, out = io.StringIO(), util.HOME / "notes.html"
-        with mock.patch.dict("os.environ"), mock.patch.object(cli, "_session_dir", return_value=util.HOME), mock.patch("cockpit.actions.remember_cwd"), \
+        with mock.patch.dict("os.environ"), mock.patch.object(cli, "_session_dir", return_value=util.HOME), \
                 mock.patch("cockpit.server.serve") as serve, mock.patch("cockpit.export.export", return_value=mock.Mock(stat=lambda: mock.Mock(st_size=0))) as export, \
                 contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
             cli.main(["serve", "--style", "cockpit", "--no-open"])
@@ -76,7 +76,7 @@ class LegacyStylesRemovedTests(unittest.TestCase):
         from cockpit import __main__ as cli
         err = io.StringIO()
         with mock.patch.dict("os.environ"), mock.patch.object(cli, "_session_dir", return_value=util.HOME), \
-                mock.patch("cockpit.server.serve") as serve, mock.patch("cockpit.actions.remember_cwd"), contextlib.redirect_stderr(err):
+                mock.patch("cockpit.server.serve") as serve, contextlib.redirect_stderr(err):
             cli.main(["serve", "--style", "guided", "--no-open"])
         self.assertEqual(serve.call_args.args[3], "package")
         self.assertEqual(err.getvalue(), "The 'guided' review style was removed; opening Work Package.\n")
