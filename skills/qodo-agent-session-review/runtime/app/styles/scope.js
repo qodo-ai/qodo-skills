@@ -5,12 +5,12 @@ function scopeCount(ps) {   // "2 PRs · 1 local branch"
   const b = ps.filter(isBr).length, n = ps.length - b;
   return [(n || !b) && pl(n, "PR"), b && `${b} local branch${b === 1 ? "" : "es"}`].filter(Boolean).join(" · ");
 }
-const BRCHIP = `<span class="chip br-chip" title="A local branch: no pull request yet"><svg class="sico" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>Local only</span>`;   // Lucide monitor
+const BRCHIP = `<span class="chip br-chip" title="A local branch: no pull request yet"><svg class="sico" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>Local</span>`;   // Lucide monitor
 const BRPC = BRCHIP.match(/<svg[^]*?<\/svg>/)[0];
-const brHost = (ps) => ps.every((p) => isBr(p) && !p.url) ? BRPC.replace('class="sico" viewBox="0 0 24 24" aria-hidden="true"', 'class="sico br-pc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" role="img" aria-label="Local only: not on the remote"') : "";   // Package contents' repo icon for branches never pushed: the computer, not a GitHub link
+const brHost = (ps) => ps.every((p) => isBr(p) && !p.url) ? BRPC.replace('class="sico" viewBox="0 0 24 24" aria-hidden="true"', 'class="sico br-pc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" role="img" aria-label="Local: not on the remote"') : "";   // Package contents' repo icon for branches never pushed: the computer, not a GitHub link
 const BRBOT = '<svg class="sico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/></svg>';   // Lucide bot
 const brHead = () => prs().some(isBr) ? BRCHIP : "";   // the widget header's chip when the package has a local branch (Merge status, Package contents, Finding review)
-const brChip = (t, tip, ic = "pc") => t ? `<span class="chip br-chip" title="${esc(tip || t)}">${ic === "pc" ? BRPC : ic === "bot" ? BRBOT : ""}${esc(t)}</span>` : BRCHIP;   // the neutral source chip: no args, "Local only" (a local branch, no PR); else a label with its one-line why on hover
+const brChip = (t, tip, ic = "pc") => t ? `<span class="chip br-chip" title="${esc(tip || t)}">${ic === "pc" ? BRPC : ic === "bot" ? BRBOT : ""}${esc(t)}</span>` : BRCHIP;   // the neutral source chip: no args, "Local" (a local branch, no PR); else a label with its one-line why on hover
 const brIcon = (cls = "") => `<svg${cls ? ` class="${cls}"` : ""} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Local branch"><line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>`;   // Lucide git-branch
 let ACTS = [];   // this package's requests for the coding agent, read from the server (served pages only)
 function brLocal(p) {   // the branch's local Qodo review: [state, words]; ok (at the branch tip), stale, failed or none
@@ -54,7 +54,7 @@ function brVerdict(B) {   // Merge status for local branches: is each ready to b
     ${card("Local reviews current", `${B.length - todo.length}<small class="vd-of">of ${B.length}</small>`, todo.length ? s([failed && `${failed} failed`, todo.length > failed && `${todo.length - failed} to run`].filter(Boolean).join(" · ")) : s("at the branch tip", "none"), todo.length ? "block" : "none")}
     ${card("Uncommitted changes", dirty, dirty ? s("left out of this review") : s("none", "none"), "none")}
     ${card("Branches not pushed", unp, unp ? s("not on the remote") : s("all pushed", "none"), "none")}
-</div>`;   // "Local only" is in the header (brHead)
+</div>`;   // "Local" is in the header (brHead)
 }
 function actRender() { if (typeof render === "function") render(); }
 function actLoad() {   // read the requests; while one is waiting, check again; when one finishes, reload for its results

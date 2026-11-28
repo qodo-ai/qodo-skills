@@ -154,7 +154,7 @@ const C = { prs: [P, Q] }, prs = () => C.prs;
             self.assertEqual(done.returncode, 0, done.stderr)
             *body, head = json.loads(done.stdout)
             out[state] = ' '.join(body)
-            self.assertIn('Local only</span>', head)   # the header's chip (Merge status, Package contents, Finding review)
+            self.assertIn('Local</span>', head)   # the header's chip (Merge status, Package contents, Finding review)
         self.assertIn('No local review yet', out['none'])
         self.assertIn('class="br-ill"', out['none'])   # the empty state's illustration
         self.assertIn('>Run local review<', out['none'])
@@ -171,10 +171,10 @@ const C = { prs: [P, Q] }, prs = () => C.prs;
         for state in ('open', 'claimed'):
             self.assertNotIn('data-actall', out[state])   # queued: nothing to click
         for html in out.values():
-            self.assertNotIn('Local only</span>', html)   # in the header, never the body
+            self.assertNotIn('Local</span>', html)   # in the header, never the body
             self.assertNotIn('Not a PR yet', html)
             self.assertNotIn('<p class="act', html)
-            self.assertIn('aria-label="Local only: not on the remote"', html)   # Package contents' repo icon: the computer, no GitHub link
+            self.assertIn('aria-label="Local: not on the remote"', html)   # Package contents' repo icon: the computer, no GitHub link
             self.assertNotIn('LINKED', html)   # a pushed branch keeps its GitHub icon
         for html in out.values():
             self.assertNotIn('Ready to merge', html)
@@ -202,7 +202,7 @@ const KIT = {{ served: false, host: {{ widget_data: {json.dumps(wd)} }} }}, C = 
         self.assertIn('>Local</span>', chips)
         self.assertIn('title="Couldn&#39;t fetch the risk assessment from Qodo: the Qodo CLI isn&#39;t signed in or lacks permission (auth); shown from the coding agent instead."', chips.replace("'", '&#39;'))
         self.assertIn('>Coding agent</span>', chips)
-        self.assertEqual(chips.count('class="chip br-chip"'), 2)   # the Local only chip's look, one per source
+        self.assertEqual(chips.count('class="chip br-chip"'), 2)   # the Local chip's look, one per source
         self.assertNotIn('via the coding agent', chips)
         self.assertIn('wdSrcChips("rsum")', (styles.STYLES_DIR / 'package.js').read_text())
 
