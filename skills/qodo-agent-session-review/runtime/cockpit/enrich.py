@@ -116,10 +116,23 @@ def _objects(value, where: str, warnings: list):
     return keep
 
 
+KNOWN = {"behavior", "context", "criticality", "deploy", "door", "impact", "knowledge", "notices", "prs", "rollback", "routes", "story", "system"}
+KNOWN_PR = {"summary", "risk", "diagrams", "stances", "findings", "layers", "decisions", "quality", "story", "attention"}
+BEATS = {"brief", "flow"}   # story beats an agent may send at the top level by mistake
+
+
+def _unknown(keys, known, where: str, warnings: list) -> None:
+    for k in sorted(set(keys) - known):
+        hint = (f"; it is a story beat: send `story: [{{kind: {k}, ...}}]` (path story[kind={k}])" if k in BEATS
+                else f"; enrich reads {', '.join(sorted(known))}")
+        warnings.append(f"{where}{k}: not an enrich field, so it was ignored{hint}")
+
+
 def _shape(payload: dict, warnings: list) -> dict:
     """The payload's containers in the shapes `_enrich` walks: `prs` an object of objects, list sections lists of
     objects (one object reads as a one-item list), objects objects. Anything else is dropped with a warning."""
     payload = dict(payload) if isinstance(payload, dict) else {}
+    _unknown(payload, KNOWN, "", warnings)
 
     def fix(obj: dict, lists, dicts, where):
         for k in lists:
@@ -137,6 +150,7 @@ def _shape(payload: dict, warnings: list) -> dict:
             warnings.append(f"prs.{key}: write an object; left out")
             continue
         extra = dict(extra)
+        _unknown(extra, KNOWN_PR, f"prs.{key}.", warnings)
         fix(extra, ("layers", "findings", "story", "diagrams"), ("stances", "attention"), f"prs.{key}.")   # decisions: their own check rejects a bad shape
         if isinstance(extra.get("stances"), dict):
             extra["stances"] = {f: st for f, st in extra["stances"].items() if isinstance(st, dict)}

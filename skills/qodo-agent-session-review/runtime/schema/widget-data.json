@@ -16,7 +16,7 @@
       "none_when": {"written_empty": true},
       "description": "The PRD, tickets, deck or prototype links found in the PR descriptions, linked tickets and specs",
       "purpose": "Links to the feature's own documents next to the review",
-      "fill": [{"via": "agent", "step": "enrich", "write": "brief.assets: the PRD, tickets, deck or prototype links found in the PR descriptions, linked tickets and specs"}]
+      "fill": [{"via": "agent", "step": "enrich", "write": "`assets` on the `story` beat {kind: brief} (path story[kind=brief].assets): the PRD, tickets, deck or prototype links found in the PR descriptions, linked tickets and specs"}]
     },
     "flow.behaviors": {
       "label": "Primary behaviors", "per": "package", "source": "agent", "file": "review-data.json",
@@ -31,7 +31,7 @@
       "none_when": {"written_empty": true},
       "description": "The design choices, what each was chosen over and why",
       "purpose": "The decisions a reviewer should agree with before reading the code",
-      "fill": [{"via": "agent", "step": "enrich", "write": "flow.decisions: the design choices, what each was chosen over and why"}]
+      "fill": [{"via": "agent", "step": "enrich", "write": "`decisions` on the `story` beat {kind: flow} (path story[kind=flow].decisions): the design choices, what each was chosen over and why"}]
     },
     "flow.contracts": {
       "label": "Contract changes", "per": "package", "source": "agent", "file": "review-data.json", "path": "story[kind=flow].contracts",
@@ -39,7 +39,7 @@
       "none_when": {"written_empty": true},
       "description": "Each contract the change alters and who it reaches",
       "purpose": "What callers outside the change have to cope with",
-      "fill": [{"via": "agent", "step": "enrich", "write": "flow.contracts: each contract the change alters and who it reaches"}]
+      "fill": [{"via": "agent", "step": "enrich", "write": "`contracts` on the `story` beat {kind: flow} (path story[kind=flow].contracts): each contract the change alters and who it reaches"}]
     },
     "system": {
       "label": "System", "per": "package", "source": "agent", "file": "review-data.json", "path": "system",

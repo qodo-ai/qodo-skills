@@ -74,6 +74,22 @@ class EnrichShapeTests(unittest.TestCase):
         res = enrich(self.sdir, {"story": story, "behavior": {"files": [{"pr": P1, "path": "x", "hunks": {"lines": "y"}}]}})
         self.assertTrue(res["warnings"])
 
+    def test_unknown_fields_are_warned_and_a_top_level_brief_points_to_its_story_beat(self):
+        before = self.data()["story"]
+        res = enrich(self.sdir, {"brief": {"assets": []}, "prs": {P1: {"notes": "x"}}})
+        self.assertIn("brief: not an enrich field, so it was ignored; it is a story beat: send `story: [{kind: brief, ...}]` (path story[kind=brief])",
+                      res["warnings"])
+        self.assertTrue(any(w.startswith(f"prs.{P1}.notes: not an enrich field") for w in res["warnings"]))
+        self.assertEqual(self.data()["story"], before)
+
+    def test_gaps_names_the_story_path_for_beat_fields(self):
+        from cockpit.widget_schema import load
+        fields = load()["fields"]
+        for fid, path in (("brief.assets", "story[kind=brief].assets"), ("flow.decisions", "story[kind=flow].decisions"), ("flow.contracts", "story[kind=flow].contracts")):
+            write = next(s["write"] for s in fields[fid]["fill"] if s["via"] == "agent")
+            self.assertIn(path, write, fid)
+            self.assertEqual(fields[fid]["path"], path)
+
     def test_the_cli_prints_a_message_instead_of_a_traceback(self):
         bad = self.tmp / "bad.json"
         bad.write_text("{not json")

@@ -295,5 +295,37 @@ def render_risk_source(assessment):
     return json.loads(out.stdout)
 
 
+class StaleFindingsTests(unittest.TestCase):
+    PR = {'key': 'o/r#1', 'head_sha': HEAD, 'findings': [{'id': 'f1', 'source': 'qodo', 'title': 't'}]}
+
+    def test_findings_that_arent_qodos_review_at_the_head_say_why(self):
+        cases = ((dict(qodo_source='comments'), "From Qodo's PR comments, not its review of this commit"),
+                 (dict(qodo_source='cli', qodo_review={'commit': 'c' * 40, 'status': 'completed'}), "From Qodo's review of an earlier commit (ccccccc)"),
+                 (dict(qodo_read_error='MT-NOT-FOUND'), "Qodo's findings couldn't be read: MT-NOT-FOUND"),
+                 (dict(findings=[], qodo_source='none'), 'No Qodo review of this commit'))
+        for extra, note in cases:
+            with self.subTest(note):
+                self.assertEqual(product.project_pr({**self.PR, **extra})['product_evidence']['qodo_note'], note)
+        current = {**self.PR, 'qodo_source': 'cli', 'qodo_review': {'status': 'completed', 'review_complete': True, 'commit': HEAD, 'run_id': 'r', 'bounded': False}}
+        self.assertIsNone(product.project_pr(current)['product_evidence']['qodo_note'])
+
+    def stale(self, prs):
+        source = (util.ROOT / 'app/styles/evidence.js').read_text()
+        code = 'const esc=String;' + source[source.index('function vdStale'):] + ';process.stdout.write(JSON.stringify(vdStale(' + json.dumps(prs) + ')));'
+        out = subprocess.run(['node', '-e', code], capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return json.loads(out.stdout)
+
+    def test_merge_status_labels_the_count_instead_of_saying_coverage_unknown(self):
+        prs = [{'product_evidence': {'qodo_note': "From Qodo's PR comments, not its review of this commit"}}]
+        self.assertIn("From Qodo's PR comments, not its review of this commit",
+                      self.stale(prs))
+        both = prs + [{'product_evidence': {'qodo_note': 'From Qodo\'s review of an earlier commit (ccccccc)'}}]
+        self.assertIn("Not Qodo's review of these commits", self.stale(both))
+        self.assertIn('coverage unknown', self.stale([{}]))
+        source = (util.ROOT / 'app/styles/package.js').read_text()
+        self.assertIn('${fdKnown ? "" : vdStale(ps)}', source)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -216,8 +216,7 @@ def gap_rows(result: dict, states=('gap',)) -> list[dict]:
                 seen[key]['page'] = ', '.join(dict.fromkeys(seen[key]['page'].split(', ') + w['pages']))
                 continue
             step = next((s for s in r['fill'] if s['via'] == 'agent'), r['fill'][0])
-            write = (step.get('write') or step.get('read') or r['description']).format(key=r['pr'] or '', number=(r['pr'] or '#').split('#')[-1],
-                                                                                     repo='{repo}', head_sha='{head_sha}', id='{id}')
+            write = (step.get('write') or step.get('read') or r['description']).replace('{key}', r['pr'] or '').replace('{number}', (r['pr'] or '#').split('#')[-1])   # only these two: the text may hold other braces
             row = {'page': ', '.join(w['pages']), 'widget': r['label'] + (f" ({r['pr']})" if r['pr'] else ''), 'field': r['field'],
                    'pr': r['pr'], 'source': r['source'], 'state': r['state'], 'write': write,
                    'via': step.get('step') or step['via'], 'optional': r['optional'],

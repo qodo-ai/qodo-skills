@@ -84,3 +84,9 @@ function rkSrc() {
     return `<li>${n}: Qodo's saved assessment${q.head_sha ? ` at <code>${esc(q.head_sha.slice(0, 7))}</code>` : ""}${q.assessed_at ? `, ${esc(String(q.assessed_at).slice(0, 10))}` : ""}; ${esc(RKFRESH[q.freshness] || `freshness ${q.freshness || "unknown"}`)}${q.status && q.status !== "complete" ? `; ${esc(q.status)}` : ""}${q.compatible === false ? "; made with an older rubric" : ""}.${lim ? `<br><span class="muted">Limitations: ${lim}</span>` : ""}</li>`; };
   return `<div class="rksrc muted" style="font-size:12.5px;margin:6px 0"><b>Source</b><ul style="margin:2px 0 0;padding-left:18px">${qs.map(row).join("")}</ul></div>`;
 }
+/* Merge status: why the open-findings count isn't Qodo's review of the PRs' current commits (product_evidence.qodo_note) */
+function vdStale(ps) {
+  const ns = [...new Set(ps.map((p) => (p.product_evidence || {}).qodo_note).filter(Boolean))];
+  const t = !ns.length ? "coverage unknown" : ns.length === 1 ? ns[0] : "Not Qodo's review of these commits";
+  return `<span class="vd-s stale" title="${esc(ns.join(" · ") || t)}">${esc(t)}</span>`;
+}
