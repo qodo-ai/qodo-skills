@@ -111,14 +111,21 @@ def _branches(old, requested, branches, scoped, default=None):
                 raise
             out.append({**before, 'collection_warning': f"{before['key']}: {e}; kept as it was"})
             continue
+        if before and entry['repo'] != before['repo']:   # the checkout now points at another repository: new work, not this branch's
+            before = None
         found = open_pr(entry)
         url = (found or {}).get('html_url') or ''
         if found and url.startswith(('https://', 'http://')):
-            if not any(_same_change(r, url, default) for r in list(requested) + refs):
+            same = next((r for r in list(requested) + refs if _same_change(r, url, default)), None)
+            had = any(p.get('number') is not None and _same_change(p.get('url') or f"{p['repo']}#{p['number']}", url, default)
+                      for p in old.get('prs') or [])   # the PR was already in the package, with its own key and notes
+            ref = same or url
+            if same is None:
                 refs.append(url)
-                keys[url] = (before or entry)['key']
+            if not had and ref not in keys:   # the branch's key and identity carry over to the PR, however it was asked for
+                keys[ref] = (before or entry)['key']
                 if (before or entry).get('identity'):
-                    ids[url] = (before or entry)['identity']
+                    ids[ref] = (before or entry)['identity']
             continue
         if before:
             entry['key'] = before['key']
