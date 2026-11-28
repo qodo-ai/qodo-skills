@@ -7,6 +7,8 @@ on every `gaps` run and page load and never saved. Each field resolves to one st
 - gap: an agent-written value is missing or invalid; the agent fills it (blocking unless optional).
 - unavailable: a Qodo-read value failed every step of its read chain; `attempts` gives each step's reason.
 - unrecorded: the session predates the record (or isn't a product collection); a refresh records it.
+- none: nothing exists to collect, by the field's `none_when` (written empty on purpose, a read that doesn't apply,
+  a complete read with no items); `none_why` says which. Never a failed read, never a gap the agent must fill.
 """
 from __future__ import annotations
 
@@ -41,6 +43,8 @@ def check(schema: dict) -> None:
         assert f.get('required', True) in (True, 'if_sources_have_it'), f'{fid}: bad required'
         for ref in [f.get('fallback')] + list(f.get('needs') or []):
             assert ref is None or ref in fields, f'{fid}: unknown field {ref}'
+        assert set(f.get('none_when') or {}) <= {'written_empty', 'status', 'complete_empty', 'pr_kind'}, f'{fid}: unknown none_when'
+        assert set((f.get('none_when') or {}).get('status', ())) <= {'not_applicable'}, f'{fid}: only a read that does not apply is none, never a failed one'
         for key in ('description', 'purpose', 'label', 'file'):
             assert isinstance(f.get(key), str) and f[key], f'{fid}: {key} missing'
     for wid, w in schema['widgets'].items():
@@ -130,23 +134,47 @@ def _agent(field: dict, data: dict, pr: dict | None, sdir: Path | None, builder:
     return _filled(value)
 
 
+def _none(field: dict, data: dict, pr: dict | None, builder: dict) -> str | None:
+    """Why nothing exists to collect for this field, by its declared `none_when`; None when that isn't so."""
+    rule = field.get('none_when') or {}
+    if (pr or {}).get('kind') in rule.get('pr_kind', ()):
+        return 'Not a PR yet, so there is nothing of this kind to read'
+    if field['source'] == 'qodo' and field['rule'].get('section') and (rule.get('status') or rule.get('complete_empty')):
+        section = (((pr or {}).get('read_evidence') or {}).get('sections') or {}).get(field['rule']['section'])
+        if isinstance(section, dict) and section.get('status') in rule.get('status', ()):
+            return str(section.get('why') or 'This read does not apply here')
+        if rule.get('complete_empty') and isinstance(section, dict) and section.get('complete') is True and section.get('items') == []:
+            return f"None exist: the read was complete and returned no {field['label'].lower()}"
+    if rule.get('written_empty') and field['source'] != 'qodo':
+        root = builder if field['file'] == 'builder.json' else (pr if field['per'] == 'pr' else data)
+        if resolve(root, field['path']) in ([], {}, ''):   # written, and empty on purpose; absent stays a gap
+            return 'The review recorded that none exist'
+    return None
+
+
 def _evaluate(fid: str, schema: dict, data: dict, pr: dict | None, sdir: Path | None, builder: dict) -> dict:
     field = schema['fields'][fid]
     base = {'field': fid, 'label': field['label'], 'source': field['source'], 'pr': (pr or {}).get('key'),
             'optional': field.get('required', True) != True, 'description': field['description'], 'purpose': field['purpose'],
             'fill': field['fill']}
     if field.get('unless') and resolve(data, field['unless']):
-        return {**base, 'state': 'valid', 'supplied_by': None, 'skipped': True}
+        return {**base, 'state': 'none', 'supplied_by': None, 'skipped': True, 'attempts': [],
+                'none_why': f"The review marked this as not needed: {resolve(data, field['unless'])}"}
+    why = _none(field, data, pr, builder)
     if field['source'] == 'qodo':
         got = _qodo(field, pr or {})
+        if why:   # the read's attempts stay on record
+            got = {'state': 'none', 'none_why': why, 'attempts': got.get('attempts', [])}
         if got['state'] != 'valid' and field.get('fallback'):   # the chain ends at another field, e.g. Qodo's risk → the agent's impact
             alt = _evaluate(field['fallback'], schema, data, pr, sdir, builder)
             return {**alt, 'field': fid, 'fallback_of': got, 'attempts': got.get('attempts', []) + alt.get('attempts', [])}
         return {**base, **{k: v for k, v in got.items() if k != 'source'}, 'supplied_by': got.get('source')}
+    if why:
+        return {**base, 'state': 'none', 'none_why': why, 'supplied_by': None, 'attempts': []}
     ok = _agent(field, data, pr, sdir, builder)
     needs = [_evaluate(n, schema, data, pr, sdir, builder) for n in field.get('needs') or []]
     return {**base, 'state': 'valid' if ok else 'gap', 'supplied_by': 'agent' if ok else None, 'attempts': [],
-            'needs': [n for n in needs if n['state'] != 'valid']}
+            'needs': [n for n in needs if n['state'] not in ('valid', 'none')]}
 
 
 def validate(data: dict, sdir: Path | None = None, schema: dict | None = None) -> dict:
@@ -169,7 +197,8 @@ def validate(data: dict, sdir: Path | None = None, schema: dict | None = None) -
                     cache[key] = _evaluate(fid, schema, data, pr, sdir, builder)
                 rows.append(cache[key])
         states = {r['state'] for r in rows} | {n['state'] for r in rows for n in r.get('needs') or []}
-        state = 'gap' if 'gap' in {r['state'] for r in rows if not r['optional']} else 'unavailable' if states & {'unavailable', 'unrecorded'} else 'valid'
+        state = ('gap' if 'gap' in {r['state'] for r in rows if not r['optional']} else 'unavailable' if states & {'unavailable', 'unrecorded'}
+                 else 'none' if rows and all(r['state'] == 'none' for r in rows) else 'valid')   # none: nothing exists for this widget to show
         widgets[wid] = {'label': w['label'], 'pages': w['pages'], 'state': state, 'fields': rows}
     return {'schema_version': schema['schema_version'], 'widgets': widgets}
 
@@ -205,7 +234,7 @@ def for_page(data: dict, sdir: Path | None = None) -> dict:
         schema, result = load(), validate(data, sdir)
     except Exception as e:   # noqa: BLE001 - a broken schema shows as such, and the page still renders
         return {'error': f'{type(e).__name__}: {e}', 'widgets': {}, 'fields': {}}
-    keep = ('field', 'pr', 'state', 'supplied_by', 'attempts', 'optional', 'detail', 'skipped')
+    keep = ('field', 'pr', 'state', 'supplied_by', 'attempts', 'optional', 'detail', 'skipped', 'none_why')
     slim = lambda r: {**{k: r[k] for k in keep if r.get(k) not in (None, [], False)},
                       **({'fallback_of': {k: r['fallback_of'].get(k) for k in ('state', 'attempts')}} if r.get('fallback_of') else {}),
                       **({'needs': [slim(n) for n in r['needs']]} if r.get('needs') else {})}

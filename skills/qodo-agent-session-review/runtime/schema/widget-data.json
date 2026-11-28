@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "about": "The data each widget of the default Work Package layout needs. A field is read through Qodo (source qodo), written by the agent (agent), or read and then enriched by the agent (qodo+agent). `fill` is the ordered chain that fills it: each step is tried in turn, and the first that succeeds supplies the value and is recorded as its source. `cockpit.widget_schema` validates a session against this file on every `gaps` run and every page load.",
+  "about": "The data each widget of the default Work Package layout needs. A field is read through Qodo (source qodo), written by the agent (agent), or read and then enriched by the agent (qodo+agent). `fill` is the ordered chain that fills it: each step is tried in turn, and the first that succeeds supplies the value and is recorded as its source. `none_when` says which empty values mean nothing exists to collect (a field the agent wrote empty on purpose, a read that doesn't apply, such as CI for a branch with no PR), so the field is `none` instead of a gap or a failed read; a failed read is never `none`. `cockpit.widget_schema` validates a session against this file on every `gaps` run and every page load.",
   "sources": ["qodo", "agent", "qodo+agent"],
   "fields": {
     "brief": {
@@ -13,6 +13,7 @@
     "brief.assets": {
       "label": "Product assets", "per": "package", "source": "agent", "file": "review-data.json", "path": "story[kind=brief].assets",
       "rule": {"type": "nonempty"}, "required": "if_sources_have_it",
+      "none_when": {"written_empty": true},
       "description": "The PRD, tickets, deck or prototype links found in the PR descriptions, linked tickets and specs",
       "purpose": "Links to the feature's own documents next to the review",
       "fill": [{"via": "agent", "step": "enrich", "write": "brief.assets: the PRD, tickets, deck or prototype links found in the PR descriptions, linked tickets and specs"}]
@@ -27,6 +28,7 @@
     "flow.decisions": {
       "label": "Human decisions", "per": "package", "source": "agent", "file": "review-data.json", "path": "story[kind=flow].decisions",
       "rule": {"type": "nonempty"}, "unless": "story[kind=flow].skip",
+      "none_when": {"written_empty": true},
       "description": "The design choices, what each was chosen over and why",
       "purpose": "The decisions a reviewer should agree with before reading the code",
       "fill": [{"via": "agent", "step": "enrich", "write": "flow.decisions: the design choices, what each was chosen over and why"}]
@@ -34,6 +36,7 @@
     "flow.contracts": {
       "label": "Contract changes", "per": "package", "source": "agent", "file": "review-data.json", "path": "story[kind=flow].contracts",
       "rule": {"type": "nonempty"}, "unless": "story[kind=flow].skip",
+      "none_when": {"written_empty": true},
       "description": "Each contract the change alters and who it reaches",
       "purpose": "What callers outside the change have to cope with",
       "fill": [{"via": "agent", "step": "enrich", "write": "flow.contracts: each contract the change alters and who it reaches"}]
@@ -41,6 +44,7 @@
     "system": {
       "label": "System", "per": "package", "source": "agent", "file": "review-data.json", "path": "system",
       "rule": {"type": "nonempty"},
+      "none_when": {"written_empty": true},
       "description": "The contracts the package changes, with code on both sides",
       "purpose": "The map of systems and contracts the package touches",
       "fill": [{"via": "agent", "step": "enrich", "write": "`system`: the contracts the package changes, with code on both sides"}]
@@ -76,6 +80,7 @@
     "pr.triage": {
       "label": "Findings review", "per": "pr", "source": "qodo+agent", "file": "triage/triage-{number}.json", "path": "",
       "rule": {"type": "file_exists"}, "needs": ["pr.findings"],
+      "none_when": {"pr_kind": ["branch"]},
       "description": "The findings triage files for the PR: triage-N.json, findings-N.json and triage-N.html",
       "purpose": "Qodo's findings, explained and ready to decide on",
       "fill": [{"via": "agent", "step": "walkthrough --triage-dir", "write": "triage-{number}.json, findings-{number}.json and triage-{number}.html"}]
@@ -83,6 +88,7 @@
     "pr.risk": {
       "label": "Qodo risk assessment", "per": "pr", "source": "qodo", "file": "review-data.json", "path": "qodo_risk",
       "rule": {"type": "qodo_risk_current"}, "fallback": "pr.impact",
+      "none_when": {"pr_kind": ["branch"]},
       "description": "Qodo's saved merge risk for the PR's head: level, the three factors, freshness and limitations",
       "purpose": "Merge Risk from Qodo's own assessment",
       "fill": [{"via": "qodo", "read": "qodo read pr-review-session risk"}]
@@ -113,6 +119,7 @@
     "pr.checks": {
       "label": "CI checks", "per": "pr", "source": "qodo", "file": "review-data.json", "path": "read_evidence.sections.checks",
       "rule": {"type": "section_complete", "section": "checks"},
+      "none_when": {"status": ["not_applicable"], "complete_empty": true},
       "description": "Every check run at the PR's head",
       "purpose": "Whether CI passed",
       "fill": [{"via": "codebase", "read": "codebase read-review-data kind=checks"},
@@ -121,6 +128,7 @@
     "pr.statuses": {
       "label": "Commit statuses", "per": "pr", "source": "qodo", "file": "review-data.json", "path": "read_evidence.sections.statuses",
       "rule": {"type": "section_complete", "section": "statuses"},
+      "none_when": {"status": ["not_applicable"], "complete_empty": true},
       "description": "The latest commit status per context at the PR's head",
       "purpose": "CI that reports statuses instead of check runs",
       "fill": [{"via": "codebase", "read": "codebase read-review-data kind=statuses"},
@@ -129,6 +137,7 @@
     "pr.annotations": {
       "label": "Check annotations", "per": "pr", "source": "qodo", "file": "review-data.json", "path": "read_evidence.sections.annotations",
       "rule": {"type": "section_complete", "section": "annotations"},
+      "none_when": {"status": ["not_applicable"], "complete_empty": true},
       "description": "Each check run's annotations (per-line scanner results)",
       "purpose": "Scanner findings that live only in check annotations",
       "fill": [{"via": "codebase", "read": "codebase read-review-data kind=annotations check_id=<each check run>"},
@@ -137,6 +146,7 @@
     "pr.reviews": {
       "label": "Human reviews", "per": "pr", "source": "qodo", "file": "review-data.json", "path": "read_evidence.sections.reviews",
       "rule": {"type": "section_complete", "section": "reviews"},
+      "none_when": {"status": ["not_applicable"], "complete_empty": true},
       "description": "Every review submitted on the PR",
       "purpose": "Who approved or asked for changes at this head",
       "fill": [{"via": "codebase", "read": "codebase read-review-data kind=reviews"}]
@@ -144,6 +154,7 @@
     "pr.readiness": {
       "label": "Merge readiness", "per": "pr", "source": "qodo", "file": "review-data.json", "path": "read_evidence.sections.readiness",
       "rule": {"type": "section_complete", "section": "readiness"},
+      "none_when": {"status": ["not_applicable"]},
       "description": "The PR's state, draft flag and mergeability",
       "purpose": "Whether the PR can merge now",
       "fill": [{"via": "codebase", "read": "codebase read-review-data kind=readiness"}]
@@ -151,6 +162,7 @@
     "pr.findings": {
       "label": "Qodo findings", "per": "pr", "source": "qodo", "file": "review-data.json", "path": "qodo_review",
       "rule": {"type": "qodo_review_current"},
+      "none_when": {"pr_kind": ["branch"]},
       "description": "Qodo's review of the PR's head, read in full",
       "purpose": "Qodo's findings and whether its review is current",
       "fill": [{"via": "qodo", "read": "qodo read pr-review-session findings"}]

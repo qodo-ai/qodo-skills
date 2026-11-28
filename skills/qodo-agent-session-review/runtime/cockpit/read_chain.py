@@ -40,6 +40,8 @@ def sections(client, identity: dict, pr: dict, evidence: dict) -> None:
     state = _github_state(client)
     for kind, field in SECTION_FIELDS:
         chain, section = steps(field), evidence[kind]
+        if section.get('status') == 'not_applicable':   # nothing to read here (a branch without a PR), so no fallback either
+            continue
         attempts = [_first(section, chain[0])]
         if attempts[0]['ok']:
             evidence[kind] = {**section, 'source': chain[0]['via'], 'attempts': attempts}

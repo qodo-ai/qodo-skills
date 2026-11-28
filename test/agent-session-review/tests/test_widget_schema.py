@@ -192,5 +192,77 @@ class ReadChainTests(unittest.TestCase):
         self.assertEqual(out, {'a.py': '@@ -1 +1 @@\n-old\n+new\n', 'c.py': '@@ -1 +1 @@\n-x\n+y\n'})
 
 
+NA = {'items': [], 'complete': None, 'status': 'not_applicable', 'why': 'not a PR yet'}
+
+
+class NoneStateTests(unittest.TestCase):
+    BRANCH = {'key': 'o/r@feat', 'kind': 'branch', 'files_complete': True,
+              'files': [{'path': 'a.py', 'patch_evidence': {'status': 'observed', 'complete': True, 'source': 'local_git', 'items': [{'patch_complete': True}]}}],
+              'read_evidence': {'sections': {'files': {'items': [], 'complete': True, 'status': 'observed', 'source': 'local_git'},
+                                             **{k: dict(NA) for k in ('checks', 'statuses', 'annotations', 'reviews', 'readiness')}}}}
+
+    def rows(self, data, wid):
+        w = widget_schema.validate(data)['widgets'][wid]
+        return w['state'], {r['field']: r for r in w['fields']}
+
+    def test_written_empty_is_none_and_absent_stays_a_gap(self):
+        state, rows = self.rows({'prs': [], 'story': [{'kind': 'brief', 'assets': []}]}, 'assets')
+        self.assertEqual((state, rows['brief.assets']['state'], rows['brief.assets']['none_why']), ('none', 'none', 'The review recorded that none exist'))
+        self.assertEqual(self.rows({'prs': [], 'story': [{'kind': 'brief'}]}, 'assets')[1]['brief.assets']['state'], 'gap')
+        self.assertEqual(self.rows({'prs': [], 'story': [{'kind': 'brief'}]}, 'summary')[0], 'valid')
+        self.assertEqual(self.rows({'prs': [], 'story': []}, 'summary')[0], 'gap')   # brief has no none_when: empty is never "none" for it
+
+    def test_reads_that_dont_apply_to_a_branch_are_none_with_their_record(self):
+        state, rows = self.rows({'product': True, 'prs': [self.BRANCH]}, 'verdict')
+        self.assertEqual(state, 'valid')   # patches were read; nothing else exists for a branch
+        for f in ('pr.findings', 'pr.checks', 'pr.statuses', 'pr.annotations', 'pr.reviews'):
+            self.assertEqual(rows[f]['state'], 'none', f)
+        self.assertEqual(rows['pr.statuses']['none_why'], 'not a PR yet')
+        self.assertEqual(rows['pr.statuses']['attempts'][0]['error'], 'read not_applicable')   # kept for the record
+        self.assertEqual(self.rows({'product': True, 'prs': [self.BRANCH]}, 'triage')[0], 'none')
+
+    def test_a_failed_read_is_never_none(self):
+        pr = copy.deepcopy(self.BRANCH)
+        del pr['kind']
+        for status in ('permission_limited', 'unavailable', 'bounded', 'malformed'):
+            pr['read_evidence']['sections']['statuses'] = {'items': [], 'complete': False, 'status': status, 'error': 'boom'}
+            self.assertEqual(self.rows({'product': True, 'prs': [pr]}, 'verdict')[1]['pr.statuses']['state'], 'unavailable', status)
+        schema = copy.deepcopy(widget_schema.load())
+        schema['fields']['pr.statuses']['none_when'] = {'status': ['permission_limited']}
+        with self.assertRaisesRegex(AssertionError, 'never a failed one'):
+            widget_schema.check(schema)
+
+    def test_a_complete_read_with_nothing_in_it_is_none(self):
+        pr = copy.deepcopy(self.BRANCH)
+        del pr['kind']
+        pr['read_evidence']['sections']['annotations'] = {'items': [], 'complete': True, 'status': 'observed', 'source': 'codebase'}
+        row = self.rows({'product': True, 'prs': [pr]}, 'verdict')[1]['pr.annotations']
+        self.assertEqual((row['state'], row['none_why']), ('none', 'None exist: the read was complete and returned no check annotations'))
+
+    def test_qodo_risk_on_a_branch_still_falls_back_to_the_agents_impact(self):
+        state, rows = self.rows({'prs': [self.BRANCH]}, 'rsum')
+        self.assertEqual((state, rows['pr.risk']['state'], rows['pr.risk']['fallback_of']['state']), ('gap', 'gap', 'none'))
+
+    def test_a_flow_skip_makes_its_widgets_none(self):
+        data = {'prs': [], 'story': [{'kind': 'flow', 'skip': 'config only'}]}
+        for wid in ('bhv', 'bdec', 'bcon'):
+            self.assertEqual(self.rows(data, wid)[0], 'none', wid)
+
+    def test_none_fields_never_reach_the_agents_loop_or_the_unavailable_list(self):
+        data = {'product': True, 'prs': [self.BRANCH], 'story': [{'kind': 'brief', 'assets': []}, {'kind': 'flow', 'skip': 'x'}], 'system': {}}
+        result = widget_schema.validate(data)
+        listed = {r['field'] for r in widget_schema.gap_rows(result, ('gap', 'unavailable', 'unrecorded'))}
+        self.assertEqual(listed & {'brief.assets', 'system', 'flow.decisions', 'flow.contracts', 'pr.checks', 'pr.statuses', 'pr.triage', 'pr.findings'}, set())
+        page = widget_schema.for_page(data)
+        self.assertEqual(page['widgets']['assets']['fields'][0]['none_why'], 'The review recorded that none exist')
+
+    def test_the_read_chain_never_falls_back_for_a_read_that_doesnt_apply(self):
+        evidence = {k: dict(NA) for k in ('checks', 'statuses', 'annotations')}
+        with mock.patch.object(github_reads, 'statuses') as gh:
+            read_chain.sections(Client.__new__(Client), ID, {'number': None, 'head_sha': None}, evidence)
+        gh.assert_not_called()
+        self.assertEqual(evidence['statuses'], NA)
+
+
 if __name__ == '__main__':
     unittest.main()
