@@ -152,9 +152,12 @@ def local_state(cwd: str, branch: str, head_sha: str, base_ref: str) -> dict:
     up_sha = _try(cwd, "rev-parse", f"{branch}@{{upstream}}") if upstream else None
     unpushed = int(_try(cwd, "rev-list", "--count", f"{up_sha}..{head_sha}") or 0) if up_sha else None
     current = _try(cwd, "rev-parse", "--abbrev-ref", "HEAD")
+    remote = _try(cwd, "config", f"branch.{branch}.remote") or "origin"
+    on_remote = upstream == f"{remote}/{branch}" or bool(_try(cwd, "rev-parse", "--verify", "--quiet", f"refs/remotes/{remote}/{branch}"))
     dirty = git(cwd, "status", "--porcelain").splitlines() if current == branch else []
     return {"checkout": cwd, "checked_out": current == branch, "upstream": upstream,
-            "pushed": bool(up_sha) and up_sha == head_sha, "unpushed": unpushed,
+            "on_remote": on_remote,   # the branch exists on the remote (an upstream of origin/main doesn't count): only then a web link
+            "pushed": on_remote and bool(up_sha) and up_sha == head_sha, "unpushed": unpushed,
             "behind_base": int(_try(cwd, "rev-list", "--count", f"{head_sha}..{base_ref}") or 0),
             "uncommitted": len(dirty)}
 
@@ -201,7 +204,6 @@ def collect(spec: dict, identity: dict | None = None, resolve: bool = True) -> d
         authors[c["author"]] = authors.get(c["author"], 0) + 1
     body = "\n\n".join(c["subject"] + ("\n\n" + c["body"] if c["body"] else "") for c in commits)[:MAX_BODY]
     base_name = base_ref.split("/", 1)[1] if base_ref.startswith(remote + "/") else base_ref
-    has_web = bool(loc["upstream"])
     sections = {"files": {"items": [], "complete": True, "status": "observed", "source": "local_git"},
                 "patches": {"items": [], "complete": True, "status": "observed", "source": "local_git"},
                 **{k: dict(NA) for k in ("checks", "statuses", "annotations", "threads", "comments", "reviews", "readiness")}}
@@ -209,7 +211,7 @@ def collect(spec: dict, identity: dict | None = None, resolve: bool = True) -> d
             "provider": (identity or {}).get("provider"), "provider_host": (identity or {}).get("provider_host") or host,
             "repository_url": (identity or {}).get("repository_url") or web_url(host, path),
             **({"identity": identity} if identity else {}), "product": True,
-            "title": branch, "body": body, "url": web_url(host, path, branch if has_web else None),
+            "title": branch, "body": body, "url": web_url(host, path, branch) if loc["on_remote"] else None,
             "author": max(authors, key=authors.get) if authors else None, "authors": authors,
             "head": branch, "base": base_name, "head_sha": head_sha, "base_sha": base_sha, "prior_bases": [],
             "labels": [], "additions": sum(f["additions"] for f in files), "deletions": sum(f["deletions"] for f in files),

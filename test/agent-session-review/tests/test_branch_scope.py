@@ -53,7 +53,16 @@ class BranchScopeTests(unittest.TestCase):
         self.assertEqual({p: f['status'] for p, f in files.items()}, {'a.py': 'modified', 'gone.txt': 'removed', 'renamed.txt': 'modified', 'bin.dat': 'added'})
         self.assertEqual(e['commits'][0]['subject'], 'feat: change a (PLT-12)')
         self.assertIn('Why it changed', e['body'])
-        self.assertEqual((e['local']['uncommitted'], e['local']['pushed'], e['url']), (1, False, 'https://github.com/o/r'))
+        self.assertEqual((e['local']['uncommitted'], e['local']['pushed'], e['url']), (1, False, None))   # never pushed: no web link
+        self.assertEqual(e['repository_url'], 'https://github.com/o/r')
+
+    def test_when_the_branch_is_on_the_remote_then_it_links_there_and_an_upstream_of_main_does_not_count(self):
+        git(self.repo, 'branch', '-q', '--set-upstream-to', 'origin/main', 'feat/x')
+        self.assertEqual((B.collect({'checkout': str(self.repo)}, resolve=False)['url'], B.local_state(str(self.repo), 'feat/x', 'HEAD', 'main')['on_remote']), (None, False))
+        git(self.repo, 'update-ref', 'refs/remotes/origin/feat/x', 'HEAD')
+        git(self.repo, 'branch', '-q', '--set-upstream-to', 'origin/feat/x', 'feat/x')
+        e = B.collect({'checkout': str(self.repo)}, resolve=False)
+        self.assertEqual((e['url'], e['local']['on_remote'], e['local']['pushed']), ('https://github.com/o/r/tree/feat/x', True, True))
         self.assertEqual(e['read_evidence']['sections']['checks']['status'], 'not_applicable')
         from cockpit.product import patch_confirmed
         self.assertTrue(all(patch_confirmed(f) for f in e['files']))
@@ -140,7 +149,7 @@ const C = { prs: [P, Q] }, prs = () => C.prs;
         out = {}
         for state in ('none', 'open', 'claimed'):
             setup = '' if state == 'none' else f"ACTS = [{{ id: 'a1', type: 'local-review', status: '{state}', target: {{ key: 'o/r@feat/x' }} }}];"
-            code = stub + (styles.STYLES_DIR / 'scope.js').read_text() + setup + 'console.log(JSON.stringify([brTriage(), brVerdict(C.prs)]));'
+            code = stub + (styles.STYLES_DIR / 'scope.js').read_text() + setup + 'console.log(JSON.stringify([brTriage(), brVerdict(C.prs), brHost(C.prs), brHost([{ ...P, url: "u" }]) && "LINKED"]));'
             done = subprocess.run(['node', '-e', code], capture_output=True, text=True)
             self.assertEqual(done.returncode, 0, done.stderr)
             out[state] = ' '.join(json.loads(done.stdout))
@@ -163,6 +172,8 @@ const C = { prs: [P, Q] }, prs = () => C.prs;
             self.assertIn('Local only</span>', html)   # one chip for "a local branch, no PR"
             self.assertNotIn('Not a PR yet', html)
             self.assertNotIn('<p class="act', html)
+            self.assertIn('aria-label="Local only: not on the remote"', html)   # Package contents' repo icon: the computer, no GitHub link
+            self.assertNotIn('LINKED', html)   # a pushed branch keeps its GitHub icon
         for html in out.values():
             self.assertNotIn('Ready to merge', html)
 
