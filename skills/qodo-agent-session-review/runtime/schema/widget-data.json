@@ -58,7 +58,7 @@
       "fill": [{"via": "agent", "step": "enrich", "write": "`system.contracts[].data`: fields, queries and cache, each citing code (references/system-data.md)"}]
     },
     "system.flows": {
-      "label": "System: where the data goes", "per": "package", "source": "agent", "file": "review-data.json", "path": "system.flows",
+      "label": "System: where the data goes", "per": "package", "source": "agent", "file": "review-data.json", "path": "system.flows_written",
       "rule": {"type": "nonempty"}, "required": "if_sources_have_it",
       "none_when": {"written_empty": true, "until_set": "system.answered"},
       "description": "The path the data takes from point A to point B, step by step, with each step's PR and code",

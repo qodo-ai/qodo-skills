@@ -746,7 +746,9 @@ const CM = (() => {
     if (x.s.contract) select("c", x.s.contract, { noScroll: true }); else if (x.s.component) select("n", x.s.component, { noScroll: true }); else select(null, null, { noScroll: true });
     renderStep(); paint();
     const pill = x.s.contract && root.querySelector(`.cm-pill[data-cmc="${CSS.escape(x.s.contract)}"]`);
-    if (pill) pill.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "nearest", inline: "center" });
+    const vp = $(".cm-vp");   // reveal the pill inside the map's own scroller: the page stays on the stepper's controls
+    if (pill && vp) { const p = pill.getBoundingClientRect(), v = vp.getBoundingClientRect();
+      if (p.left < v.left || p.right > v.right) vp.scrollBy({ left: p.left - v.left - (v.width - p.width) / 2, behavior: reduced ? "auto" : "smooth" }); }
   }
   function endWalk() {}   // the host calls it on leaving the System tab: an inline stepper has nothing to hide
   function search() {
