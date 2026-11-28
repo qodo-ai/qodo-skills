@@ -7,7 +7,7 @@ function scopeCount(ps) {   // "2 PRs · 1 local branch"
 }
 const BRCHIP = `<span class="chip br-chip" title="A local branch: no pull request yet"><svg class="sico" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>Local</span>`;   // Lucide monitor
 const BRPC = BRCHIP.match(/<svg[^]*?<\/svg>/)[0];
-const brHost = (ps) => ps.every((p) => isBr(p) && !p.url) ? BRPC.replace('class="sico" viewBox="0 0 24 24" aria-hidden="true"', 'class="sico br-pc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" role="img" aria-label="Local: not on the remote"') : "";   // Package contents' repo icon for branches never pushed: the computer, not a GitHub link
+const brHost = (ps) => ps.length && ps.every((p) => isBr(p) && !p.url) ? BRPC.replace('class="sico" viewBox="0 0 24 24" aria-hidden="true"', 'class="sico br-pc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" role="img" aria-label="Local: not on the remote"') : "";   // Package contents' repo icon for branches never pushed: the computer, not a GitHub link
 const BRBOT = '<svg class="sico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/></svg>';   // Lucide bot
 const brHead = () => prs().some(isBr) ? BRCHIP : "";   // the widget header's chip when the package has a local branch (Merge status, Package contents, Finding review)
 const brChip = (t, tip, ic = "pc") => t ? `<span class="chip br-chip" title="${esc(tip || t)}">${ic === "pc" ? BRPC : ic === "bot" ? BRBOT : ""}${esc(t)}</span>` : BRCHIP;   // the neutral source chip: no args, "Local" (a local branch, no PR); else a label with its one-line why on hover
@@ -92,7 +92,7 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 .br-w.bad{color:var(--bad,#e5484d)}
 
 .pkst svg[aria-label="Local branch"]{width:16px;height:16px}
-.pkgh svg.br-pc{fill:none;stroke:currentColor}
+svg.br-pc{fill:none!important;stroke:currentColor!important}
 .vd-br>.act{grid-column:1/-1;margin:4px 0 0}
 </style>`);
 if (typeof WDACT === "object" && KIT.served) WDACT.local = { label: "Run local reviews", run: brRunAll };   // the notification center's action slot: the same queued request

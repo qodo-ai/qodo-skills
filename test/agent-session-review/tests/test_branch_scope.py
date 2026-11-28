@@ -239,6 +239,16 @@ const KIT = {{ served: false, host: {{ widget_data: {json.dumps(wd)} }} }}, C = 
             out[name] = json.loads(done.stdout)
         self.assertEqual(out, {'ok': '<span class=chip>4 open findings</span>', 'failed': '', 'mixed': '<span class=chip>2 open findings</span>'})
 
+    def test_when_a_branch_package_is_named_then_the_branch_keeps_its_spelling_and_icons_say_local(self):
+        from cockpit import server, styles
+        data = {'prs': [{'kind': 'branch', 'head': 'feat/room-session-start-time', 'title': 'feat/room-session-start-time'}]}
+        self.assertEqual(server._friendly('feat/room-session-start-time', data), 'feat/room-session-start-time')
+        self.assertEqual(server._friendly('feat: add rooms'), 'Add rooms')   # a PR title still reads as a feature name
+        pkg, walk = (styles.STYLES_DIR / 'package.js').read_text(), (styles.STYLES_DIR / 'walkthrough.js').read_text()
+        self.assertIn('g.ps.every((p) => p.kind === "branch")) ? "Branches" : "Pull requests"', pkg)   # Package contents' column
+        self.assertIn('(p && globalThis.brHost?.([p])) || GHICON', walk)   # Code changes' header: the computer for a branch never pushed
+        self.assertIn('const brHost = (ps) => ps.length && ps.every(', (styles.STYLES_DIR / 'scope.js').read_text())   # no branches: the GitHub mark
+
     def test_when_unchanged_code_is_cited_on_a_branch_then_it_is_read_from_the_checkout(self):
         from cockpit import system
         e = B.collect({'checkout': str(self.repo)}, resolve=False)

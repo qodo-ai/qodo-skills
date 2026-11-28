@@ -77,9 +77,10 @@ class ActionQueueTests(unittest.TestCase):
         self.assertIn(str(other / 'launch.py'), A.prompt(r))
         self.assertNotIn('/tmp/evil.py', A.launcher({'launcher': '/tmp/evil.py'}))   # not a launcher: this install's
 
-    def test_when_the_agent_ran_the_review_from_a_folder_then_its_requests_go_there(self):
-        A.remember_cwd(self.sdir, str(self.home))
-        self.assertIn(str(self.home.resolve()), A.add(self.sdir, self.data, 'refresh')['cwds'])
+    def test_when_a_request_is_queued_then_it_names_only_the_branch_checkouts(self):
+        (self.sdir / 'agent-cwds.json').write_text(json.dumps([str(self.home), '/tmp/scratchpad']))   # an older package's folders: ignored
+        self.assertEqual(A.add(self.sdir, self.data, 'refresh')['cwds'], [self.checkout])
+        self.assertEqual(A.add(self.sdir, self.data, 'local-review', 'o/r@feat/x')['cwds'], [self.checkout])
 
 
 class ActionsHookTests(unittest.TestCase):
@@ -142,6 +143,20 @@ class ActionsHookTests(unittest.TestCase):
         self.assertEqual(self.stop(cwd=self.home / 'elsewhere', session='c3')['decision'], 'block')
         bound = json.loads((self.home / 'actions-hook' / 'bindings.json').read_text())
         self.assertEqual({k: v['agent'] for k, v in bound.items()}, {pkg: 'c3'})
+
+    def test_when_a_command_names_another_home_or_runs_the_launcher_from_a_variable_then_it_binds_there(self):
+        pkg, other = '20261128-201007-f5a7', self.home / 'other home'
+        (other / 'actions').mkdir(parents=True)
+        (other / 'actions' / 'a1.json').write_text(json.dumps({'id': 'a1', 'type': 'local-review', 'session': pkg, 'status': 'open', 'cwds': [],
+                                                               'target': {'repo': 'o/r', 'branch': 'feat/x'}}))
+        self.ran(f'QODO_AGENT_SESSION_REVIEW_HOME="{other}" python3 -B "/x/scripts/launch.py" serve --session {pkg} --no-open', session='c5')
+        self.assertEqual(json.loads((other / 'actions-hook' / 'bindings.json').read_text())[pkg]['agent'], 'c5')   # in the home the command used
+        out = self.stop(cwd=self.home / 'elsewhere', session='c5')
+        self.assertIn(f'`QODO_AGENT_SESSION_REVIEW_HOME="{other}" python3 -B', out['reason'])   # claimed in that home
+        self.assertIn('actions claim a1`', out['reason'])
+        self.queue(pkg='20261128-201007-aaaa')
+        self.ran('$L serve --session 20261128-201007-aaaa > /tmp/serve.log 2>&1 &', session='c6')   # no literal launch.py
+        self.assertEqual(self.stop(cwd=self.home / 'elsewhere', session='c6')['decision'], 'block')
 
     def test_when_nothing_waits_here_then_the_turn_ends(self):
         self.queue(cwds=[str(self.home / 'elsewhere')])
