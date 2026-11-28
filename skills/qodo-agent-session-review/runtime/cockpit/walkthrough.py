@@ -271,8 +271,9 @@ def file_id(p: dict) -> str:
     branches of the same name never share a file."""
     if p.get("number") is not None:
         return str(p["number"])
-    import re
-    return "branch-" + re.sub(r"[^A-Za-z0-9._-]+", "-", str(p.get("key") or p.get("head") or "local")).strip("-")
+    import hashlib
+    key = str(p.get("key") or p.get("head") or "local")   # a digest of the key: feature/a-b and feature-a-b stay apart
+    return "branch-" + re.sub(r"[^A-Za-z0-9._-]+", "-", key).strip("-") + "-" + hashlib.sha1(key.encode()).hexdigest()[:8]
 
 
 def load_triage(tdir: Path, data: dict, warn: list[str]) -> list[dict]:

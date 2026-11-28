@@ -85,26 +85,45 @@ def _same_repo(saved, repo):
     return saved['repo'] == repo or ((saved.get('identity') or {}).get('provider') == 'github' and saved['repo'].casefold() == repo.casefold())
 
 
-def _branches(old, requested, branches, scoped):
+def _same_change(a, b, default=None):
+    """Two refs to one PR: owner/repo#7 and its URL are the same change."""
+    try:
+        (ra, na, ha), (rb, nb, hb) = parse_ref(a, default), parse_ref(b, default)
+    except ValueError:
+        return a == b
+    return ra.lower() == rb.lower() and na == nb and (not ha or not hb or ha.lower() == hb.lower())
+
+
+def _branches(old, requested, branches, scoped, default=None):
     """Re-read the package's local branches. A branch that now has an open PR continues as that PR, under the same
-    key, so notes, marks and enrichment stay attached: (branch entries, PR refs it adds, {ref: kept key})."""
-    from .branch_scope import collect as branch, open_pr, same_spec
+    key and with its repository identity, so notes, marks and enrichment stay attached:
+    (branch entries, PR refs it adds, {ref: kept key}, {ref: identity}). A PR already in scope just replaces the branch."""
+    from .branch_scope import BranchError, collect as branch, open_pr, same_spec
     saved = [p for p in old.get('prs') or [] if p.get('kind') == 'branch']
     specs = list(branches) if scoped else (old.get('collection') or {}).get('requested_branches') or [p['spec'] for p in saved if p.get('spec')]
-    out, refs, keys = [], [], {}
+    out, refs, keys, ids = [], [], {}, {}
     for spec in specs:
         before = next((p for p in saved if p.get('spec') and same_spec(p['spec'], spec)), None)
-        entry = branch(spec, identity=(before or {}).get('identity'))
+        try:
+            entry = branch(spec, identity=(before or {}).get('identity'))
+        except BranchError as e:   # its checkout or branch is gone, or it was merged: keep what was saved, refresh the rest
+            if not before:
+                raise
+            out.append({**before, 'collection_warning': f"{before['key']}: {e}; kept as it was"})
+            continue
         found = open_pr(entry)
         url = (found or {}).get('html_url') or ''
-        if found and url.startswith(('https://', 'http://')) and url not in requested:
-            refs.append(url)
-            keys[url] = (before or entry)['key']
+        if found and url.startswith(('https://', 'http://')):
+            if not any(_same_change(r, url, default) for r in list(requested) + refs):
+                refs.append(url)
+                keys[url] = (before or entry)['key']
+                if (before or entry).get('identity'):
+                    ids[url] = (before or entry)['identity']
             continue
         if before:
             entry['key'] = before['key']
         out.append(entry)
-    return out, refs, keys
+    return out, refs, keys, ids
 
 
 def _refresh(sdir, old, cfg, refs=None, default_repo=None, branches=None):
@@ -116,7 +135,8 @@ def _refresh(sdir, old, cfg, refs=None, default_repo=None, branches=None):
     scoped = refs is not None or branches is not None
     requested = list(refs or []) if scoped else previous_collection.get('requested_refs') or [p.get('url') or f"{p['repo']}#{p['number']}" for p in old['prs'] if p.get('kind') != 'branch']
     default = default_repo if scoped else previous_collection.get('default_repo')
-    local, promoted, kept_keys = _branches(old, requested, branches or [], scoped)
+    local, promoted, kept_keys, promoted_ids = _branches(old, requested, branches or [], scoped, default)
+    gone = [p.pop('collection_warning') for p in local if p.get('collection_warning')]
     requested += promoted
     kept_keys = {**(previous_collection.get('scope_keys') or {}), **kept_keys}
     for ref in requested:
@@ -131,7 +151,7 @@ def _refresh(sdir, old, cfg, refs=None, default_repo=None, branches=None):
             raise ReadError('Saved input reference maps to multiple changes; no identity was selected')
         previous = saved[0] if saved else next((p for p in old['prs'] if _same_repo(p, repo) and p['number'] == number and
                          (not host or (p.get('identity') or {}).get('provider_host') == host)), {})
-        pr = client.change(repo, number, host, identity=previous.get('identity'))
+        pr = client.change(repo, number, host, identity=previous.get('identity') or promoted_ids.get(ref))
         if pr.get('collection_error'):   # neither Qodo nor GitHub could read it: keep the saved snapshot rather than replace it with nothing
             raise ReadError(pr['collection_error'])
         pr['key'] = kept_keys.get(ref) or previous.get('key') or pr['key']
@@ -156,10 +176,10 @@ def _refresh(sdir, old, cfg, refs=None, default_repo=None, branches=None):
             from .reviewers import basis
             data['reviewers'] = {**old['reviewers'], 'stale': old['reviewers'].get('basis') != basis(data)}
         write_json(sdir / 'review-data.json', data)
-        warnings = []
+        warnings = list(gone)
         if (sdir / 'enrich.json').is_file():
             from .enrich import enrich
-            warnings = enrich(sdir, json.loads((sdir / 'enrich.json').read_text()), reapply=True)['warnings']
+            warnings += enrich(sdir, json.loads((sdir / 'enrich.json').read_text()), reapply=True)['warnings']
         return {'session': sdir.name, 'warnings': warnings}
     except BaseException:
         # Rebuild and re-enrichment are one saved-snapshot operation. Local events are

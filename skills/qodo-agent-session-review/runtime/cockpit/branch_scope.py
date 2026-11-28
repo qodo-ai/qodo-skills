@@ -93,6 +93,17 @@ def _base(cwd: str, remote: str, given: str | None) -> str:
     raise BranchError("can't find the base branch (no origin/HEAD, main or master); pass --base")
 
 
+_GQ = {"\a": "\\a", "\b": "\\b", "\t": "\\t", "\n": "\\n", "\v": "\\v", "\f": "\\f", "\r": "\\r", '"': '\\"', "\\": "\\\\"}
+
+
+def _gq(path: str) -> str:
+    """A path as a diff header spells it (core.quotePath): quoted, with C escapes and octal bytes, when it needs to be."""
+    odd = lambda c: c in _GQ or ord(c) < 0x20 or ord(c) >= 0x7f
+    if not any(odd(c) for c in path):
+        return path
+    return '"' + "".join(_GQ.get(c) or ("".join(f"\\{b:03o}" for b in c.encode()) if odd(c) else c) for c in path) + '"'
+
+
 def _files(cwd: str, base_sha: str, head_sha: str) -> list[dict]:
     from .collect import parse_diff
     counts, renames = {}, {}
@@ -117,16 +128,19 @@ def _files(cwd: str, base_sha: str, head_sha: str) -> list[dict]:
         if j + step - 1 < len(names):
             status[names[j + step - 1]] = {"A": "added", "D": "removed"}.get(code, "modified")
         j += step
-    diff = git(cwd, "diff", "--no-color", "--no-ext-diff", "-M", base_sha, head_sha)
+    diff = git(cwd, "-c", "core.quotePath=true", "diff", "--no-color", "--no-ext-diff", "-M", base_sha, head_sha)
     chunks = re.split(r"(?m)^(?=diff --git )", diff)
+    heads = {f"diff --git {_gq('a/' + renames.get(p, p))} {_gq('b/' + p)}": p for p in counts}   # each file's header, quoted as git quotes it
     hunks = {}
     for chunk in chunks:
-        m = re.match(r"diff --git a/(.+?) b/(.+)$", chunk.split("\n", 1)[0])
-        if not m:
-            continue
-        old, new = m.group(1), m.group(2)
-        parsed = parse_diff(chunk, deleted_path=old)
-        path = new if new in counts else old
+        first = chunk.split("\n", 1)[0]
+        path = heads.get(first)
+        if path is None:
+            m = re.match(r"diff --git a/(.+?) b/(.+)$", first)
+            if not m:
+                continue
+            path = m.group(2) if m.group(2) in counts else m.group(1)
+        parsed = parse_diff(chunk, deleted_path=renames.get(path, path))
         hunks[path] = next(iter(parsed.values()), [])
     out = []
     for path, (add, dele, binary) in counts.items():

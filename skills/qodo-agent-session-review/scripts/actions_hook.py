@@ -80,7 +80,7 @@ def bind(hook):
     """PostToolUse (Bash): the package a runtime command opened belongs to this agent session."""
     session, command = hook.get('session_id'), str((hook.get('tool_input') or {}).get('command') or '')
     if not session: return
-    said = SAID.findall(output_text(hook.get('tool_response')))
+    said = SAID.findall(output_text(hook.get('tool_response'))) if VERB.search(command) else []   # output counts only from a review/refresh/serve command
     ids = (PKG.findall(command) if RUNTIME.search(command) else NAMED.findall(command) if VERB.search(command) else []) or said[:1]   # the package it named, else the one it reported
     if not ids: return
     h = home_of(command) or home()
@@ -119,8 +119,8 @@ def tag(r):   # a request's id where it is seen: another home's a1 isn't this on
 
 
 def claim_cmd(r):
-    env = f'QODO_AGENT_SESSION_REVIEW_HOME="{r["_home"]}" ' if r.get('_home') and not QUOTE_BREAK.search(r['_home']) else ''
-    return f'`{env}python3 -B "{launcher_of(r)}" actions claim {r["id"]}`'
+    env = f'QODO_AGENT_SESSION_REVIEW_HOME="{Path(r["_home"]).as_posix()}" ' if r.get('_home') and not QUOTE_BREAK.search(r['_home']) else ''
+    return f'`{env}python3 -B "{launcher_of(r).as_posix()}" actions claim {r["id"]}`'   # forward slashes: a UNC path keeps its //
 
 
 def launcher_of(r):
