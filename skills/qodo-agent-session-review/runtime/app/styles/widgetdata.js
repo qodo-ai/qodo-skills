@@ -1,8 +1,8 @@
 /* Widget data (joined inside package.js at its marker): each widget's fields from host.widget_data (cockpit/widget_schema.py).
-   A widget whose data isn't valid says what's missing, why, what was tried and what to do, through missHtml (evidence.js);
-   a value a later step supplied (GitHub after Qodo) gets a quiet source tag. */
+   A widget whose data isn't complete gets a warning icon on its title and one line saying why, listed again in the
+   notification center beside Refresh; a value a later step supplied (GitHub after Qodo) gets a quiet source tag. */
 const WD = KIT.host.widget_data || null;
-const WDVIA = { codebase: "Qodo", qodo: "Qodo", github: "GitHub", agent: "the coding agent" };
+const WDVIA = { codebase: "Qodo", qodo: "Qodo", github: "GitHub", agent: "the coding agent", local_git: "your local Git" };
 const wdF = (id) => (WD && WD.fields && WD.fields[id]) || { label: id, fill: [] };
 const wdVia = (v) => WDVIA[v] || v;
 const wdOn = (r) => !r.pr || prOn(r.pr);   // the PR filter narrows these too
@@ -33,36 +33,72 @@ const wdTried = (as) => wdFails(as).map((a) => `${wdVia(a.via)}: ${wdPlain(a)}`)
 const wdQodo = (as) => [...new Set(wdFails(as, true).map(wdPlain))].join("; ");   // why Qodo's steps failed
 const wdWrite = (s) => String((s && (s.write || s.step)) || "").replace(/`/g, "").replace(/\{number\}/g, "N").replace(/\{key\}/g, "the PR");
 const wdUntried = (F, r) => (F.fill || []).filter((s) => s.read && !(r.attempts || []).some((a) => a.via === s.via)).map((s) => wdVia(s.via));
-function wdLine(id, rs) {   // one field that isn't valid, its PRs together: [html, what to do]
-  const F = wdF(id), r = rs[0], prs = [...new Set(rs.map((x) => x.pr).filter(Boolean))].map(shortPr), on = prs.length ? ` for ${prs.join(", ")}` : "";
-  const name = `<b>${esc(F.label)}</b>${esc(on)}`, later = wdUntried(F, r), retry = later.length ? `This package was collected before the ${later.join(" and ")} step existed: use Refresh to try it.` : "Use Refresh to try again.";
-  if (r.state === "unavailable") { const q = wdQodo(r.attempts), gh = wdFails(r.attempts, false).map(wdPlain), alt = (F.fill || []).some((x) => !WDQ.includes(x.via));
-    if (!q) return [`${name} couldn't be read. ${esc(wdTried(r.attempts) || "Every step failed")}.`, retry];   // the agent couldn't fetch it from Qodo, then what the other step said
-    return [`The agent couldn't fetch ${name} from Qodo: ${esc(q)}.${gh.length ? ` GitHub didn't work either: ${esc(gh.join("; "))}.` : alt ? "" : " There's no other source for it."}`, retry]; }
-  if (r.state === "unrecorded") return [`${name} wasn't recorded when this package was collected.`, "Use Refresh to record it."];
-  const fb = r.fallback_of, B = F.fallback ? wdF(F.fallback) : null;
-  if (fb) {   // the Qodo step failed, and the agent's value that stands in for it is missing too
-    const why = fb.state === "unrecorded" ? "Qodo's saved value wasn't recorded when this package was collected" : `the agent couldn't fetch Qodo's saved value from Qodo: ${wdQodo(fb.attempts) || wdTried(fb.attempts) || "every step failed"}`;
-    return [`${name}: ${esc(why)}, and ${esc(wdVia((wdF(F.fallback).fill[0] || {}).via || "agent"))} hasn't written its own to use instead.`,
-      `${fb.state === "unrecorded" ? "Use Refresh to read Qodo's saved value, or ask" : "Ask"} the coding agent to write ${wdWrite(B && B.fill[0]) || "it"}.`];
-  }
-  return [`${name} hasn't been written for this review.`, `Ask the coding agent to write ${wdWrite(F.fill[0]) || "it"}.`];
+const wdBranch = (k) => /@/.test(String(k || "")) && !((C.prs || []).find((p) => p.key === k) || {}).number;   // a local branch with no PR yet
+const wdLow = (l) => (/^[A-Z]{2}|^Qodo/.test(l) ? l : l.charAt(0).toLowerCase() + l.slice(1));   // a name mid-sentence: "merge readiness", "CI checks"
+const wdLabels = (rs) => { const ls = [...new Set(rs.map((r) => wdLow(wdF(r.field).label)))]; return ls.length > 2 ? `${ls.slice(0, 2).join(", ")} and ${ls.length - 2} more` : ls.join(" and "); };
+function wdReason(b) {   // the most important reason a widget's data isn't complete, in one phrase: {text, act?}; null when it is
+  const w = WD && WD.widgets && WD.widgets[b]; if (!w || w.state === "valid") return null;
+  const bad = wdRows(b).filter((r) => r.state !== "valid" && (!r.optional || r.need)); if (!bad.length) return null;
+  const errs = (r) => wdFails(r.attempts).concat(wdFails((r.fallback_of || {}).attempts)).map((a) => String(a.error || ""));
+  const hit = (re) => bad.filter((r) => errs(r).some((e) => re.test(e)));
+  const local = bad.filter((r) => wdBranch(r.pr) && /^pr\.(findings|triage)$/.test(r.field));
+  if (local.length) return { text: "no local Qodo review has run on these branches yet", act: "local" };   // the one with an action
+  let rs = hit(/MT-AUTH-|CLI authentication|not_logged_in|token_expired/i); if (rs.length) return { text: "Qodo isn't signed in on this machine" };
+  rs = hit(/permission limited|\b40[13]\b|forbidden|denied/i); if (rs.length) return { text: `Qodo doesn't have permission to read the ${wdLabels(rs)}` };
+  rs = hit(/rate.?limit|budget exhausted|time ran out/i); if (rs.length) return { text: `the read limit ran out before the ${wdLabels(rs)}` };
+  rs = hit(/not_applicable/i); if (rs.length && rs.every((r) => wdBranch(r.pr))) return { text: `local branches have no pull request yet, so there are no ${wdLabels(rs)} to read` };
+  rs = bad.filter((r) => r.state === "unavailable"); if (rs.length) { const q = wdQodo(rs[0].attempts) || wdTried(rs[0].attempts); return { text: `the agent couldn't fetch the ${wdLabels(rs)} from Qodo${q ? ` (${q})` : ""}` }; }
+  rs = bad.filter((r) => r.state === "unrecorded" || (r.fallback_of && r.fallback_of.state === "unrecorded")); if (rs.length) return { text: `this package was collected before the ${wdLabels(rs)} ${rs.length > 1 ? "were" : "was"} recorded` };
+  return { text: `the coding agent hasn't written the ${wdLabels(bad)} yet` };
 }
-function wdNote(b) {   // the banner on a widget whose data isn't valid; "" when it is
-  const w = WD && WD.widgets && WD.widgets[b]; if (!w || w.state === "valid") return "";
-  const bad = wdRows(b).filter((r) => r.state !== "valid" && (!r.optional || r.need)); if (!bad.length) return "";
-  const by = {}; bad.forEach((r) => { const k = `${r.field}|${r.state}|${r.fallback_of ? 1 : 0}`; (by[k] = by[k] || []).push(r); });
-  const items = Object.values(by).map((rs) => { const [h, fix] = wdLine(rs[0].field, rs); return `<li>${h}<span class="wmiss-fix">${esc(fix)}</span></li>`; });
-  const raw = bad.flatMap((r) => [`${r.field}${r.pr ? " " + r.pr : ""}: ${r.state}`].concat((r.attempts || []).concat((r.fallback_of || {}).attempts || []).map((a) => `  ${a.via}: ${a.read || ""} → ${a.ok ? "ok" : a.error || "failed"}`)));
-  const unread = bad.some((r) => r.state === "unavailable" || r.state === "unrecorded"), noQodo = bad.some((r) => r.state === "unavailable" && wdFails(r.attempts, true).length);
-  return missHtml({ what: noQodo ? "The agent couldn't fetch this data from Qodo." : unread ? "Some of this widget's data couldn't be read." : wdNone(b) ? "This widget's data hasn't been written yet." : "Some of this widget's data hasn't been written yet.", items, detail: raw.join("\n") });
+/* the error's one action: a slot another part fills, e.g. WDACT.local = { label: "Run local reviews", run: () => Promise } (the local-review request) */
+const WDACT = {}, WDDONE = {};
+const wdActHtml = (k) => WDDONE[k] ? `<span class="wd-queued">Queued for the agent, will run on its next turn</span>`
+  : WDACT[k] ? `<button type="button" class="btn sm" data-wdact="${k}">${esc(WDACT[k].label)}</button>` : "";
+const WDWARN = '<svg class="wd-warn" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>';
+function wdNote(b) {   // the widget's one line: "Not all data could be collected because …", and its action when it has one; "" when complete
+  const r = wdReason(b); if (!r) return "";
+  return `<div class="wmiss wd-one" role="status" data-wd="${esc(b)}"><p>Not all data could be collected because ${esc(r.text)}.</p>${r.act ? wdActHtml(r.act) : ""}</div>`;
 }
 const wdNone = (b) => { const w = WD && WD.widgets && WD.widgets[b], rs = wdRows(b).filter((r) => !r.optional && !r.need);   // nothing of its own to show: the banner replaces the widget's own empty line
   return !!w && w.state === "gap" && rs.length > 0 && rs.every((r) => r.state === "gap"); };
 function wdSrc(b) {   // a value a later step supplied: "Commit statuses via GitHub", and why Qodo couldn't supply it
   const seen = new Set(), why = new Set(); wdRows(b).forEach((r) => { const F = wdF(r.field), first = (F.fill || [])[0];
-    if (r.state !== "valid" || !r.supplied_by || !first || !first.via || r.supplied_by === first.via) return;
+    if (r.state !== "valid" || !r.supplied_by || !first || !first.via || r.supplied_by === first.via || r.supplied_by === "local_git") return;   // local Git is a branch's own source
     seen.add(`${F.label} via ${wdVia(r.supplied_by)}`); const q = wdQodo(r.attempts);
     if (q && !WDQ.includes(r.supplied_by)) why.add(`Couldn't fetch ${F.label} from Qodo: ${q}. Shown from ${wdVia(r.supplied_by)} instead.`); });
   return seen.size ? `<p class="wd-src" title="Qodo's read fell short, so a later step in the chain supplied these">${[...seen].map(esc).join(" · ")}${[...why].map((w) => `<span class="wd-why">${esc(w)}</span>`).join("")}</p>` : "";
 }
+/* the warning icon on every view's title (page, Reader, full screen) and the notification center beside Refresh */
+const WDBELL = '<svg class="sico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>';
+const wdList = () => WD ? LAYOUT.pages.flatMap((p) => p.widgets.filter((b, i, a) => a.indexOf(b) === i).map((b) => [b, p, wdReason(b)])).filter((x, i, a) => x[2] && a.findIndex((y) => y[0] === x[0]) === i) : [];   // one per widget, on the first page that holds it
+function wdBellHtml() {
+  const L = wdList(), rows = L.map(([b, p, r]) => `<a class="hsrow wdn-r" role="menuitem" href="#blk-${esc(b)}" data-wdgo="${esc(b)}" data-wdpg="${esc(p.id)}">${WDWARN}<span><b>${esc(wname(b, p))}</b><em>Not all data could be collected because ${esc(r.text)}.</em></span></a>`).join("");
+  const acts = [...new Set(L.map((x) => x[2].act).filter(Boolean))].map(wdActHtml).filter(Boolean).join("");
+  return `<button type="button" class="hbtn wdn-b" aria-haspopup="menu" aria-expanded="false" aria-label="Data warnings: ${L.length}" title="Data warnings">${WDBELL}${L.length ? `<i class="wdn-c">${L.length}</i>` : ""}</button>`
+    + `<div class="sh-m wdn-m" role="menu" aria-label="Data warnings" hidden><p class="vw-h">Data warnings</p>${rows || `<p class="wdn-none">All widget data was collected.</p>`}${acts ? `<div class="wdn-a">${acts}</div>` : ""}</div>`;
+}
+let wdT = 0;
+function wdDecorate() {   // after any redraw: the bell beside Refresh, and the icon on each incomplete widget's title
+  wdT = 0; if (!WD) return;
+  const rf = document.querySelector(".hact .rfw"); let bell = document.getElementById("wdn");
+  if (rf && (!bell || bell.nextElementSibling !== rf)) { if (bell) bell.remove(); bell = document.createElement("div"); bell.id = "wdn"; bell.className = "vw wdn"; rf.before(bell); }
+  if (bell) { const m = bell.querySelector(".wdn-m"), open = !!m && !m.hidden, h = wdBellHtml();   // the list follows the PR filter; an open list stays open
+    if (bell.dataset.h !== h) { bell.dataset.h = h; bell.innerHTML = h; if (open) { bell.querySelector(".wdn-m").hidden = false; bell.querySelector(".wdn-b").setAttribute("aria-expanded", "true"); } } }
+  document.querySelectorAll(".wmiss.wd-one[data-wd]").forEach((n) => { const box = n.closest(".rpart, .rd-w, .wfm-c, .wtabs-w"), h = box && box.querySelector("h2");
+    if (h && !h.querySelector(".wd-warn")) h.insertAdjacentHTML("beforeend", WDWARN.replace('aria-hidden="true"', 'role="img" aria-label="Not all data could be collected"')); });
+}
+new MutationObserver(() => { if (!wdT) wdT = requestAnimationFrame(wdDecorate); }).observe(document.body, { childList: true, subtree: true });
+document.addEventListener("click", (e) => { const t = e.target.closest ? e.target : null; if (!t || !WD) return;
+  const bell = document.getElementById("wdn"), m = bell && bell.querySelector(".wdn-m"), bb = t.closest(".wdn-b");
+  if (bb) { const open = m.hidden; m.hidden = !open; bb.setAttribute("aria-expanded", String(open)); return; }
+  const a = t.closest("[data-wdact]"); if (a) { const k = a.dataset.wdact, A = WDACT[k]; if (!A) return; a.disabled = true;
+    return Promise.resolve(A.run()).then(() => { WDDONE[k] = true; document.querySelectorAll(`[data-wdact="${k}"]`).forEach((x) => { x.outerHTML = wdActHtml(k); }); },
+      (err) => { a.disabled = false; toast(`Couldn't queue it: ${(err && err.message) || err}`); }); }
+  const go = t.closest("[data-wdgo]");
+  if (go) { e.preventDefault(); m.hidden = true; const b = go.dataset.wdgo, pg = go.dataset.wdpg;   // open its page, then go to the widget as the nav's sub-menu does: unfold, scroll
+    if (S.tab !== pg) { S.tab = pg; save(); render(); }
+    return requestAnimationFrame(() => { const x = document.createElement("a"); x.dataset.toc = b; x.hidden = true; $("#panel").appendChild(x); x.click(); x.remove(); }); }
+  if (m && !m.hidden && !t.closest(".wdn")) { m.hidden = true; bell.querySelector(".wdn-b").setAttribute("aria-expanded", "false"); }
+});
+document.addEventListener("keydown", (e) => { const m = document.querySelector(".wdn-m:not([hidden])"); if (m && e.key === "Escape") { m.hidden = true; e.stopPropagation(); } }, true);
