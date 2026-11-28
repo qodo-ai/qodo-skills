@@ -141,7 +141,8 @@ def _agent(field: dict, data: dict, pr: dict | None, sdir: Path | None, builder:
     if rule['type'] == 'builder_files_matched':   # Code changes shows only files that match the session's diff (they get a uid)
         return any(isinstance(f, dict) and 'uid' in f for f in builder['builder'].get('files') or [])
     if rule['type'] == 'file_exists':
-        name = field['file'].format(number=(pr or {}).get('number'))
+        from .walkthrough import file_id   # a PR's number, or a local branch's id
+        name = field['file'].format(number=file_id(pr) if pr else None)
         return bool(sdir and (sdir / name).is_file())
     if rule['type'] == 'impact_covers_pr':
         return any(isinstance(r, dict) and any((r.get('factors') or {}).values()) and (not r.get('prs') or pr['key'] in r['prs'])
@@ -175,7 +176,8 @@ def _none(field: dict, data: dict, pr: dict | None, builder: dict) -> str | None
 
 def _evaluate(fid: str, schema: dict, data: dict, pr: dict | None, sdir: Path | None, builder: dict) -> dict:
     field = schema['fields'][fid]
-    base = {'field': fid, 'label': field['label'], 'source': field['source'], 'pr': (pr or {}).get('key'),
+    from .walkthrough import file_id
+    base = {'field': fid, 'label': field['label'], 'source': field['source'], 'pr': (pr or {}).get('key'), 'file_id': file_id(pr) if pr else None,
             'optional': field.get('required', True) != True, 'description': field['description'], 'purpose': field['purpose'],
             'fill': field['fill']}
     if field.get('unless') and resolve(data, field['unless']):
@@ -232,7 +234,7 @@ def gap_rows(result: dict, states=('gap',)) -> list[dict]:
                 seen[key]['page'] = ', '.join(dict.fromkeys(seen[key]['page'].split(', ') + w['pages']))
                 continue
             step = next((s for s in r['fill'] if s['via'] == 'agent'), r['fill'][0])
-            write = (step.get('write') or step.get('read') or r['description']).replace('{key}', r['pr'] or '').replace('{number}', (r['pr'] or '#').split('#')[-1])   # only these two: the text may hold other braces
+            write = (step.get('write') or step.get('read') or r['description']).replace('{key}', r['pr'] or '').replace('{number}', r.get('file_id') or (r['pr'] or '#').split('#')[-1])   # only these two: the text may hold other braces
             row = {'page': ', '.join(w['pages']), 'widget': r['label'] + (f" ({r['pr']})" if r['pr'] else ''), 'field': r['field'],
                    'pr': r['pr'], 'source': r['source'], 'state': r['state'], 'write': write,
                    'via': step.get('step') or step['via'], 'optional': r['optional'],

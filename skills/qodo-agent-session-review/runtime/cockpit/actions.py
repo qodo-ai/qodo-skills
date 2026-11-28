@@ -108,6 +108,14 @@ def add(sdir: Path, data: dict, kind: str, key: str | None = None) -> dict:
     return r
 
 
+def add_all(sdir: Path, data: dict, kind: str = "local-review") -> list[dict]:
+    """The package's one action: a request per local branch (one already waiting is returned, not queued twice)."""
+    keys = [p["key"] for p in data.get("prs") or [] if p.get("kind") == "branch"]
+    if not keys:
+        raise ValueError("this package has no local branches")
+    return [add(sdir, data, kind, k) for k in keys]
+
+
 def _set(rid: str, want: tuple, **change) -> dict:
     with _lock():
         r = _read(_path(rid))
@@ -162,7 +170,8 @@ def steps(r: dict) -> list[str]:
             "if it differs, fail the request and say which branch is checked out.",
             f'In "{co}", run the local Qodo review of the whole branch as the qodo-review skill does, attaching your '
             f"session context: `qodo review --base {base} --json > {out}`. Assess its findings as that skill says.",
-            f'`{L} local add {out} --dir "{co}" --commit "$(git -C "{co}" rev-parse HEAD)"`',
+            f'`{L} local add {out} --dir "{co}" --commit "$(git -C "{co}" rev-parse HEAD)"`. If `qodo review` failed, keep its '
+            "output this way all the same, so the page says why, then fail this request with that reason after the refresh.",
             f"`{L} refresh --session {sid}`",
             f"`{L} actions done {rid}`, then tell the user in one line what the review found.", fail]
 

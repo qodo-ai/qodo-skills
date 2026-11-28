@@ -87,6 +87,25 @@ def _ran_at(result: dict) -> str | None:
     return _first(cp, "created_at") or _first(timing, 'finished_at', 'started_at') or (max(made) if made else None)
 
 
+def failure(result) -> dict | None:
+    """{code, message} of a `qodo review --json` run that failed, else None: its error object or string, or an
+    `ok: false` / error status with a code or message and no findings list."""
+    if not isinstance(result, dict) or isinstance(result.get("findings"), list):
+        return None
+    err = result.get("error")
+    if isinstance(err, dict):
+        code, msg = err.get("code"), err.get("message") or err.get("detail")
+    elif isinstance(err, str):
+        code, msg = result.get("code"), err
+    elif result.get("ok") is False or str(result.get("status") or "").lower() in ("error", "failed") or result.get("code"):
+        code, msg = result.get("code"), result.get("message") or result.get("detail")
+    else:
+        return None
+    if not (code or msg):
+        return None
+    return {"code": str(code)[:80] if code else None, "message": str(msg or code)[:300]}
+
+
 def norm_pr(ref: str | None) -> str | None:
     """owner/repo#12, or a GitHub PR URL, as Agent Session Review's PR key; ValueError for anything else."""
     if not ref:
@@ -102,7 +121,11 @@ def add(result: dict, *, pr: str | None = None, repo: str | None = None, branch:
     """Keep one `qodo review --json` result for the PR it belongs to. Repo and branch come from the findings
     themselves, else from git in `cwd`, the author's checkout (never Agent Session Review's own, where its commands usually
     run); `pr` names the PR when those won't find it (a fork, say). The reviewed commit is never taken from the
-    checkout: the author may have committed since the review ran."""
+    checkout: the author may have committed since the review ran. A run that failed (`qodo review --json` printed an
+    error, such as repo_not_connected) is kept too, with its reason, so the page can say why there are no findings."""
+    failed = failure(result)
+    if failed:
+        result = {"findings": [], "failed": failed}
     if not isinstance(result, dict) or not isinstance(result.get("findings"), list):
         raise ValueError("not a `qodo review --json` result: no findings list")
     if cwd and Path(cwd).resolve() == ROOT:

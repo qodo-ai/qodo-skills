@@ -50,6 +50,7 @@ class BranchScopeTests(unittest.TestCase):
         self.assertEqual(files['renamed.txt']['previous'], 'ren.txt')
         self.assertTrue(files['bin.dat']['binary'])
         self.assertEqual(files['gone.txt']['hunks'][0]['lines'][0][0], '-')
+        self.assertEqual({p: f['status'] for p, f in files.items()}, {'a.py': 'modified', 'gone.txt': 'removed', 'renamed.txt': 'modified', 'bin.dat': 'added'})
         self.assertEqual(e['commits'][0]['subject'], 'feat: change a (PLT-12)')
         self.assertIn('Why it changed', e['body'])
         self.assertEqual((e['local']['uncommitted'], e['local']['pushed'], e['url']), (1, False, 'https://github.com/o/r'))
@@ -116,44 +117,70 @@ class BranchScopeTests(unittest.TestCase):
     def test_when_a_branch_is_shown_then_the_page_gets_its_branch_fields_and_parts(self):
         from cockpit import styles, view, walkthrough
         e = B.collect({'checkout': str(self.repo)}, resolve=False)
-        self.assertEqual(walkthrough.file_id(e), 'branch-feat-x')
+        self.assertEqual(walkthrough.file_id(e), 'branch-o-r-feat-x')   # repo and branch: two repos' feat/x never share a file
         self.assertEqual(walkthrough.file_id({'number': 12}), '12')
         shown = view._pr_view({**e, 'findings': [], 'attention': {}})
         self.assertEqual((shown['kind'], shown['local']['uncommitted'], shown['head']), ('branch', 1, 'feat/x'))
         js = (styles.STYLES_DIR / 'scope.js').read_text()
-        for name in ('function brVerdict', 'function brTriage', 'Ask the agent to run a local review', 'Nothing runs in this page'):
+        for name in ('function brVerdict', 'function brTriage', 'Run local reviews', 'Queued for the agent, will run on its next turn'):
             self.assertIn(name, js)
         self.assertIn("('/*@SCOPE@*/', 'scope.js')", Path(styles.__file__).read_text())
 
 
-    def test_when_the_reviewer_queues_a_local_review_then_the_widget_says_the_agent_runs_it_next_turn(self):
+    def test_when_the_reviewer_runs_local_reviews_then_the_page_only_says_they_are_queued_for_the_agent(self):
         from cockpit import styles
         stub = """
 const document = { addEventListener() {}, head: { insertAdjacentHTML() {} } }, location = {}, setTimeout = () => {}, fetch = () => Promise.reject();
 const esc = (s) => String(s), pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`, isOpen = (f) => !f.status, shortPr = (k) => k, vrBlocks = () => true;
 const VDICON = { ok: '', no: '' }, KIT = { served: true, openFindings: () => [] };
 const P = { key: 'o/r@feat/x', kind: 'branch', repo: 'o/r', head: 'feat/x', findings: [], local: { uncommitted: 2 } };
-const C = { prs: [P] }, prs = () => C.prs;
+const Q = { ...P, key: 'o/s@feat/x', repo: 'o/s', local_review: { commit: 'c', failed: { code: 'repo_not_connected', message: 'Repository is not connected' } } };
+const C = { prs: [P, Q] }, prs = () => C.prs;
 """
         out = {}
-        for state in ('none', 'open', 'claimed', 'failed'):
-            setup = '' if state == 'none' else f"ACTS = [{{ id: 'a1', type: 'local-review', status: '{state}', target: {{ key: 'o/r@feat/x' }}, prompt: 'p', result: 'checkout is on main' }}];"
+        for state in ('none', 'open', 'claimed'):
+            setup = '' if state == 'none' else f"ACTS = [{{ id: 'a1', type: 'local-review', status: '{state}', target: {{ key: 'o/r@feat/x' }} }}];"
             code = stub + (styles.STYLES_DIR / 'scope.js').read_text() + setup + 'console.log(JSON.stringify([brTriage(), brVerdict(C.prs)]));'
             done = subprocess.run(['node', '-e', code], capture_output=True, text=True)
             self.assertEqual(done.returncode, 0, done.stderr)
             out[state] = ' '.join(json.loads(done.stdout))
         self.assertIn('Run a local review to see findings.', out['none'])
-        self.assertIn('Ask the agent to run a local review', out['none'])
-        self.assertIn("It runs at the end of the agent's next turn. Nothing runs in this page.", out['none'])
-        self.assertIn('Run a local review first', out['none'])
-        self.assertIn('Queued for the agent', out['open'])
-        self.assertIn('Cancel request', out['open'])
-        self.assertIn('Agent is running the local review', out['claimed'])
-        self.assertIn("The agent couldn't run it: checkout is on main", out['failed'])
-        self.assertIn('Queue again', out['failed'])
+        self.assertEqual(out['none'].count('data-actall'), 2)   # one action, in Finding review and Merge status; nothing per branch
+        self.assertIn('Run local reviews', out['none'])
+        self.assertIn('The local Qodo review failed: repo_not_connected: Repository is not connected', out['none'])
+        self.assertIn('Not reviewed yet', out['none'])
+        self.assertIn('Queued for the agent, will run on its next turn', out['open'])
+        self.assertIn('The agent is running the local reviews', out['claimed'])
+        for state in ('open', 'claimed'):
+            self.assertNotIn('<button', out[state])   # queued: no other buttons
         for html in out.values():
             self.assertNotIn('Ready to merge', html)
 
+    def test_when_a_local_review_fails_then_its_reason_is_kept_for_the_page(self):
+        e = B.collect({'checkout': str(self.repo)}, resolve=False)
+        with mock.patch.object(qodo_local, 'STORE', self.root / 'local-findings'):
+            rec = qodo_local.add({'error': {'code': 'repo_not_connected', 'message': 'Repository is not connected'}}, cwd=str(self.repo), commit=e['head_sha'])
+            self.assertEqual(rec['result']['failed']['code'], 'repo_not_connected')
+            self.assertEqual(branch_findings(e, {}), [])
+        self.assertEqual((e['qodo_source'], e['local_review']['at_head'], e['local_review']['failed']['code']), ('none', False, 'repo_not_connected'))
+        with self.assertRaises(ValueError):
+            qodo_local.add({'something': 'else'}, cwd=str(self.repo))   # neither findings nor a failure: refused as before
+
+    def test_when_triage_files_are_named_for_a_branch_then_gaps_the_check_and_walkthrough_agree(self):
+        from cockpit import walkthrough, widget_schema
+        e = {**B.collect({'checkout': str(self.repo)}, resolve=False), 'findings': []}
+        sdir = self.root / 'sessions' / '20261128-000000-abcd'
+        (sdir / 'triage').mkdir(parents=True)
+        data = {'prs': [e]}
+        rows = [r for r in widget_schema.gap_rows(widget_schema.validate(data, sdir)) if r['field'] == 'pr.triage']
+        self.assertIn('triage-branch-o-r-feat-x.json', rows[0]['write'])
+        src = self.root / 'built'
+        src.mkdir()
+        for name in ('triage-branch-o-r-feat-x.json', 'triage-branch-o-r-feat-x.html', 'findings-branch-o-r-feat-x.json', 'notes.txt'):
+            (src / name).write_text('{}')
+        walkthrough.attach(sdir, None, src)
+        self.assertEqual(sorted(p.name for p in (sdir / 'triage').iterdir()), ['findings-branch-o-r-feat-x.json', 'triage-branch-o-r-feat-x.html', 'triage-branch-o-r-feat-x.json'])
+        self.assertFalse([r for r in widget_schema.gap_rows(widget_schema.validate(data, sdir)) if r['field'] == 'pr.triage'])
 
 if __name__ == '__main__':
     unittest.main()

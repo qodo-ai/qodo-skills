@@ -245,7 +245,7 @@ const rIso = () => (RSEL && RSEL.size === 1 ? [...RSEL][0] : null);   // the one
 const rShown = () => (RHOVER && RDET[RHOVER] ? RHOVER : RDET[rIso()] ? rIso() : "");   // the details panel: the PR under the pointer, else the picked one
 const rSideOne = (k) => { const d = k && RDET[k];
   if (!d) return `<p class="pms-h">Pick a pull request</p><p class="muted">Hover or click one: its overall risk and a line on each factor show here.</p>`;
-  return `<p class="pms-h">#${esc(d.num)} <span class="muted">${esc(d.repo)}</span></p><p class="rsd-t">${esc(d.sub)}</p>
+  return `<p class="pms-h">${esc(d.num)} <span class="muted">${esc(d.repo)}</span></p><p class="rsd-t">${esc(d.sub)}</p>
     <div class="rsd-sum">${rchip(d.risk)}<span>Decided by <b>${esc(d.worst.component)}</b>, its riskiest scenario.</span></div>
     <ul class="rsd-f">${RAXES.map((k) => `<li><span class="rnp"><span class="rni">${fic(k)}</span>${AXN[k]}</span><i class="rsdot ${rtone(d.factors[k])}"></i><b>${esc(RW(d.factors[k]))}</b><p title="${esc(d.why[k])}">${md(d.why[k])}</p></li>`).join("")}</ul>`; };
 const rSideHtml = () => [""].concat(Object.keys(RDET)).map((k) => `<div class="rsd-st${k === rShown() ? " on" : ""}" data-rsd="${esc(k)}">${rSideOne(k)}</div>`).join("");   // every PR stacked in one cell: the panel is as tall as the tallest, so hovering never moves the page
@@ -255,7 +255,7 @@ function riskRadar() {   // each PR as a shape on three bare axes: its highest l
   const pt = (i, v) => { const a = -Math.PI / 2 + i * 2 * Math.PI / 3, rr = r * v / 3; return [cx + rr * Math.cos(a), cy + rr * Math.sin(a)]; };
   const val = (l) => RVAL[l] || 3, top = (ls) => (ls.includes("unknown") ? "unknown" : ls.reduce((a, l) => (val(l) > val(a) ? l : a), "low"));   // an unassessed factor stays Unknown, whatever else is known
   const ser = prs().map((p) => [p, RK.scenarios.filter((x) => (x.prs || []).includes(p.key))]).filter(([, scs]) => scs.length)
-    .map(([p, scs]) => ({ i: p.key, c: rtone(top(scs.map((x) => x.risk))), repo: String(p.repo || "").split("/").pop(), num: p.number, sub: strip(p.title), factors: Object.fromEntries(RAXES.map((k) => [k, top(scs.map((x) => x.factors[k].level))])) }));
+    .map(([p, scs]) => ({ i: p.key, c: rtone(top(scs.map((x) => x.risk))), repo: String(p.repo || "").split("/").pop(), num: p.number != null ? "#" + p.number : p.head, sub: strip(p.title), factors: Object.fromEntries(RAXES.map((k) => [k, top(scs.map((x) => x.factors[k].level))])) }));
   if (!ser.length) return "";
   ser.forEach((sc) => { const scs = RK.scenarios.filter((x) => (x.prs || []).includes(sc.i)), rk = (x) => [val(x.risk), val(x.factors.damage.level), val(x.factors.radius.level), val(x.factors.complexity.level)];
     const worst = scs.reduce((a, x) => (rk(x).join() > rk(a).join() ? x : a)), by = (k) => scs.find((x) => x.factors[k].level === sc.factors[k]) || worst;   // what decides the PR, and the scenario behind each factor's level
@@ -274,7 +274,7 @@ function riskRadar() {   // each PR as a shape on three bare axes: its highest l
   h += ser.filter((x) => x.i !== focus).map(shape).join("") + (focus ? shape(ser.find((x) => x.i === focus)) : "");   // the focused one on top
   const pills = ser.map((sc) => RAXES.map((k, i) => { const [x, y] = pt(i, val(sc.factors[k])); return `<span class="rvp rt-${sc.c}${sc.i === focus ? " on" : ""}" data-s="${esc(sc.i)}" style="${at(x, y)}"><i class="rsdot ${rtone(sc.factors[k])}"></i>${esc(RW(sc.factors[k]))}</span>`; }).join("")).join("");   // the level on each corner
   const labs = RAXES.map((k, i) => { const [x, y] = pt(i, 3 * TIP); return `<div class="rlab ${i === 0 ? "top" : "bot"}" style="${at(x, y)}"><span class="rnp"><span class="rni">${fic(k)}</span>${AXN[k]}</span></div>`; }).join("");
-  const leg = ser.map((sc) => `<button class="rser rt-${sc.c}${sc.i === rIso() ? " foc" : ""}" data-rser="${esc(sc.i)}" aria-pressed="${sel.has(sc.i)}" title="${esc(sc.sub)}"><i class="rsw" aria-hidden="true"></i><span class="rsl"><b>#${esc(sc.num)}</b><span class="rsr">${esc(sc.repo)}</span></span></button>`).join("");
+  const leg = ser.map((sc) => `<button class="rser rt-${sc.c}${sc.i === rIso() ? " foc" : ""}" data-rser="${esc(sc.i)}" aria-pressed="${sel.has(sc.i)}" title="${esc(sc.sub)}"><i class="rsw" aria-hidden="true"></i><span class="rsl"><b>${esc(sc.num)}</b><span class="rsr">${esc(sc.repo)}</span></span></button>`).join("");
   return `<div class="rgraph side${focus ? " has-hi" : ""}"><div class="rleg" role="group" aria-label="Pull requests"><p class="rleg-h">Pull requests</p>${leg}</div>
     <div class="rchart"><svg class="radar" viewBox="${VB.join(" ")}" style="--ro:${cx - VB[0]}px ${cy - VB[1]}px" role="img" aria-label="Merge Risk factors per PR">${h}</svg>${pills}${labs}</div><aside class="rside pmside" aria-live="polite">${rSideHtml()}</aside></div>`;
 }
@@ -1146,18 +1146,18 @@ const linesChip = (a, d, cls = "chip") => { a = a || 0; d = d || 0; const n = a 
 function pkgSub() {   // the package's size as chips: PRs, repos and stacks, each with its icon
   const ps = prs(), repos = new Set(ps.map((p) => p.repo)).size, stacks = (C.stacks || []).filter((st) => st.length > 1 && st.some((k) => ps.some((p) => p.key === k))).length;
   const c = (icon, t) => `<span class="chip pkn">${icon}${t}</span>`;
-  return c(sico("merge"), globalThis.scopeCount?.(ps) || pl(ps.length, "PR")) + c(GHICON, pl(repos, "repo")) + linesChip(...pkgLines(ps)) + (stacks ? c(`<svg class="sico" viewBox="0 0 24 24" aria-hidden="true">${PKICON.layers}</svg>`, pl(stacks, "stack")) : "");
+  return c(ps.length && ps.every((p) => p.kind === "branch") && globalThis.brIcon?.("sico") || sico("merge"), globalThis.scopeCount?.(ps) || pl(ps.length, "PR")) + c(GHICON, pl(repos, "repo")) + linesChip(...pkgLines(ps)) + (stacks ? c(`<svg class="sico" viewBox="0 0 24 24" aria-hidden="true">${PKICON.layers}</svg>`, pl(stacks, "stack")) : "");
 }
 const diffnums = (a, d) => `<span class="dstat" title="${a.toLocaleString()} added, ${d.toLocaleString()} removed"><span class="da">+${a.toLocaleString()}</span><span class="dd">−${d.toLocaleString()}</span></span>`;   // the line counts without the five boxes
 function pkCells(p) {   // one PR's merge, findings, CI and size, each a word with a coloured dot
   const v = LIVE[p.key] || {}, m = v.merge_state, ch = p.checks || [], st = (c) => String(c.state || c.conclusion || "").toUpperCase();
   const bad = ch.filter((c) => CI_BAD.includes(st(c))).length, wait = ch.filter((c) => !CI_BAD.includes(st(c)) && !CI_OK.includes(st(c))).length, open = p.findings.filter(isOpen).length;
   const passed = ch.filter((c) => st(c) === "SUCCESS").length, skipped = ch.length - bad - wait - passed;   // neutral and skipped checks are not passes
-  const br = !!globalThis.isBr?.(p), merge = br ? ["", "Not a PR yet"] : prState(p) === "merged" ? ["ok", "Merged"] : m === "DIRTY" ? ["bad", "Conflicts"] : m === "BEHIND" ? ["warn", "Behind its base"] : m === "BLOCKED" ? ["warn", "Blocked"] : m === "CLEAN" || m === "UNSTABLE" || m === "HAS_HOOKS" ? ["ok", "Ready"] : ["", "Unknown"];
+  const br = !!globalThis.isBr?.(p), nr = br && !globalThis.brReviewed?.(p), merge = br ? ["bad", "Not a PR yet"] : prState(p) === "merged" ? ["ok", "Merged"] : m === "DIRTY" ? ["bad", "Conflicts"] : m === "BEHIND" ? ["warn", "Behind its base"] : m === "BLOCKED" ? ["warn", "Blocked"] : m === "CLEAN" || m === "UNSTABLE" || m === "HAS_HOOKS" ? ["ok", "Ready"] : ["", "Unknown"];
   const ciUnknown = !br && productCiUnknown([p]);
-  const ci = br ? ["", "Not a PR yet"] : ciUnknown ? ["", "Unknown"] : !ch.length ? ["", "No checks"] : bad ? ["bad", `${bad} of ${ch.length} failing`] : wait ? ["warn", `${wait} of ${ch.length} running`]
+  const ci = br ? ["bad", "Not a PR yet"] : ciUnknown ? ["", "Unknown"] : !ch.length ? ["", "No checks"] : bad ? ["bad", `${bad} of ${ch.length} failing`] : wait ? ["warn", `${wait} of ${ch.length} running`]
     : !passed ? ["", `${skipped} skipped`] : skipped ? ["ok", `${passed} passed, ${skipped} skipped`] : ["ok", `${passed}/${ch.length} passed`];
-  return { br, merge, ci, ciUnknown, qualityUnknown:productEvidenceUnknown([p]), open, bad, wait, passed, checks: ch.length, add: p.add || 0, del: p.del || 0 };
+  return { br, nr, merge, ci, ciUnknown, qualityUnknown:productEvidenceUnknown([p]), open, bad, wait, passed, checks: ch.length, add: p.add || 0, del: p.del || 0 };
 }
 const pkDot = ([tone, t]) => `<span class="pkd${tone ? " " + tone : ""}">${esc(t)}</span>`;
 const pkNum = (a, d) => `<span class="pkln" title="${a.toLocaleString()} added, ${d.toLocaleString()} removed"><svg class="pkt-hi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v14"/><path d="M5 10h14"/><path d="M5 21h14"/></svg>${(a + d).toLocaleString()}</span>`;   // the ± of the Lines header
@@ -1167,16 +1167,16 @@ function pkTable(groups) {   // a repo per row, opening to a row per PR in merge
   const body = groups.map((g) => { const cs = g.ps.map(pkCells), key = "pkt:" + g.repo, open = !!S.open[key];
     const conf = cs.filter((c) => c.merge[1] === "Conflicts").length, ready = cs.filter((c) => c.merge[0] === "ok").length;
     const fail = cs.filter((c) => c.bad).length, run = cs.filter((c) => c.wait).length, found = cs.reduce((a, c) => a + c.open, 0), [a, d] = pkgLines(g.ps);
-    const merge = cs.every((c) => c.br) ? ["", "Not a PR yet"] : conf ? ["bad", `${conf} conflict${conf === 1 ? "" : "s"}`] : ready === cs.length ? ["ok", "All ready"] : ["warn", `${ready} of ${cs.length} ready`];
+    const merge = cs.every((c) => c.br) ? ["bad", "Not a PR yet"] : conf ? ["bad", `${conf} conflict${conf === 1 ? "" : "s"}`] : ready === cs.length ? ["ok", "All ready"] : ["warn", `${ready} of ${cs.length} ready`];
     const okN = cs.filter((c) => c.ci[0] === "ok").length;
-    const ci = cs.every((c) => c.br) ? ["", "Not a PR yet"] : cs.some((c) => c.ciUnknown) ? ["", "Unknown"] : fail ? ["bad", `${fail} failing`] : run ? ["warn", `${run} running`] : okN === cs.length ? ["ok", "Passed"] : okN ? ["", `${okN} of ${cs.length} passed`] : ["", cs.every((c) => !c.checks) ? "No checks" : "No passing checks"];   // skipped-only or missing checks are not passes
+    const ci = cs.every((c) => c.br) ? ["bad", "Not a PR yet"] : cs.some((c) => c.ciUnknown) ? ["", "Unknown"] : fail ? ["bad", `${fail} failing`] : run ? ["warn", `${run} running`] : okN === cs.length ? ["ok", "Passed"] : okN ? ["", `${okN} of ${cs.length} passed`] : ["", cs.every((c) => !c.checks) ? "No checks" : "No passing checks"];   // skipped-only or missing checks are not passes
     const sub = [globalThis.scopeCount?.(g.ps) || pl(g.ps.length, "PR"), g.stacks ? pl(g.stacks, "stack") : ""].filter(Boolean).join(" · ");
     const repoRow = `<tr class="pkt-r" data-pktog="${esc(key)}" aria-expanded="${open}" tabindex="0"><td><div class="pkt-n"><span class="pkt-cv" aria-hidden="true"></span>${g.href ? `<a class="pkgh" href="${esc(g.href)}" target="_blank" rel="noopener" title="Open ${esc(g.repo)} on GitHub" aria-label="Open ${esc(g.repo)} on GitHub">${GHICON}</a>` : `<span class="pkgh">${GHICON}</span>`}<span><b>${esc(g.repo)}</b><em>${esc(sub)}</em></span></div></td>
-      <td>${pkDot(merge)}</td><td>${found ? pkDot(["warn", String(found)]) : cs.some((c) => c.qualityUnknown) ? pkDot(['','Unknown']) : '<span class="pkd">None</span>'}</td><td>${pkDot(ci)}</td><td>${pkNum(a, d)}</td></tr>`;
+      <td>${pkDot(merge)}</td><td>${found ? pkDot(["warn", String(found)]) : cs.some((c) => c.nr) ? pkDot(["bad", "Not reviewed yet"]) : cs.some((c) => c.qualityUnknown) ? pkDot(['','Unknown']) : '<span class="pkd">None</span>'}</td><td>${pkDot(ci)}</td><td>${pkNum(a, d)}</td></tr>`;
     const kids = open ? g.rows.map(([p, how]) => { const c = pkCells(p), s = prState(p);
-      return `<tr class="pkt-c"><td><div class="pkt-n"><span class="pkt-ar" aria-hidden="true">↳</span><span class="pkst ${s}" title="${esc(STATE_NAME[s])}"><svg viewBox="0 0 16 16" role="img" aria-label="${esc(STATE_NAME[s])}">${PRICON[s || "open"]}</svg></span>
-        <span><span class="pkt-t">${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener" title="Open on GitHub">${esc(strip(p.title))}</a>` : esc(strip(p.title))}<span class="num">${esc((p.number != null ? "#" + p.number : p.head))}</span></span><em>${[how, p.author].filter(Boolean).map(esc).join(" · ")}</em></span></div></td>
-        <td>${pkDot(c.merge)}</td><td>${c.open ? pkDot(["warn", String(c.open)]) : c.qualityUnknown ? pkDot(['','Unknown']) : '<span class="pkd">None</span>'}</td><td>${pkDot(c.ci)}</td><td>${pkNum(c.add, c.del)}</td></tr>`; }).join("") : "";
+      return `<tr class="pkt-c"><td><div class="pkt-n"><span class="pkt-ar" aria-hidden="true">↳</span><span class="pkst ${s}" title="${esc(c.br ? "Local branch" : STATE_NAME[s])}">${c.br && globalThis.brIcon?.() || `<svg viewBox="0 0 16 16" role="img" aria-label="${esc(STATE_NAME[s])}">${PRICON[s || "open"]}</svg>`}</span>
+        <span><span class="pkt-t">${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener" title="Open on GitHub">${esc(strip(p.title))}</a>` : esc(strip(p.title))}${p.number == null && strip(p.title) === p.head ? "" : `<span class="num">${esc(p.number != null ? "#" + p.number : p.head)}</span>`}</span><em>${[how, p.author].filter(Boolean).map(esc).join(" · ")}</em></span></div></td>
+        <td>${pkDot(c.merge)}</td><td>${c.nr ? pkDot(["bad", "Not reviewed yet"]) : c.open ? pkDot(["warn", String(c.open)]) : c.qualityUnknown ? pkDot(['','Unknown']) : '<span class="pkd">None</span>'}</td><td>${pkDot(c.ci)}</td><td>${pkNum(c.add, c.del)}</td></tr>`; }).join("") : "";
     return `<tbody>${repoRow}${kids}</tbody>`; }).join("");
   return `<div class="tscroll pkt-w"><table class="pkt-tab">${head}${body}</table></div>`;
 }
@@ -1194,7 +1194,7 @@ function bPrs(asTable = false) {   // Package contents as cards, or (the Package
   const lanes = [...new Set((C.stacks || []).map((st) => st[0]))].filter((r) => !parent[r] && at(r) !== -1).sort((x, y) => at(x) - at(y)).map((r) => walk(r, 1, [])).filter((l) => l.length > 1);
   const card = (p, step) => { const s = prState(p);
     return `<li class="pkpr"><span class="pkst ${s}" title="${esc(STATE_NAME[s])}"><svg viewBox="0 0 16 16" role="img" aria-label="${esc(STATE_NAME[s])}">${PRICON[s || "open"]}</svg></span>
-      <div class="pkm"><div class="pkt">${p.url ? `<a class="pkn-t" href="${esc(p.url)}" target="_blank" rel="noopener" title="Open on GitHub">${esc(strip(p.title))}</a>` : `<span class="pkn-t">${esc(strip(p.title))}</span>`}<span class="num">${esc((p.number != null ? "#" + p.number : p.head))}</span></div>
+      <div class="pkm"><div class="pkt">${p.url ? `<a class="pkn-t" href="${esc(p.url)}" target="_blank" rel="noopener" title="Open on GitHub">${esc(strip(p.title))}</a>` : `<span class="pkn-t">${esc(strip(p.title))}</span>`}${p.number == null && strip(p.title) === p.head ? "" : `<span class="num">${esc(p.number != null ? "#" + p.number : p.head)}</span>`}</div>
       <div class="pkb">${step ? `<span class="on">${step === 1 ? "Merges first" : `Stacked on ${esc(shortPr(parent[p.key]))}`}</span> · ` : ""}<code>${esc(p.head || "")}</code> → <code>${esc(p.base || "")}</code>${p.author ? ` · ${esc(p.author)}` : ""}</div>
       <div class="pkc">${linesChip(p.add, p.del, "pchip")}${prChips(p)}</div></div></li>`; };
   const repos = [...new Set(prs().map((p) => p.repo))], keep = (k) => prs().some((p) => p.key === k);   // the PR filter narrows the repos, PRs and stacks shown
