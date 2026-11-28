@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from cockpit import util
-from cockpit.styles import collection_gap, gap_block, section_words
+from cockpit.styles import collection_gap, section_words
 
 SCRIPT = ("const vm=require('node:vm'),x=JSON.parse(require('node:fs').readFileSync(0,'utf8')),c={};"
           "vm.createContext(c);vm.runInContext(x.code,c);process.stdout.write(JSON.stringify(c.result));")
@@ -63,7 +63,6 @@ class MissingDataTests(unittest.TestCase):
         html = self.run_js(self.helpers({"collection_gap": gap}) + "result=gapHtml();")
         self.assertIn("<b>2 of 3 requested PRs are in this review.</b>", html); self.assertIn("Missing: o/c#3.", html)
         self.assertIn('$("#panel").innerHTML = EDIT ? editHtml() : gapHtml() + (', self.package)   # inside main, above each page's widgets
-        self.assertIn("2 of 3 requested PRs are in this review.", gap_block(gap))
         styles = (util.ROOT / "cockpit/styles.py").read_text()
         css = (util.ROOT / "app/styles/package.html").read_text()
         self.assertIn("body:has(#ck-notice:not([hidden])) main.wrap{padding-bottom:120px}", css)   # the page's end scrolls clear of the product notice

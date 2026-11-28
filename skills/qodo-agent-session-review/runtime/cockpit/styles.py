@@ -1,7 +1,4 @@
-"""Review styles: different ways to read the same session.
-
-`cockpit` is the app in app/; the others are single pages in app/styles/ rendered from cockpit.view.
-"""
+"""The review page: Work Package (app/styles/package.html), rendered from cockpit.view. `cockpit` is the notes app in app/."""
 from __future__ import annotations
 
 import json
@@ -16,31 +13,11 @@ STYLES_DIR = ROOT / "app" / "styles"
 STYLES: dict[str, dict] = {
     "cockpit": {"name": "Agent Session Review", "ready": True,
                 "what": "The full app: story, reading plan, walk, findings, notes, publish and memory."},
-    "focus": {"name": "Focus", "ready": True, "template": "focus.html",
-              "what": "Calm and tabbed: the overview holds the brief (One line, Why, What, How; How carries how it works, step by step), the reading-plan bar, merge danger (door, deploy order, blast radius, domains, findings and tests) and three places to start; architecture, changes, findings, the review walkthrough and your review each get a tab."},
-    "risk": {"name": "Briefing", "ready": True, "template": "focus.html",   # id kept: links and configs name "risk"
-             "what": "The big picture first, one level at a time: the brief, with plain answers on how the change works, what differs from the usual path, the key decisions and what changed in the contracts; then Merge Risk, what would go wrong and why, from each failure scenario's blast radius, potential damage and complexity; then where to start. Keyboard keys in the corner, and / asks Qodo about the review, with answers that point back into it."},
     "package": {"name": "Work Package", "ready": True, "template": "package.html",   # Work Package layout
-                "what": "Briefing's content in a Qodo-themed page: the Qodo header with the review's name and icon actions (refresh, styles, keys), the PRs and product assets first, then the brief, Merge Risk with a wide radar and one fold per factor, issues and CI, and the reading plan as a file tree; rich tooltips, keys in the header instead of a dock. When the review wrote its contracts (`system`), a System tab holds Shlomo Dalezman's Contract Map: the components with each contract on the arrow between them, then every contract with its code on both sides."},
-    "verdict": {"name": "Verdict", "ready": True, "template": "verdict.html",
-                "what": "The merge decision as four questions, each answered by a picture first: is this the right way to build it (the routes weighed, side by side, with what each reuses, builds and would have to prove), what it touches and how much that matters (a criticality map: declared, suggested or not declared, with protected paths), what could go wrong (Merge Risk on a reach-by-damage grid), and whether Qodo can approve it (the gate, bound to the commits it read)."},
-    "guided": {"name": "Guided Review", "ready": True, "template": "guided.html",
-               "what": "Brief → Read → Decide in one page: a short briefing, a reading plan with a time box, a decision queue and a review to copy."},
-    "behavior": {"name": "Behavior Diff", "ready": True, "template": "behavior.html", "needs": "behavior",
-                 "what": "Each file as + / − / ~ lines of behavior, each citing its code; read by file or by capability; one comment on many places."},
-    "console": {"name": "Review Console", "ready": True, "template": "console.html",
-                "what": "A dark console in three views: the overview maps the set and its merge lanes, the walkthrough takes each PR along a path of its layers with code to mark read, and your review gathers verdicts, decisions and notes."},
-    "onepage": {"name": "One-Page Brief", "ready": True, "template": "onepage.html",
-                "what": "Each PR on one calm page: the point, the summary in its own shapes, tables and code, the evidence (tests and checks), merge danger (one-way or two-way door, blast radius) and your outcome."},
-    "decisions": {"name": "Decision Review", "ready": True, "template": "decisions.html", "needs": "decisions",
-                  "what": "What the agent decided on its own: each decision in the diff against the plan (Qodo's review notes, the tickets), unplanned first, with its code; accept it, ask why or ask for a fix, then the rollout step by step with what to verify."},
-    "living": {"name": "Living Review", "ready": False,
-               "what": "Planned: the agent in the page (chat that re-lays out the canvas, requests to the session). Needs the claude.ai artifact runtime."},
-    "briefing": {"name": "Briefing", "ready": False, "what": "Planned: a paced walkthrough, one idea per screen."},
-    "literate": {"name": "Literate Review", "ready": False, "what": "Planned: the review as an article for someone who wasn't there."},
+                "what": "The review in a Qodo-themed page: the Qodo header with the review's name and icon actions (refresh, styles, keys), the PRs and product assets first, then the brief, Merge Risk with a wide radar and one fold per factor, issues and CI, and the reading plan as a file tree; rich tooltips, keys in the header instead of a dock. When the review wrote its contracts (`system`), a System tab holds Shlomo Dalezman's Contract Map: the components with each contract on the arrow between them, then every contract with its code on both sides."},
 }
 APP = "cockpit"      # the full app (app/index.html)
-DEFAULT = "package"  # what a review opens on when neither --style nor config "style" says otherwise
+DEFAULT = "package"  # the review page; the old review styles (focus, verdict, guided, ...) are gone
 # the product notice: a prominent toast over the content area (a desktop computer, the rule in bold, then what it means) until the reader acknowledges it
 NOTICE_BAR = ('<style>.ck-notice{position:fixed;z-index:50;bottom:max(20px,env(safe-area-inset-bottom,0px));left:var(--nvw,0px);right:0;margin:0 auto;width:min(600px,calc(100vw - var(--nvw,0px) - 32px));'
               'display:flex;align-items:center;gap:14px;padding:14px 14px 14px 16px;border:1px solid var(--accent-line,var(--line-strong));border-radius:12px;'
@@ -64,8 +41,8 @@ def names(ready_only: bool = True) -> list[str]:
 
 
 def saved_style(cfg: dict) -> str:
-    """The style a saved config opens: always Work Package. An older install may have saved another review style in
-    config "style"; the Layout Marketplace replaced them, so that choice never brings one back (--style still opens one)."""
+    """The style a saved config opens: always Work Package. An older install may have saved an old review style in
+    config "style"; those styles are gone, so that choice is ignored."""
     return DEFAULT
 
 
@@ -78,14 +55,12 @@ def require(style: str | None) -> str:
     return style
 
 
-def missing_content(style: str, data: dict) -> str | None:
-    """What the skill still has to write for this style, if anything."""
-    need = STYLES[style].get("needs")
-    if need == "behavior" and not data.get("behavior"):
-        return "This session has no behavior diff. Ask the skill for one (`/review-prs ... --style behavior`), or write `behavior` into enrich.json."
-    if need == "decisions" and not any(p.get("decisions") for p in data.get("prs", [])):
-        return "This session has no decisions yet. Ask the skill to write them (`/review-prs ... --style decisions`), or write `decisions` per PR into enrich.json."
-    return None
+def cli_style(style: str | None) -> str:
+    """--style from the command line: Work Package, the only review page. An old style's name says so in one line and opens it."""
+    if style and style.lower() != DEFAULT:
+        import sys
+        print(f"The {style!r} review style was removed; opening Work Package.", file=sys.stderr)
+    return DEFAULT
 
 
 def _json_tag(obj, **attrs) -> str:
@@ -154,57 +129,20 @@ def evidence_limits(data: dict) -> dict:
     return {'prs': prs}
 
 
-def limits_block(lim: dict) -> str:
-    """Evidence limits for a style without the Work Package script (which shows them in its refresh details): one folded block, a line per PR,
-    each gap in words (what wasn't read, why, what to do); the raw section and status stay in a tooltip."""
-    rows = []
-    for p in lim['prs']:
-        if not p['recorded']:
-            gaps = ['This PR was collected before reads recorded whether they were complete, so none of them can be confirmed complete. Use Refresh to read it again.']
-        else:
-            gaps = [f"<span title=\"{_esc(s['name'])}: {_esc(s['status'] or 'unknown')}\">{_esc(s.get('label') or s['name'])}</span> "
-                    + ("isn't readable with Qodo's access. " if s.get('capability') else "wasn't read in full. ") + f"{_esc(s.get('note') or s.get('why') or '')} {_esc(s.get('fix') or '')}".strip()
-                    for s in p['sections'] if not s['complete']]
-            if not p['files_list_complete'] and not any(s['name'] == 'files' and not s['complete'] for s in p['sections']):
-                gaps.append('The changed-file list isn\'t confirmed complete, so some changed files may be missing.')
-            if p['files_missing']:
-                gaps.append(f"{p['files_missing']} changed file{'' if p['files_missing'] == 1 else 's'} the PR reports {'is' if p['files_missing'] == 1 else 'are'} missing from the review.")
-            if p['files_open'] or p['files_unrecorded']:
-                gaps.append(f"The full patch was confirmed for {p['files'] - len(p['files_open']) - p['files_unrecorded']} of {p['files']} changed files.")
-        gaps += [f"Couldn't read overlapping work: {_esc(w)}" for w in p.get('overlaps') or []] + ([f"Couldn't read Qodo's findings: {_esc(p['qodo_error'])}"] if p.get('qodo_error') else [])   # read failures show with or without completeness records
-        items = ''.join(f'<li>{g}</li>' for g in gaps) or '<li>Every part was read in full.</li>'
-        rows.append(f"<li><b>{_esc(p['key'])}</b><ul>{items}</ul></li>")
-    return ('<details class="ck-limits" style="margin:16px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-size:13px">'
-            '<summary style="cursor:pointer;font-weight:600">Fetch requests</summary><p style="color:var(--muted)">Each PR is read through Qodo\'s managed tools, a page at a time. '
-            'A part that wasn\'t read in full never counts as a clean review. Diagrams and fonts load from their public CDNs.</p><ul>' + ''.join(rows) + '</ul></details>')
-
-
-def gap_block(gap: dict) -> str:
-    """The missing PRs, in the page's flow for a style without the Work Package script (Work Package draws it above each page)."""
-    return ('<div role="status" class="ck-gap" style="margin:16px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-size:13px">'
-            f"<b>{gap['collected']} of {gap['requested']} requested PRs are in this review.</b> {_esc(gap['why'])} "
-            f"Missing: {_esc(', '.join(gap['omitted']) or 'unknown')}. {_esc(gap['fix'])}</div>")
-
-
 def _esc(s: str) -> str:
     return (s or "").replace("&", "&amp;").replace("<", "&lt;").replace('"', "&quot;")
 
 
 def menu(sdir: Path, data: dict, mode: str, links: dict[str, str] | None = None) -> list[dict]:
-    """The style switcher's entries: how to open each ready style from this page. Served, the server renders any
-    style; a snapshot opens the styles exported next to it (`links`: style -> file). The rest carry the ask to copy
-    for Claude: a style whose content the skill hasn't written, or one not exported with this page."""
+    """How to open each page from this one: served, at its route; a snapshot, the file exported next to it (`links`:
+    style -> file), else the ask to copy for Claude."""
     out = []
     for k, v in STYLES.items():
         if not v["ready"]:
             continue
         url = ("/index.html" if k == APP else f"/s/{k}") if mode == "serve" else (links or {}).get(k)
         e = {"id": k, "name": v["name"], "what": v["what"], "url": url}
-        need = missing_content(k, data)
-        if need:
-            e["needs"] = "Not written yet."
-            e["ask"] = f"/review-prs write the {v['name'].lower()} for review session {sdir.name}, then export it in the {v['name']} style"
-        elif not url:
+        if not url:
             e["ask"] = f"/review-prs export review session {sdir.name} in the {v['name']} style"
         out.append(e)
     return out
@@ -226,18 +164,18 @@ def render(style: str, sdir: Path, *, mode: str = "snapshot", title: str | None 
            links: dict[str, str] | None = None, access_link: bool = False) -> str:
     """The style as a page fragment (title, fonts, styles, markup, scripts; no html/head/body).
     mode: "serve" (notes go to the local server) or "snapshot" (they stay in the reader's browser).
-    links: in a snapshot, the other styles exported next to it (style -> file name)."""
+    links: in a snapshot, the other pages exported next to it (style -> file name)."""
     style = require(style)
     if style == APP:
         raise ValueError("Agent Session Review style is the app itself; use export.build")
     data = data or json.loads((sdir / "review-data.json").read_text())
-    view = view_data(sdir, inline_media=(mode != "serve"), data=data, story_media=(style == "onepage"))
+    view = view_data(sdir, inline_media=(mode != "serve"), data=data)
     if mode != "serve":   # a shared page never carries or applies the exporter's personal preferences to its readers
         view["prefs"] = {"enabled": False, "rules": []}
     meta = STYLES[style]
     host = {"mode": mode, "style": style, "cockpit": "/index.html" if mode == "serve" else None,
             "styles": menu(sdir, data, mode, links),
-            "missing": missing_content(style, data), "recipes": _recipes(),
+            "recipes": _recipes(),
             "session": sdir.name if mode == "serve" else None}
     from .widget_schema import for_page
     host["widget_data"] = for_page(data, sdir)   # each displayed widget: valid, gap or unavailable, by the stored widget data schema
@@ -259,15 +197,11 @@ def render(style: str, sdir: Path, *, mode: str = "snapshot", title: str | None 
         head, _, rest = NOTICE.partition('. ')   # the rule as its title, the rest below it
         tpl += NOTICE_BAR.replace('{{TITLE}}', head).replace('{{NOTICE}}', rest)
         host['limits'] = evidence_limits(data)   # shown in the refresh details, in full in a dialog
-        if '{{PACKAGE_SCRIPT}}' not in (STYLES_DIR / meta['template']).read_text():   # other styles have no refresh details: the limits as a block on the page
-            tpl += limits_block(host['limits'])
     if mode == "serve" and access_link:   # served to a browser that already holds access: Open in external browser asks the server to open a one-time link (never in a snapshot, never a key in the page)
         host['access_link'] = True
     gap = collection_gap(data) if enabled(data) else None
-    if gap:   # Work Package draws it in its own flow, under its fixed header and nav; the other styles' headers are sticky
+    if gap:   # drawn above every page, never above <body> where the fixed header and nav cover it
         host['collection_gap'] = gap
-        if '{{PACKAGE_SCRIPT}}' not in (STYLES_DIR / meta['template']).read_text():   # a fragment has no <body>: first in the body as_document makes
-            tpl = tpl.replace('</title>', '</title>' + gap_block(gap), 1)
     html = tpl.replace("{{TITLE}}", _esc(page_title), 1)
     extra = ""
     if "{{WALKTHROUGH}}" in html:   # Execution paths, Code changes and Finding review: always drawn, with data only when the session has their files

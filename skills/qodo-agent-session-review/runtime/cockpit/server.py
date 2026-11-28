@@ -167,7 +167,7 @@ def open_browser_briefly(url, wait=BROWSER_WAIT):
 class Handler(SimpleHTTPRequestHandler):
     sdir: Path
     cfg: dict
-    style: str = "focus"   # what / shows; every style is also at /s/<name>, the app at /index.html
+    style: str = "package"   # what / shows (Work Package, also at /s/package); the notes app at /index.html
     boot: str = ""   # set per server start, so a switcher pick from an earlier run never outlives it
 
     def __init__(self, *a, **kw):
@@ -251,8 +251,9 @@ class Handler(SimpleHTTPRequestHandler):
         from .styles import APP, as_document, render, require
         try:
             name = require(name)
-        except ValueError as e:
-            return self._html(f"<!doctype html><meta charset=utf-8><title>Unknown style</title><p>{e}</p><p><a href='/index.html'>Open Agent Session Review</a></p>", 404)
+        except ValueError:   # an old review style's link: those styles are gone, so it opens Work Package
+            self.send_response(302); self.send_header("Location", "/"); self.end_headers()
+            return
         if name == APP:
             self.send_response(302); self.send_header("Location", "/index.html"); self.end_headers()
             return
@@ -340,10 +341,9 @@ class Handler(SimpleHTTPRequestHandler):
             from . import recipes as R
             return self._json({"recipes": R.load_all(), "requests": R.requests()})
         if self.path == "/api/styles":
-            from .styles import APP, STYLES, missing_content
-            data = self._data()   # a style whose content the skill hasn't written has nothing to open yet
+            from .styles import APP, STYLES
             return self._json({"current": self.style, "styles": [{"id": k, "name": v["name"], "what": v["what"],
-                               "url": None if k != APP and missing_content(k, data) else "/index.html" if k == APP else f"/s/{k}"}
+                               "url": "/index.html" if k == APP else f"/s/{k}"}
                                for k, v in STYLES.items() if v["ready"]],
                                "recipes": _saved_recipes()})
         if self.path == "/api/memory":
