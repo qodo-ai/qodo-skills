@@ -301,6 +301,31 @@ class DataPathTests(RenderBase, unittest.TestCase):
         self.assertEqual(self.run_js(y, "fieldPart(Y.contracts[0].data.fields[0])"), "cache")   # stored in the sessions part
 
 
+class MapLabelTests(unittest.TestCase):
+    """e2e run 2: map labels wrap only between the parts of a name, and a part without a valid kind isn't labelled service."""
+    SRC = (util.ROOT / 'app/styles/contract-map.js').read_text()
+
+    def js(self, names, expr):
+        lines = [next(l for l in self.SRC.splitlines() if l.lstrip().startswith(f"const {n} = ")) for n in names]
+        code = ("const esc=(s)=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'),plain=(s)=>String(s||'').replace(/`/g,'');"
+                + "\n".join(lines) + f"\nresult={expr};")
+        r = subprocess.run(['node', '-e', SCRIPT], input=json.dumps({'code': code}), capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    def test_a_contract_label_breaks_only_at_separators(self):
+        got = self.js(["brk"], "brk('toast.joinedSession / toast.joined_long-Session <b>')")
+        self.assertEqual(got, "toast.<wbr>joinedSession /<wbr> toast.<wbr>joined_<wbr>long-<wbr>Session &lt;b&gt;")
+        rule = next(l for l in self.SRC.splitlines() if l.startswith(".cm .cm-pill .n{"))
+        self.assertNotIn("anywhere", rule); self.assertIn("word-break:normal", rule)   # the browser never splits inside a word
+
+    def test_a_part_without_a_valid_kind_says_so(self):
+        got = self.js(["kindLabel"], "[kindLabel({kind:'service',part:'unknown'}), kindLabel({kind:'store',part:'cache'}), kindLabel({kind:'ui'})]")
+        self.assertEqual(got, ["kind not given", "store", "ui"])
+        sysd, _ = normalize({**raw(), "components": [{"id": "api", "name": "API", "kind": "gizmo"}, {"id": "cli", "name": "C", "kind": "ui"}]}, data(), fetch=False)
+        self.assertEqual([(c["kind"], c.get("part")) for c in sysd["components"]], [("service", "unknown"), ("ui", None)])
+
+
 class StepperTests(unittest.TestCase):
     """The data's path, one step at a time: flat Back and Next inside the widget, never a floating bar or a button to open it."""
     SRC = (util.ROOT / 'app/styles/contract-map.js').read_text()

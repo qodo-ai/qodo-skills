@@ -63,7 +63,7 @@ const CM = (() => {
 .cm .cm-pills{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:4px;align-items:center;z-index:2}
 .cm .cm-pill{display:flex;align-items:center;gap:5px;max-width:180px;border:1.5px solid var(--c);background:var(--cs);border-radius:7px;padding:3px 7px;font:500 11.5px/1.25 var(--f-mono);text-align:left;box-shadow:0 0 0 3px var(--surface)}
 .cm .cm-pill.ch-missing{border-style:dashed;color:var(--bad)}
-.cm .cm-pill .n{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.cm .cm-pill .n{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:normal;word-break:normal}
 .cm .cm-pill .f{flex:none;font:700 9px/1 var(--f-mono);color:var(--bad)}
 .cm .cm-pill .ok{flex:none;color:var(--ok);font-weight:700}
 .cm .cm-pill:hover{box-shadow:0 0 0 3px var(--surface),var(--shadow)}
@@ -312,7 +312,8 @@ const CM = (() => {
   function svgEl(tag, attrs) { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; }
   const strong = (c) => (c.collisions || []).some((h) => h.strong) || !!c.collision;
   function flag(c) { return c.change === "missing" ? "GAP" : strong(c) ? "COLLIDES" : c.unasked ? "UNASKED" : c.mismatch ? "≠" : c.compat === "breaking" ? "BREAKS" : c.door === "one-way" ? "1-WAY" : ""; }
-  const pillHtml = (c) => `<button type="button" class="cm-pill ch-${c.change}" data-cmc="${esc(c.id)}" title="${esc(`${CHANGE[c.change]} ${KIND[c.kind] || c.kind}: ${plain(c.name)}`)}"><span class="n">${esc(plain(c.name))}</span>${flag(c) ? `<span class="f">${flag(c)}</span>` : ""}${S.reviewed[c.id] ? `<span class="ok">✓</span>` : ""}</button>`;
+  const brk = (s) => esc(plain(s)).replace(/([./_-])/g, "$1<wbr>");   // a code name may wrap after . / _ or -, never inside a word
+  const pillHtml = (c) => `<button type="button" class="cm-pill ch-${c.change}" data-cmc="${esc(c.id)}" title="${esc(`${CHANGE[c.change]} ${KIND[c.kind] || c.kind}: ${plain(c.name)}`)}"><span class="n">${brk(c.name)}</span>${flag(c) ? `<span class="f">${flag(c)}</span>` : ""}${S.reviewed[c.id] ? `<span class="ok">✓</span>` : ""}</button>`;
   const MAXPILLS = 3;   // more on one arrow reads as a wall: the rest open from their component
   function renderMap() {
     const board = $(".cm-board"), vp = $(".cm-vp"), sizer = $(".cm-sizer");
@@ -322,7 +323,7 @@ const CM = (() => {
     for (const n of Y.components) {   // draw first: the heights set the rows
       const b = document.createElement("button");
       b.type = "button"; b.className = `cm-node k-${n.kind}`; b.dataset.cmn = n.id; b.style.width = NW + "px";
-      b.innerHTML = `<span class="t"><span class="tk">${PICON(compPart(n))}${esc(n.kind)}</span>${(n.prs || []).length ? `<span class="prs">${esc(n.prs.map(short).join(" "))}</span>` : ""}</span><span class="nm">${esc(n.name)}</span>${n.role ? `<span class="sub">${esc(n.role)}</span>` : ""}${n.risk ? `<span class="ft"><span class="rk ${n.risk}" title="${esc(n.why || (n.risk_from && CON[n.risk_from] ? `from ${plain(CON[n.risk_from].name)}` : ""))}">${RISK[n.risk].toUpperCase()}</span></span>` : ""}`;
+      b.innerHTML = `<span class="t"><span class="tk">${PICON(compPart(n))}${esc(kindLabel(n))}</span>${(n.prs || []).length ? `<span class="prs">${esc(n.prs.map(short).join(" "))}</span>` : ""}</span><span class="nm">${esc(n.name)}</span>${n.role ? `<span class="sub">${esc(n.role)}</span>` : ""}${n.risk ? `<span class="ft"><span class="rk ${n.risk}" title="${esc(n.why || (n.risk_from && CON[n.risk_from] ? `from ${plain(CON[n.risk_from].name)}` : ""))}">${RISK[n.risk].toUpperCase()}</span></span>` : ""}`;
       board.appendChild(b); els[n.id] = b;
     }
     const colH = cols.map((col) => col.reduce((h, id) => h + els[id].offsetHeight, 0) + GY * (col.length - 1)), maxH = Math.max(...colH, 100);
@@ -473,6 +474,7 @@ const CM = (() => {
   const COMP_PART = { service: "service", library: "package", store: "table", queue: "queue", external: "external", ui: "ui" };   // infra says nothing about the part
   const CON_PART = { endpoint: "endpoint", webhook: "endpoint", event: "queue", queue: "queue", table: "table" };
   const compPart = (n) => (n && (n.part || COMP_PART[n.kind])) || "unknown";
+  const kindLabel = (n) => n.part === "unknown" ? "kind not given" : n.kind;   // written without a valid kind: not labelled as the service it was read as
   const conPart = (c) => (c && CON_PART[c.kind]) || "unknown";
   const stepPart = (s) => s.part || (s.component && COMP[s.component] ? compPart(COMP[s.component]) : s.contract ? conPart(CON[s.contract]) : "unknown");
   const fieldPart = (x) => { const head = (/^[A-Za-z_]\w*/.exec(x.column) || [""])[0];   // a column that starts with a part's id is stored in that part
@@ -573,7 +575,7 @@ const CM = (() => {
   }
   function componentHtml(n) {
     const gives = ORDER.filter((c) => c.from === n.id), takes = ORDER.filter((c) => c.to.includes(n.id));
-    return `<div class="cm-bar"><span class="kc">${esc(n.kind)}</span>${n.risk ? `<span class="rk ${n.risk}">${RISK[n.risk].toUpperCase()}</span>` : ""}<span class="sp"></span><button class="cm-btn" type="button" data-cmhome>← The system</button></div>
+    return `<div class="cm-bar"><span class="kc">${esc(kindLabel(n))}</span>${n.risk ? `<span class="rk ${n.risk}">${RISK[n.risk].toUpperCase()}</span>` : ""}<span class="sp"></span><button class="cm-btn" type="button" data-cmhome>← The system</button></div>
       <div class="cm-dh"><h3>${esc(n.name)}</h3>${n.role ? `<p class="lede">${md(n.role)}</p>` : ""}<div class="chips">${n.repo ? `<span class="tg">${esc(n.repo)}</span>` : ""}${(n.prs || []).map((k) => `<span class="pc">${esc(short(k))}</span>`).join("")}</div>
       ${n.risk ? `<p class="muted" style="margin:0;font-size:14px">${esc(RISK[n.risk])}${n.why ? `: ${md(n.why)}` : n.risk_from && CON[n.risk_from] ? `, from the riskiest contract at it: <button type="button" class="lk" data-cmc="${esc(n.risk_from)}">${esc(plain(CON[n.risk_from].name))}</button>` : ""}.</p>` : ""}</div>
       <div class="cm-cols"><div class="cm-col"><div class="sec"><h4>Provides<span>${gives.length}</span></h4>${gives.length ? clist(gives, (c) => `→ ${c.to.map(compName).join(", ")}`) : `<p class="muted" style="margin:0">Nothing in this package.</p>`}</div></div>
