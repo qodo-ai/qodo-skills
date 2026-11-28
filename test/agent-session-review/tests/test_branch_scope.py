@@ -149,7 +149,11 @@ const C = { prs: [P, Q] }, prs = () => C.prs;
         self.assertIn('>Run local review<', out['none'])
         self.assertEqual(out['none'].count('data-actall'), 2)   # one action, in Finding review and Merge status; nothing per branch
         self.assertIn('Run local reviews', out['none'])
-        self.assertIn('The local Qodo review failed: repo_not_connected: Repository is not connected', out['none'])
+        self.assertIn('>Review failed<', out['none'])   # a short status; the reason is on the title icon's hover
+        self.assertIn('1 failed · 1 to run', out['none'])
+        for html in out.values():
+            self.assertNotIn('repo_not_connected', html)
+            self.assertNotIn('Repository is not connected', html)
         self.assertIn('Queued for the agent, will run on its next turn', out['open'])
         self.assertIn('The agent is running the local reviews', out['claimed'])
         for state in ('open', 'claimed'):
