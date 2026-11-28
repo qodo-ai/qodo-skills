@@ -227,7 +227,10 @@ const CM = (() => {
 .cm .q pre{margin:0;white-space:pre-wrap;font:12px/1.5 var(--f-mono);color:var(--ink);overflow-wrap:anywhere}
 .cm .unk{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none;font-size:14px}
 .cm .unk li{padding:8px 11px;border-radius:9px;border:1px dashed var(--line)}
-.cm .unk b{font-weight:600}`;
+.cm .unk b{font-weight:600}
+.cm svg.pi,.cm .cm-board svg.pi,.cm .lanes svg.pi{position:static;display:inline-block;overflow:hidden;width:14px;height:14px;flex:none;vertical-align:-2px;color:var(--muted)}
+.cm .cm-node .tk{display:inline-flex;gap:5px;align-items:center} .cm .cm-board .cm-node svg.pi{width:13px;height:13px;color:var(--faint)}
+.cm .lk .pi{color:inherit} .cm .cm-legend .pl{display:inline-flex;gap:5px;align-items:center} .cm .cm-legend .pl .pi{margin:0}`;
   const CHANGE = { added: "Added", changed: "Changed", removed: "Removed", missing: "Missing", unchanged: "Unchanged" };
   const KIND = { endpoint: "Endpoint", webhook: "Webhook", event: "Event", queue: "Queue", table: "Table", schema: "Schema", type: "Type / API", flag: "Flag",
     config: "Config", cli: "CLI", file: "File", budget: "Budget", capability: "Capability" };
@@ -313,7 +316,7 @@ const CM = (() => {
     for (const n of Y.components) {   // draw first: the heights set the rows
       const b = document.createElement("button");
       b.type = "button"; b.className = `cm-node k-${n.kind}`; b.dataset.cmn = n.id; b.style.width = NW + "px";
-      b.innerHTML = `<span class="t"><span>${esc(n.kind)}</span>${(n.prs || []).length ? `<span class="prs">${esc(n.prs.map(short).join(" "))}</span>` : ""}</span><span class="nm">${esc(n.name)}</span>${n.role ? `<span class="sub">${esc(n.role)}</span>` : ""}${n.risk ? `<span class="ft"><span class="rk ${n.risk}" title="${esc(n.why || (n.risk_from && CON[n.risk_from] ? `from ${plain(CON[n.risk_from].name)}` : ""))}">${RISK[n.risk].toUpperCase()}</span></span>` : ""}`;
+      b.innerHTML = `<span class="t"><span class="tk">${PICON(compPart(n))}${esc(n.kind)}</span>${(n.prs || []).length ? `<span class="prs">${esc(n.prs.map(short).join(" "))}</span>` : ""}</span><span class="nm">${esc(n.name)}</span>${n.role ? `<span class="sub">${esc(n.role)}</span>` : ""}${n.risk ? `<span class="ft"><span class="rk ${n.risk}" title="${esc(n.why || (n.risk_from && CON[n.risk_from] ? `from ${plain(CON[n.risk_from].name)}` : ""))}">${RISK[n.risk].toUpperCase()}</span></span>` : ""}`;
       board.appendChild(b); els[n.id] = b;
     }
     const colH = cols.map((col) => col.reduce((h, id) => h + els[id].offsetHeight, 0) + GY * (col.length - 1)), maxH = Math.max(...colH, 100);
@@ -431,7 +434,7 @@ const CM = (() => {
     if (!refs.length && !empty) return "";
     return `<div class="sec"><h4>${title}<span>${refs.length || ""}</span></h4>${refs.length ? `<ul class="refs">${refs.map((r, i) => refHtml(r, `${c.id}:${side}:${i}`, openChanged && (r.changed || (!r.diff && r.excerpt)) && i < 3)).join("")}</ul>` : `<p class="muted" style="margin:0;font-size:14px">${empty}</p>`}</div>`;
   }
-  const compBtn = (id) => COMP[id] ? `<button type="button" class="lk" data-cmn="${esc(id)}">${esc(COMP[id].name)}</button>` : "?";
+  const compBtn = (id) => COMP[id] ? `<button type="button" class="lk" data-cmn="${esc(id)}">${PICON(compPart(COMP[id]))} ${esc(COMP[id].name)}</button>` : "?";
   function clist(cs, sub) { return `<div class="chips" style="flex-direction:column;align-items:stretch">${cs.map((c) => `<button type="button" class="cm-li ch-${c.change}" data-cmc="${esc(c.id)}"><i class="sw"></i><span class="nm">${md(c.name)}</span><span class="mt">${esc(sub ? sub(c) : CHANGE[c.change].toLowerCase())}</span></button>`).join("")}</div>`; }
   function mergeHtml() {
     if ((C.deploy || []).length) return `<div class="sec"><h4>Rollout, in order</h4><ol class="mo">${C.deploy.map((x) => `<li><b>${md(x.step)}</b>${x.why ? `<br><span class="muted">${md(x.why)}</span>` : ""}${x.verify ? `<br><span class="muted">Verify: ${md(x.verify)}</span>` : ""}</li>`).join("")}</ol></div>`;
@@ -445,6 +448,30 @@ const CM = (() => {
   const COSTK = { n_plus_one: "N+1", fan_out: "Fan-out", repeated_read: "Repeated read", chain: "Chained calls", unbounded: "Unbounded", sync_call: "Sync call" };
   const HOLD = { broken: ["Broken", "bad"], unclear: ["Unclear", "warn"], holds: ["Holds", "good"] };
   const DATA_KINDS = ["endpoint", "webhook", "event", "queue", "table", "schema"];
+  /* one Lucide icon per kind of part, wherever the widget draws one; "unknown" when the data doesn't say */
+  const PART = { ui: ["UI / page", '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/>'],
+    endpoint: ["API endpoint", '<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>'],
+    service: ["Service / function", '<rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/>'],
+    queue: ["Queue / event", '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>'],
+    table: ["Database / table", '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/>'],
+    cache: ["Cache", '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>'],
+    external: ["External service", '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>'],
+    job: ["Job / worker", '<line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/>'],
+    package: ["Package / module", '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><polyline points="3.29 7 12 12 20.71 7"/><path d="m7.5 4.27 9 5.15"/>'],
+    unknown: ["Kind not given", '<path d="M10.1 2.182a10 10 0 0 1 3.8 0"/><path d="M13.9 21.818a10 10 0 0 1-3.8 0"/><path d="M17.609 3.721a10 10 0 0 1 2.69 2.7"/><path d="M2.182 13.9a10 10 0 0 1 0-3.8"/><path d="M20.279 17.609a10 10 0 0 1-2.7 2.69"/><path d="M21.818 10.1a10 10 0 0 1 0 3.8"/><path d="M3.721 6.391a10 10 0 0 1 2.7-2.69"/><path d="M6.391 20.279a10 10 0 0 1-2.69-2.7"/>'] };
+  const PICON = (p) => { const [label, d] = PART[p] || PART.unknown; return `<svg class="pi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="${label}"><title>${label}</title>${d}</svg>`; };
+  const COMP_PART = { service: "service", library: "package", store: "table", queue: "queue", external: "external", ui: "ui" };   // infra says nothing about the part
+  const CON_PART = { endpoint: "endpoint", webhook: "endpoint", event: "queue", queue: "queue", table: "table" };
+  const compPart = (n) => (n && (n.part || COMP_PART[n.kind])) || "unknown";
+  const conPart = (c) => (c && CON_PART[c.kind]) || "unknown";
+  const stepPart = (s) => s.part || (s.component && COMP[s.component] ? compPart(COMP[s.component]) : s.contract ? conPart(CON[s.contract]) : "unknown");
+  const fieldPart = (x) => /^[A-Za-z_]\w*\.[A-Za-z_]\w*$/.test(x.column) ? "table" : "unknown";   // a plain table.column, nothing looser
+  const costPart = (k) => k.part || (k.contracts.length ? conPart(CON[k.contracts[0]]) : "unknown");
+  function partsPresent() {   // the legend: only the kinds this package draws
+    const ps = [...Y.components.map(compPart), ...(hasLanes() ? Y.flows.flatMap((f) => f.steps.map(stepPart)) : []), ...(Y.costs || []).map(costPart),
+      ...Y.contracts.flatMap((c) => c.data ? [...(c.data.fields || []).map(fieldPart), ...(c.data.queries || []).map((q) => q.part || "unknown"), ...((c.data.cache || []).length ? ["cache"] : [])] : [])];
+    return Object.keys(PART).filter((p) => ps.includes(p));
+  }
   const muted = (t) => `<p class="muted" style="margin:0;font-size:14px">${t}</p>`;
   const notChecked = (what) => muted(`Not checked: the agent didn't write ${what}.`);
   const conBtn = (id) => CON[id] ? `<button type="button" class="lk" data-cmc="${esc(id)}">${esc(plain(CON[id].name))}</button>` : "";
@@ -474,7 +501,7 @@ const CM = (() => {
     const edges = steps.slice(1).map((s, i) => { const a = pos[i], b = pos[i + 1], sx = a.x + SW, sy = a.y + SH / 2, ex = b.x - 3, ey = b.y + SH / 2, dx = (ex - sx) / 2;
       return `<path class="lane-e${s.cost ? " cost" : ""}" d="M${sx},${sy} C${sx + dx},${sy} ${ex - dx},${ey} ${ex},${ey}" marker-end="url(#cm-lah${fi})"/>`; }).join("");
     const card = (s, i) => { const k = s.cost && cost[s.cost];
-      return `<div class="stp${k ? " cost" : ""}" style="left:${pos[i].x}px;top:${pos[i].y}px;width:${SW}px;height:${SH}px" title="${esc(`${plain(s.text)}${s.moves ? ` · carries ${plain(s.moves)}` : ""}${k ? ` · ${k.title}` : ""}`)}"><span class="tx"><b>${i + 1}</b>${esc(plain(s.text))}</span>${s.moves ? `<span class="mv">carries ${esc(plain(s.moves))}</span>` : ""}<span class="chips">${s.pr && s.pr.includes("#") ? `<span class="pc">${esc(short(s.pr))}</span>` : ""}${k ? `<span class="tg bad">${esc(COSTK[k.kind])}</span>` : ""}${s.contract ? conBtn(s.contract) : s.ref ? refLink(s.ref, false) : ""}</span></div>`; };
+      return `<div class="stp${k ? " cost" : ""}" style="left:${pos[i].x}px;top:${pos[i].y}px;width:${SW}px;height:${SH}px" title="${esc(`${plain(s.text)}${s.moves ? ` · carries ${plain(s.moves)}` : ""}${k ? ` · ${k.title}` : ""}`)}"><span class="tx"><b>${i + 1}</b>${PICON(stepPart(s))} ${esc(plain(s.text))}</span>${s.moves ? `<span class="mv">carries ${esc(plain(s.moves))}</span>` : ""}<span class="chips">${s.pr && s.pr.includes("#") ? `<span class="pc">${esc(short(s.pr))}</span>` : ""}${k ? `<span class="tg bad">${esc(COSTK[k.kind])}</span>` : ""}${s.contract ? conBtn(s.contract) : s.ref ? refLink(s.ref, false) : ""}</span></div>`; };
     return `<div class="lanes-in" style="width:${W}px;height:${H}px">${lanes.map((l, i) => `<div class="ln-b${i % 2 ? " alt" : ""}" style="top:${i * LH}px;height:${LH}px"></div><div class="ln-h" style="top:${i * LH}px">${esc(l.split("/").pop())}</div>`).join("")}<svg width="${W}" height="${H}" aria-hidden="true"><defs><marker id="cm-lah${fi}" class="lane-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>${edges}</svg>${steps.map(card).join("")}</div>`;
   }
   function lanesHtml(f, fi) {
@@ -486,7 +513,7 @@ const CM = (() => {
     const ks = Y.costs, n = (ks || []).length;
     if (!asked()) return "";
     return `<div class="sec" data-cmsec="cost"><h4>Hidden cost<span>${n || ""}</span></h4>${!ks ? notChecked("where queries or calls chain or pile up") : !n ? noneFound("no query or call chains, repeats or fans out")
-      : ks.map((k) => `<div class="fnd"><span><span class="tg ${k.unasked ? "bad" : "warn"}">${esc(COSTK[k.kind])}</span> <b>${md(k.title)}</b>${k.unasked ? ` <span class="tg bad">not asked for</span>` : ""}</span>${k.count || k.per || "cached" in k ? `<span>${k.count ? `<code>${esc(k.count)}</code>` : ""}${k.per ? ` ${esc(k.per)}` : ""}${k.cached === true ? ` <span class="tg good">cached</span>` : k.cached === false ? ` <span class="tg">not cached</span>` : ""}</span>` : ""}${k.why ? `<small>${md(k.why)}</small>` : ""}<small>${[...k.contracts.map(conBtn), ...k.refs.map(refLink), decBtn(k)].filter(Boolean).join(" · ")}</small></div>`).join("")}</div>`;
+      : ks.map((k) => `<div class="fnd"><span>${PICON(costPart(k))} <span class="tg ${k.unasked ? "bad" : "warn"}">${esc(COSTK[k.kind])}</span> <b>${md(k.title)}</b>${k.unasked ? ` <span class="tg bad">not asked for</span>` : ""}</span>${k.count || k.per || "cached" in k ? `<span>${k.count ? `<code>${esc(k.count)}</code>` : ""}${k.per ? ` ${esc(k.per)}` : ""}${k.cached === true ? ` <span class="tg good">cached</span>` : k.cached === false ? ` <span class="tg">not cached</span>` : ""}</span>` : ""}${k.why ? `<small>${md(k.why)}</small>` : ""}<small>${[...k.contracts.map(conBtn), ...k.refs.map(refLink), decBtn(k)].filter(Boolean).join(" · ")}</small></div>`).join("")}</div>`;
   }
   function boundHtml() {
     const bs = Y.boundaries, n = (bs || []).length, ord = Object.keys(HOLD);
@@ -503,9 +530,9 @@ const CM = (() => {
     if (!d) return asked() && DATA_KINDS.includes(c.kind) && c.change !== "missing" ? `<div class="sec"><h4>Reads and writes</h4>${notChecked("the fields, queries and cache behind it")}</div>` : "";
     const part = (k, label, body, none) => !(k in d) ? line(`${label}: not checked.`) : d[k].length ? body(d[k]) : line(none);
     return `<div class="sec"><h4>Reads and writes</h4>
-      ${part("fields", "Fields", (xs) => `<table class="dt"><thead><tr><th>API field</th><th>Stored as</th><th>Code</th></tr></thead><tbody>${xs.map((x) => `<tr><td><code>${esc(x.field)}</code></td><td><code>${esc(x.column)}</code></td><td>${refLink(x.ref, false)}</td></tr>`).join("")}</tbody></table>`, "Fields: checked, none found.")}
-      ${part("queries", "Queries", (xs) => xs.map((q) => `<div class="q"><span class="chips"><span class="kc">${esc(q.op)}</span><code>${esc(q.target)}</code>${q.runs ? `<span class="tg${["per item", "per event"].includes(q.runs) ? " warn" : ""}">runs ${esc(q.runs)}</span>` : ""}<span style="flex:1"></span>${refLink(q.ref)}</span>${q.text ? `<pre>${esc(q.text)}</pre>` : ""}</div>`).join(""), "Queries: checked, none found.")}
-      ${part("cache", "Cache", (xs) => xs.map((k) => `<div class="q"><span class="chips"><span class="kc">cache</span><b>${esc(k.where)}</b><span style="flex:1"></span>${refLink(k.ref)}</span>${k.key || k.ttl || k.invalidated ? `<span class="muted">${[k.key && `key ${k.key}`, k.ttl && `TTL ${k.ttl}`, k.invalidated && `invalidated ${k.invalidated}`].filter(Boolean).map(esc).join(" · ")}</span>` : ""}</div>`).join(""), "Cache: checked, none found.")}
+      ${part("fields", "Fields", (xs) => `<table class="dt"><thead><tr><th>API field</th><th>Stored as</th><th>Code</th></tr></thead><tbody>${xs.map((x) => `<tr><td><code>${esc(x.field)}</code></td><td>${PICON(fieldPart(x))} <code>${esc(x.column)}</code></td><td>${refLink(x.ref, false)}</td></tr>`).join("")}</tbody></table>`, "Fields: checked, none found.")}
+      ${part("queries", "Queries", (xs) => xs.map((q) => `<div class="q"><span class="chips">${PICON(q.part || "unknown")}<span class="kc">${esc(q.op)}</span><code>${esc(q.target)}</code>${q.runs ? `<span class="tg${["per item", "per event"].includes(q.runs) ? " warn" : ""}">runs ${esc(q.runs)}</span>` : ""}<span style="flex:1"></span>${refLink(q.ref)}</span>${q.text ? `<pre>${esc(q.text)}</pre>` : ""}</div>`).join(""), "Queries: checked, none found.")}
+      ${part("cache", "Cache", (xs) => xs.map((k) => `<div class="q"><span class="chips">${PICON("cache")}<span class="kc">cache</span><b>${esc(k.where)}</b><span style="flex:1"></span>${refLink(k.ref)}</span>${k.key || k.ttl || k.invalidated ? `<span class="muted">${[k.key && `key ${k.key}`, k.ttl && `TTL ${k.ttl}`, k.invalidated && `invalidated ${k.invalidated}`].filter(Boolean).map(esc).join(" · ")}</span>` : ""}</div>`).join(""), "Cache: checked, none found.")}
       ${(d.unknown || []).map((u) => line(`Couldn't establish ${md(u.what)}: ${md(u.why)}`)).join("")}</div>`;
   }
   function askedHtml(c) {   // the Agent decision behind a contract, and the costs that pile up on it
@@ -771,7 +798,7 @@ const CM = (() => {
         <div class="cm-ctl"><div class="cm-seg" role="radiogroup" aria-label="Show the contracts of"></div><div class="cm-search"><input type="search" autocomplete="off" placeholder="Search contracts, code, parts…" aria-label="Search the contracts"><div class="cm-res" hidden></div></div>${Y.flows.length ? `<button class="cm-btn pri" type="button" data-cmflow="0">Follow the data ▸</button>` : ""}</div></div>
       <div class="cm-rail"></div>
       <div class="cm-mapwrap"><div class="cm-vp"><div class="cm-sizer"><div class="cm-board"></div></div></div>
-        <div class="cm-legend">${["added", "changed", "removed", "missing", "unchanged"].filter((ch) => Y.counts[ch]).map((ch) => `<span class="ch-${ch}"><i class="${ch === "missing" ? "d" : ""}"></i>${CHANGE[ch]}${ch === "missing" ? ": no PR builds it" : ""}</span>`).join("")}<span><span class="rk high">HIGH RISK</span> a part's riskiest contract</span><span class="h">click a contract or a part · J/K next contract · C comment · R reviewed · Esc back</span></div></div>
+        <div class="cm-legend">${["added", "changed", "removed", "missing", "unchanged"].filter((ch) => Y.counts[ch]).map((ch) => `<span class="ch-${ch}"><i class="${ch === "missing" ? "d" : ""}"></i>${CHANGE[ch]}${ch === "missing" ? ": no PR builds it" : ""}</span>`).join("")}<span><span class="rk high">HIGH RISK</span> a part's riskiest contract</span>${partsPresent().map((p) => `<span class="pl">${PICON(p)}${PART[p][0]}</span>`).join("")}<span class="h">click a contract or a part · J/K next contract · C comment · R reviewed · Esc back</span></div></div>
       <div class="cm-body"><nav class="cm-list" aria-label="Contracts"></nav><section class="cm-detail" aria-live="polite"></section></div></div>`;
     el.querySelector(".cm-search input").addEventListener("input", search);
     if (!wired) { wired = true; document.addEventListener("click", onClick); document.addEventListener("keydown", onKey, true);

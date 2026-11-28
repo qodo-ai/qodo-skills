@@ -113,8 +113,9 @@ class SystemSchemaTests(unittest.TestCase):
                          {"system.data": "valid", "system.costs": "valid", "system.boundaries": "valid"})
 
 
-class SystemRenderTests(unittest.TestCase):
-    STUBS = ("const esc=(s)=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;'),"
+class RenderBase:
+    """Runs the System widget's own rendering functions in node, against a resolved package."""
+    STUBS =("const esc=(s)=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;'),"
              "md=esc,plain=(s)=>String(s||'').replace(/`/g,''),short=(k)=>'#'+String(k).split('#').pop(),"
              "ghBlob=(r)=>r.diff?'https://github.com/x/blob/h/'+r.path:null,compBtn=(id)=>'<b>'+id+'</b>';")
 
@@ -133,8 +134,10 @@ class SystemRenderTests(unittest.TestCase):
         sysd, _ = normalize(raw(**extra), d, fetch=False)
         return resolve({**d, "system": sysd})
 
-    def test_an_older_package_renders_exactly_as_before(self):
-        y = self.resolved()   # only contracts and flows, as written before these questions
+
+class SystemRenderTests(RenderBase, unittest.TestCase):
+    def test_an_older_package_draws_no_new_sections(self):
+        y = self.resolved()   # only contracts and flows, as written before these questions; it gains only the part icons
         self.assertFalse(self.run_js(y, "asked()")); self.assertFalse(self.run_js(y, "hasLanes()"))   # the flow keeps its old cards
         for part in ("unaskedHtml()", "costHtml()", "boundHtml()", "unknownHtml()", "dataHtml(Y.contracts[0])", "askedHtml(Y.contracts[0])"):
             self.assertEqual(self.run_js(y, part), "", part)   # nothing new is drawn, not even "not checked"
@@ -182,6 +185,42 @@ class SystemRenderTests(unittest.TestCase):
         self.assertEqual(html.count('class="ln-h"'), 2)   # o/cli and o/api
         self.assertEqual(html.count('class="stp'), 3); self.assertEqual(html.count('lane-e cost'), 1)
         self.assertIn("carries roots", html); self.assertIn("Fan-out", html); self.assertIn('data-cmflow="0"', html)
+
+
+class PartIconTests(RenderBase, unittest.TestCase):
+    """One fixed icon per kind of part, from the data; a neutral one when the data doesn't say."""
+    def test_parts_are_given_or_left_unknown_never_guessed(self):
+        d = data()
+        r = raw(flows=[{"title": "f", "steps": [{"text": "a", "part": "job"}, {"text": "b", "part": "robot"}]}],
+                costs=[{"id": "n1", "title": "t", "kind": "chain", "part": "cache", "refs": [DEF]}],
+                contract={"data": {"queries": [{"target": "rooms", "part": "table", "ref": DEF}]}})
+        r["components"] = [{"id": "api", "name": "API", "kind": "store"}, {"id": "cli", "name": "Client", "part": "ui"}, {"id": "x", "name": "X", "kind": "blob"}]
+        sysd, warn = normalize(r, d, fetch=False)
+        comps = {c["id"]: c for c in sysd["components"]}
+        self.assertNotIn("part", comps["api"])   # a store: the page reads it as a data store
+        self.assertEqual((comps["cli"]["part"], comps["x"]["part"]), ("ui", "unknown"))   # no valid kind: read as service, drawn as not given
+        self.assertEqual([s.get("part") for s in sysd["flows"][0]["steps"]], ["job", None])
+        self.assertTrue(any("part is one of" in w for w in warn))
+        self.assertEqual((sysd["costs"][0]["part"], sysd["contracts"][0]["data"]["queries"][0]["part"]), ("cache", "table"))
+
+    def test_the_same_kind_draws_the_same_icon_everywhere(self):
+        steps = [{"text": "read", "contract": "roots", "ref": USE}, {"text": "client", "component": "cli"}, {"text": "?"}]
+        y = self.resolved(flows=[{"title": "f", "steps": steps}], costs=[{"id": "n1", "title": "t", "kind": "chain", "refs": [DEF], "contracts": ["roots"]}],
+                          contract={"data": {"fields": [{"field": "roots", "column": "a.roots", "ref": DEF}, {"field": "x", "column": "Collab.map (in memory)", "ref": DEF}]}})
+        y["components"][1]["kind"] = "ui"; y["components"][1].pop("part")   # the fixture's components were written without a kind
+        got = self.run_js(y, "({parts: Y.flows[0].steps.map(stepPart), fields: Y.contracts[0].data.fields.map(fieldPart), cost: costPart(Y.costs[0]),"
+                             " present: partsPresent(), table: PICON('table'), lanes: lanesHtml(Y.flows[0], 0), costs: costHtml(), data: dataHtml(Y.contracts[0])})")
+        self.assertEqual(got["parts"], ["table", "ui", "unknown"])   # a table contract, a ui component, nothing said
+        self.assertEqual((got["fields"], got["cost"]), (["table", "unknown"], "table"))
+        for html in (got["lanes"], got["costs"], got["data"]):
+            self.assertIn(got["table"], html)   # one icon for a database table, in every place it is drawn
+        self.assertIn('aria-label="Kind not given"', got["lanes"])
+        self.assertEqual(got["present"], ["ui", "table", "unknown"])   # the legend: only the kinds this package draws, in a fixed order
+
+    def test_an_older_package_legend_lists_only_its_component_kinds(self):
+        y = self.resolved()
+        y["components"][0]["kind"] = "service"; y["components"][0].pop("part")   # a saved package: no part, a kind it was written with
+        self.assertEqual(self.run_js(y, "partsPresent()"), ["service", "unknown"])
 
 
 if __name__ == '__main__':
