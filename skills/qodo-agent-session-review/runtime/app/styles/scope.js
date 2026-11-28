@@ -38,7 +38,7 @@ function brTriage() {   // Finding review, for the local branches: an empty stat
   const row = ([p, s, words]) => { const n = (p.findings || []).filter(isOpen).length;
     return `<li class="br-r"><span class="br-ic">${brIcon("sico")}</span><b>${esc(p.repo)}</b><span class="br-b">${esc(p.head)}</span><span class="br-w${s === "failed" ? " bad" : s === "ok" ? "" : " todo"}">${esc(s === "ok" ? `${words}: ${pl(n, "open finding")}` : words)}</span></li>`; };
   const empty = none.length ? `<div class="br-empty">${BRILL}<p class="br-em">No local review yet</p>${none.length < B.length || B.length > 1 ? `<p class="muted br-es">${esc(none.map(([p]) => `${p.repo.split("/").pop()} · ${p.head}`).join(", "))}</p>` : ""}${brAction("Run local review")}</div>` : "";
-  return empty + (rest.length ? `<div class="dcard tblock br-lr"><div class="dbody"><ul class="br-l">${rest.map(row).join("")}</ul></div></div>` : "");   // to run them again: the notification center's button
+  return empty + (rest.length ? `<div class="dcard tblock br-lr"><div class="dbody"><ul class="br-l">${rest.map(row).join("")}</ul>${!none.length && rest.some(([, s]) => s === "failed") ? brAction("Run local review") : ""}</div></div>` : "");   // a failed review: run them again here (the empty state has its own button)
 }
 function brVerdict(B) {   // Merge status for local branches: is each ready to become a PR
   if (!B.length) return "";
@@ -54,7 +54,7 @@ function brVerdict(B) {   // Merge status for local branches: is each ready to b
     ${card("Local reviews current", `${B.length - todo.length}<small class="vd-of">of ${B.length}</small>`, todo.length ? s([failed && `${failed} failed`, todo.length > failed && `${todo.length - failed} to run`].filter(Boolean).join(" · ")) : s("at the branch tip", "none"), todo.length ? "block" : "none")}
     ${card("Uncommitted changes", dirty, dirty ? s("left out of this review") : s("none", "none"), "none")}
     ${card("Branches not pushed", unp, unp ? s("not on the remote") : s("all pushed", "none"), "none")}
-</div>`;   // "Local" is in the header (brHead)
+${failed ? brAction("Run local review") : ""}</div>`;   // "Local" is in the header (brHead); after a failed review, the one way to run it again
 }
 function actRender() { if (typeof render === "function") render(); }
 function actLoad() {   // read the requests; while one is waiting, check again; when one finishes, reload for its results
@@ -91,6 +91,7 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 
 .pkst svg[aria-label="Local branch"]{width:16px;height:16px}
 .pkgh svg.br-pc{fill:none;stroke:currentColor}
+.vd-br>.act{grid-column:1/-1;margin:4px 0 0}
 </style>`);
 if (typeof WDACT === "object" && KIT.served) WDACT.local = { label: "Run local reviews", run: brRunAll };   // the notification center's action slot: the same queued request
 Object.assign(globalThis, { isBr, scopeCount, brIcon, brChip, brHead, brHost, brReviewed, brRunAll, brAction });   // package.js reaches these through globalThis, so its functions also run without this part; brRunAll/brAction for the notification center
