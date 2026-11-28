@@ -144,17 +144,33 @@ const C = { prs: [P, Q] }, prs = () => C.prs;
             done = subprocess.run(['node', '-e', code], capture_output=True, text=True)
             self.assertEqual(done.returncode, 0, done.stderr)
             out[state] = ' '.join(json.loads(done.stdout))
-        self.assertIn('Run a local review to see findings.', out['none'])
+        self.assertIn('No local review yet', out['none'])
+        self.assertIn('class="br-ill"', out['none'])   # the empty state's illustration
+        self.assertIn('>Run local review<', out['none'])
         self.assertEqual(out['none'].count('data-actall'), 2)   # one action, in Finding review and Merge status; nothing per branch
         self.assertIn('Run local reviews', out['none'])
         self.assertIn('The local Qodo review failed: repo_not_connected: Repository is not connected', out['none'])
-        self.assertIn('Not reviewed yet', out['none'])
         self.assertIn('Queued for the agent, will run on its next turn', out['open'])
         self.assertIn('The agent is running the local reviews', out['claimed'])
         for state in ('open', 'claimed'):
             self.assertNotIn('<button', out[state])   # queued: no other buttons
         for html in out.values():
             self.assertNotIn('Ready to merge', html)
+
+    def test_when_a_branch_has_no_local_review_then_finding_review_is_an_empty_state_not_an_error(self):
+        from cockpit import widget_schema
+        e = {**B.collect({'checkout': str(self.repo)}, resolve=False), 'findings': [], 'local_review': None}
+        res = widget_schema.validate({'prs': [e]}, self.root)
+        self.assertEqual(res['widgets']['triage']['state'], 'valid')   # no banner, no warning in the header
+        self.assertEqual({r['state'] for r in res['widgets']['triage']['fields']}, {'awaiting_local'})
+        rows = widget_schema.gap_rows(res)
+        self.assertTrue(any(r['field'] == 'pr.triage' and r['blocking'] and 'local Qodo review' in r['write'] for r in rows))   # gaps still asks the agent
+        e['local_review'] = {'commit': 'c', 'failed': {'code': 'repo_not_connected', 'message': 'not connected'}}
+        res = widget_schema.validate({'prs': [e]}, self.root)
+        self.assertEqual(res['widgets']['triage']['state'], 'unavailable')   # a review that ran and failed is the error
+        self.assertIn('repo_not_connected', res['widgets']['triage']['fields'][0]['attempts'][0]['error'])
+        js = (Path(widget_schema.__file__).parents[1] / 'app' / 'styles' / 'widgetdata.js').read_text()
+        self.assertIn('r.state !== "awaiting_local"', js)
 
     def test_when_a_local_review_fails_then_its_reason_is_kept_for_the_page(self):
         e = B.collect({'checkout': str(self.repo)}, resolve=False)
@@ -169,6 +185,7 @@ const C = { prs: [P, Q] }, prs = () => C.prs;
     def test_when_triage_files_are_named_for_a_branch_then_gaps_the_check_and_walkthrough_agree(self):
         from cockpit import walkthrough, widget_schema
         e = {**B.collect({'checkout': str(self.repo)}, resolve=False), 'findings': []}
+        e['local_review'] = {'commit': e['head_sha'], 'at_head': True, 'runs': 1}   # reviewed: the triage files are what's left
         sdir = self.root / 'sessions' / '20261128-000000-abcd'
         (sdir / 'triage').mkdir(parents=True)
         data = {'prs': [e]}

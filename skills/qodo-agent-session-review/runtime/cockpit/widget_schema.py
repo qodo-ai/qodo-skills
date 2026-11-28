@@ -174,6 +174,25 @@ def _none(field: dict, data: dict, pr: dict | None, builder: dict) -> str | None
     return None
 
 
+LOCAL_REVIEW_FIELDS = ('pr.findings', 'pr.triage')   # a local branch's findings come from the local Qodo review
+LOCAL_REVIEW_FILL = [{'via': 'agent', 'step': 'local review',
+                      'write': 'the local Qodo review of {key}: `qodo review --base <merge-base> --json`, kept with `local add` (the page queues it with Run local review)'}]
+
+
+def _local_review(fid: str, pr: dict) -> dict | None:
+    """A local branch before its local review: `awaiting_local`, an empty state rather than an error (the widget stays
+    valid, gaps still asks for the review). A review that ran and failed is unavailable, with its reason. None: a
+    review ran, so the field is checked as usual (pr.findings is then valid: the local review is its source)."""
+    lr = pr.get('local_review')
+    if not lr:
+        return {'state': 'awaiting_local', 'supplied_by': None, 'attempts': [], 'fill': LOCAL_REVIEW_FILL}
+    if lr.get('failed'):
+        why = ': '.join(x for x in (lr['failed'].get('code'), lr['failed'].get('message')) if x) or 'the local review failed'
+        return {'state': 'unavailable', 'supplied_by': None, 'fill': LOCAL_REVIEW_FILL,
+                'attempts': [{'via': 'local', 'read': 'qodo review --json', 'ok': False, 'error': why}]}
+    return {'state': 'valid', 'supplied_by': 'local', 'attempts': []} if fid == 'pr.findings' else None
+
+
 def _evaluate(fid: str, schema: dict, data: dict, pr: dict | None, sdir: Path | None, builder: dict) -> dict:
     field = schema['fields'][fid]
     from .walkthrough import file_id
@@ -183,6 +202,10 @@ def _evaluate(fid: str, schema: dict, data: dict, pr: dict | None, sdir: Path | 
     if field.get('unless') and resolve(data, field['unless']):
         return {**base, 'state': 'none', 'supplied_by': None, 'skipped': True, 'attempts': [],
                 'none_why': f"The review marked this as not needed: {resolve(data, field['unless'])}"}
+    if (pr or {}).get('kind') == 'branch' and fid in LOCAL_REVIEW_FIELDS:   # before none: a branch's findings come from its local review
+        got = _local_review(fid, pr)
+        if got:
+            return {**base, **got}
     why = _none(field, data, pr, builder)
     if field['source'] == 'qodo':
         got = _qodo(field, pr or {})
@@ -221,7 +244,7 @@ def validate(data: dict, sdir: Path | None = None, schema: dict | None = None) -
     return {'schema_version': schema['schema_version'], 'widgets': widgets}
 
 
-def gap_rows(result: dict, states=('gap',)) -> list[dict]:
+def gap_rows(result: dict, states=('gap', 'awaiting_local')) -> list[dict]:
     """One row per field and PR in `states`, merged across the widgets that use it. The default, gaps, is what the
     agent must write; ('unavailable', 'unrecorded') lists the Qodo reads that failed every step, with each reason."""
     out, seen = [], {}
@@ -238,7 +261,7 @@ def gap_rows(result: dict, states=('gap',)) -> list[dict]:
             row = {'page': ', '.join(w['pages']), 'widget': r['label'] + (f" ({r['pr']})" if r['pr'] else ''), 'field': r['field'],
                    'pr': r['pr'], 'source': r['source'], 'state': r['state'], 'write': write,
                    'via': step.get('step') or step['via'], 'optional': r['optional'],
-                   'blocking': r['state'] == 'gap' and not r['optional'], 'attempts': r.get('attempts') or []}
+                   'blocking': r['state'] in ('gap', 'awaiting_local') and not r['optional'], 'attempts': r.get('attempts') or []}
             seen[key] = row
             out.append(row)
     return out

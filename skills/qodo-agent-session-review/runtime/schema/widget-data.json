@@ -80,7 +80,6 @@
     "pr.triage": {
       "label": "Findings review", "per": "pr", "source": "qodo+agent", "file": "triage/triage-{number}.html", "path": "",
       "rule": {"type": "triage_ready"}, "needs": ["pr.findings"],
-      "none_when": {"pr_kind": ["branch"]},
       "description": "The PR's findings triage page (triage-N.html with its spec triage-N.json and the findings-N.json it was built from), or a findings-N.json with nothing open",
       "purpose": "Qodo's findings, explained and ready to decide on",
       "fill": [{"via": "agent", "step": "walkthrough --triage-dir", "write": "triage-{number}.json, findings-{number}.json and triage-{number}.html"}]
@@ -162,7 +161,6 @@
     "pr.findings": {
       "label": "Qodo findings", "per": "pr", "source": "qodo", "file": "review-data.json", "path": "qodo_review",
       "rule": {"type": "qodo_review_current"},
-      "none_when": {"pr_kind": ["branch"]},
       "description": "Qodo's review of the PR's head, read in full",
       "purpose": "Qodo's findings and whether its review is current",
       "fill": [{"via": "qodo", "read": "qodo read pr-review-session findings"}]
