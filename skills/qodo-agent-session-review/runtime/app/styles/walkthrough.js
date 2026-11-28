@@ -142,7 +142,7 @@ const bwWhat = (s, k) => { let t = TECH[String(s.path || "").split(".").pop().to
 const repoOf = (s) => String((s && (s.repo || s.pr)) || "").split(/[#@]/)[0];
 function bwCross(arr, i) {   // a repo boundary above the first step and wherever the flow moves into another repo; it names the repo below it
   const r = repoOf(arr[i]), prev = arr.slice(0, i).reverse().find((x) => !x.boundary), p = repoOf(prev);
-  return r && (!prev || r !== p) ? `<li class="bf-rx" role="separator" aria-label="${prev ? "Into" : "Starts in"} ${esc(r)}"><span class="bf-rxl">${GHICON}<b title="${esc(r)}">${esc(r.split("/").pop())}</b></span></li>` : "";
+  return r && (!prev || r !== p) ? `<li class="bf-rx" role="separator" aria-label="${prev ? "Into" : "Starts in"} ${esc(r)}"><span class="bf-rxl">${globalThis.brHost?.(C.prs.filter((q) => q.repo === r)) || GHICON}<b title="${esc(r)}">${esc(r.split("/").pop())}</b></span></li>` : "";
 }
 function bwSteps(fl) {   // each top-level step and everything under it is a subflow: a box headed by its repo, then its name (the step's "subflow")
   let h = "", open = false;
@@ -221,9 +221,9 @@ function sBuilder(tree) {
   if (!CRM.builder) return [];
   let out;
   if (!tree) out = bwFlows().map((fl, k) => { const st = fl.steps.filter((s) => !s.boundary), n = st.filter((s) => s.in_diff).length;
-    return { id: "bf-" + sid(fl.id), label: fl.title, icon: "flow", num: k + 1, after: bwSetup(fl), sub: `<span class="bf-repo">${GHICON}${pl1(new Set(st.map(repoOf).filter(Boolean)).size, "repo")}</span><span class="bf-tag ${n ? "in" : "out"}">${pl1(n, "change")}</span>`, fold: true, html: bwFlowHtml(fl) }; });
+    return { id: "bf-" + sid(fl.id), label: fl.title, icon: "flow", num: k + 1, after: bwSetup(fl), sub: `<span class="bf-repo">${globalThis.brHost?.(C.prs) || GHICON}${pl1(new Set(st.map(repoOf).filter(Boolean)).size, "repo")}</span><span class="bf-tag ${n ? "in" : "out"}">${pl1(n, "change")}</span>`, fold: true, html: bwFlowHtml(fl) }; });
   else { const fs = bwFiles(); out = [...new Set(fs.map((f) => f.pr))].map((k) => { const p = C.prs.find((x) => x.key === k), mine = fs.filter((f) => f.pr === k);
-    return { id: "bw-" + sid(k), label: `${shortPr(k)}${p && p.title !== p.head ? " " + strip(p.title) : ""}`, nav: shortPr(k), box: true, iconHtml: GHICON.replace("<svg ", '<svg class="sico sico-gh" '),   // each PR in its own box, under the GitHub mark
+    return { id: "bw-" + sid(k), label: `${shortPr(k)}${p && p.title !== p.head ? " " + strip(p.title) : ""}`, nav: shortPr(k), box: true, iconHtml: (p && globalThis.brHost?.([p])) || GHICON.replace("<svg ", '<svg class="sico sico-gh" '),   // each PR in its own box, under the GitHub mark (a branch never pushed: the computer)
       sub: chip(`${pl1(mine.length, "file")} · ${pl1(mine.reduce((a, f) => a + bwParts(f).length, 0), "part")}`), html: BW.flat ? `<div class="bw-fs">${mine.map(bwFileHtml).join("")}</div>` : bwDirTree(mine) }; }); }
   if (out.length === 1 && SECT[S.tab] === undefined) SECT[S.tab] = out[0].id;   // one section: open it
   return out;

@@ -201,8 +201,6 @@ def main(argv=None):
         else:
             sys.exit("Give PR refs, --local <checkout> for a local branch, or --demo.")
         print(f"Collected session {session} -> {sdir / 'review-data.json'}")
-        from .actions import remember_cwd
-        remember_cwd(sdir)
         if not a.collect_only:
             serve(sdir, a.port, not a.no_open, a.style)
     elif a.cmd == "actions":
@@ -228,8 +226,6 @@ def main(argv=None):
         from .server import serve
         sdir = _session_dir(a.session)
         _warn_missing(sdir, a.style)
-        from .actions import remember_cwd
-        remember_cwd(sdir)
         serve(sdir, a.port, not a.no_open and not a.invite, a.style, invite=a.invite)
     elif a.cmd == "style":
         from . import recipes as R

@@ -52,26 +52,11 @@ def safe(text) -> str:
     return _SAFE.sub("", str(text or ""))[:160]
 
 
-def remember_cwd(sdir: Path, cwd: str | None = None) -> None:
-    """The folders the agent ran the review from: its requests go to the agent session working there."""
-    cwd = str(Path(cwd or os.getcwd()).resolve())
-    if Path(cwd) == ROOT or ROOT in Path(cwd).parents:
-        return
-    p = sdir / "agent-cwds.json"
-    try:
-        have = json.loads(p.read_text()) if p.is_file() else []
-    except ValueError:
-        have = []
-    if cwd not in have:
-        write_json(p, ([cwd] + [x for x in have if isinstance(x, str)])[:5])
-
-
-def _cwds(sdir: Path, target: dict) -> list[str]:
-    try:
-        saved = json.loads((sdir / "agent-cwds.json").read_text())
-    except (OSError, ValueError):
-        saved = []
-    return list(dict.fromkeys(([target["checkout"]] if target.get("checkout") else []) + [x for x in saved if isinstance(x, str)]))
+def _cwds(data: dict, target: dict) -> list[str]:
+    """Where an unbound request may go: the branch checkouts it is about, never a parent folder or a scratchpad."""
+    cos = [target["checkout"]] if target.get("checkout") else [
+        (p.get("local") or {}).get("checkout") for p in data.get("prs") or [] if p.get("kind") == "branch"]
+    return list(dict.fromkeys(c for c in cos if isinstance(c, str) and c))
 
 
 def _target(data: dict, kind: str, key: str | None) -> dict:
@@ -106,7 +91,7 @@ def add(sdir: Path, data: dict, kind: str, key: str | None = None) -> dict:
             if r["type"] == kind and (r.get("target") or {}).get("key") == target.get("key"):
                 return r
         n = max([int(p.stem[1:]) for p in ACTIONS.glob("a*.json") if _ID.fullmatch(p.stem)] or [0]) + 1
-        r = {"id": f"a{n}", "type": kind, "session": sdir.name, "target": target, "cwds": _cwds(sdir, target),
+        r = {"id": f"a{n}", "type": kind, "session": sdir.name, "target": target, "cwds": _cwds(data, target),
              "created": now_iso(), "status": "open", "launcher": str(ROOT.parent / "scripts" / "launch.py")}
         write_json(_path(r["id"]), r)
     return r

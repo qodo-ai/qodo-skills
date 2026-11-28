@@ -40,8 +40,10 @@ def session_named(name) -> Path | None:
     return None
 
 
-def _friendly(title: str) -> str:
-    """A PR title as a feature name: no "feat:" style prefix, no "- 2 of 3" part number."""
+def _friendly(title: str, data: dict | None = None) -> str:
+    """A PR title as a feature name: no "feat:" style prefix, no "- 2 of 3" part number; a branch name stays as it is."""
+    if any(p.get("kind") == "branch" and title == p.get("head") for p in (data or {}).get("prs") or []):
+        return title
     t = re.sub(r"^\s*\w+(\([^)]*\))?!?:\s*", "", title)
     t = re.sub(r"\s*[-–(]\s*\d+\s*(of|/)\s*\d+\)?\s*$", "", t).strip()
     return t[:1].upper() + t[1:] if t else title
@@ -58,9 +60,9 @@ def list_sessions() -> list[dict]:
             data = json.loads((d / "review-data.json").read_text())
         except (OSError, ValueError):
             continue
-        title = _friendly(title_of(data))
+        title = _friendly(title_of(data), data)
         if title == "PR review" and data.get("prs"):   # no story yet: the feature most of its PRs are named for
-            names = [_friendly(p.get("title") or "") for p in data["prs"]]
+            names = [_friendly(p.get("title") or "", data) for p in data["prs"]]
             title = max(names, key=names.count) or title
         name = package_name(d)
         out.append({"id": d.name, "title": name or title, "auto": title, "named": bool(name), "prs": [p.get("key") for p in data.get("prs", [])],
