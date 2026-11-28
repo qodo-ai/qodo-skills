@@ -9,10 +9,13 @@ class ResearchPreviewBadgeTests(unittest.TestCase):
     def setUpClass(cls):
         cls.html = (util.ROOT / "app/styles/package.html").read_text()
 
-    def test_the_badge_sits_between_the_pages_and_the_refresh_row(self):
+    def test_the_badge_sits_in_the_footer_centered_over_the_refresh_time(self):
         h = self.html
-        menu, badge, foot = h.index('<nav class="snav-menu"'), h.index('<span class="rp-chip">Research preview</span>'), h.index('<div class="snav-foot"')
-        self.assertTrue(menu < badge < foot)
+        self.assertIn('<div class="snav-fw"><div class="snav-rp"><span class="rp-chip">Research preview</span></div><div class="snav-foot" id="snavfoot"></div></div>', h)
+        self.assertIn(".snav-fw{flex:none; border-top:1px solid var(--line)} .snav-fw .snav-foot{border-top:0}", h)   # one divider, above the badge
+        self.assertIn(".snav-rp{display:flex; justify-content:center; padding:10px 94px 0 10px}", h)   # the time's box: 10px + More and Settings
+        self.assertIn("width:38px; height:38px", h[h.index(".snav-fd{"):])   # the buttons that padding accounts for
+        badge = h.index('<span class="rp-chip">Research preview</span>')
         self.assertNotIn("<a ", h[badge - 40:badge + 60])   # a static label, not a link
 
     def test_it_is_the_portal_badge_with_colors_from_theme_tokens(self):
@@ -25,6 +28,7 @@ class ResearchPreviewBadgeTests(unittest.TestCase):
 
     def test_the_collapsed_menu_hides_it(self):
         self.assertIn(".nv-mini .snav-rp{display:none}", self.html)
+        self.assertIn("body:not(.nv-mini) .snav-rp + .snav-foot{padding-top:6px}", self.html)   # the rail keeps its own footer padding
 
 
 if __name__ == "__main__":
