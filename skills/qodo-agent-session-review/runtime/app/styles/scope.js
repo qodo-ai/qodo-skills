@@ -11,7 +11,7 @@ let ACTS = [];   // this package's requests for the coding agent, read from the 
 function brLocal(p) {   // the branch's local Qodo review: [state, words]; ok (at the branch tip), stale, failed or none
   const lr = p.local_review, sha = (s) => String(s || "").slice(0, 7);
   if (!lr) return ["none", "Not reviewed yet: no local Qodo review of this branch"];
-  if (lr.failed) return ["failed", `The local Qodo review failed: ${[lr.failed.code, lr.failed.message].filter(Boolean).join(": ")}`];
+  if (lr.failed) return ["failed", "Review failed"];   // why: on the widget title's warning icon (widgetdata.js), never in the body
   return lr.at_head ? ["ok", `Local Qodo review of ${sha(lr.commit)}, the branch tip`]
     : ["stale", `The local Qodo review ran on ${sha(lr.commit) || "an older commit"}; the branch has new commits since`];
 }
@@ -40,13 +40,14 @@ function brVerdict(B) {   // Merge status for local branches: is each ready to b
   if (!B.length) return "";
   const fs = KIT.openFindings({ ...C, prs: B }), bf = fs.filter(vrBlocks), todo = B.filter((p) => brLocal(p)[0] !== "ok");
   const loc = (p) => p.local || {}, dirty = B.reduce((a, p) => a + (loc(p).uncommitted || 0), 0), unp = B.filter((p) => !loc(p).pushed).length;
+  const failed = B.filter((p) => brLocal(p)[0] === "failed").length;
   const st = todo.length ? ["no", "Run a local review first", `${todo.length} of ${B.length} without a local Qodo review of the branch tip`]
     : bf.length ? ["no", "Fix before opening a PR", `${pl(bf.length, "open finding")} to resolve`] : ["ok", "Ready to open a PR", "The local Qodo review found nothing that blocks."];
   const s = (t, cls = "") => `<span class="vd-s${cls ? " " + cls : ""}">${esc(t)}</span>`;
   const card = (k, n, sub, tone) => `<div class="vd-t"><span class="vd-k">${k}</span><b class="vd-n ${tone}">${n}</b><span class="vd-sev">${sub}</span></div>`;
   return `<div class="vd ${st[0]} vd-br"><div class="vd-st"><svg viewBox="0 0 24 24" aria-hidden="true">${VDICON[st[0]]}</svg><div><b>${st[1]}</b><span>${esc(st[2])}</span></div></div>
     ${card("Open findings", todo.length ? "—" : fs.length, todo.length ? s("not reviewed yet") : fs.length ? s("from the local review") : s("none open", "none"), bf.length ? "block" : "none")}
-    ${card("Local reviews current", `${B.length - todo.length}<small class="vd-of">of ${B.length}</small>`, todo.length ? s(`${todo.length} to run`) : s("at the branch tip", "none"), todo.length ? "block" : "none")}
+    ${card("Local reviews current", `${B.length - todo.length}<small class="vd-of">of ${B.length}</small>`, todo.length ? s([failed && `${failed} failed`, todo.length > failed && `${todo.length - failed} to run`].filter(Boolean).join(" · ")) : s("at the branch tip", "none"), todo.length ? "block" : "none")}
     ${card("Uncommitted changes", dirty, dirty ? s("left out of this review") : s("none", "none"), "none")}
     ${card("Branches not pushed", unp, unp ? s("local only") : s("all pushed", "none"), "none")}
     <p class="vd-na"><i class="br-dot" aria-hidden="true"></i>${BRNA}: merge state, CI, conflicts and human reviews apply once a PR is open for ${B.length === 1 ? "this branch" : "these branches"}.</p>${brAction()}</div>`;
