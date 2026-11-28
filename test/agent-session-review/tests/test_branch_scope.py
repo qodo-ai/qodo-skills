@@ -155,8 +155,14 @@ const C = { prs: [P, Q] }, prs = () => C.prs;
             self.assertNotIn('Repository is not connected', html)
         self.assertIn('Queued for the agent, will run on its next turn', out['open'])
         self.assertIn('The agent is running the local reviews', out['claimed'])
+        self.assertIn('>Queued</span></button>', out['open'])   # a state on the button, not a sentence
+        self.assertIn('>Running</span></button>', out['claimed'])
         for state in ('open', 'claimed'):
-            self.assertNotIn('<button', out[state])   # queued: no other buttons
+            self.assertNotIn('data-actall', out[state])   # queued: nothing to click
+        for html in out.values():
+            self.assertIn('Local only</span>', html)   # one chip for "a local branch, no PR"
+            self.assertNotIn('Not a PR yet', html)
+            self.assertNotIn('<p class="act', html)
         for html in out.values():
             self.assertNotIn('Ready to merge', html)
 

@@ -5,7 +5,8 @@ function scopeCount(ps) {   // "2 PRs · 1 local branch"
   const b = ps.filter(isBr).length, n = ps.length - b;
   return [(n || !b) && pl(n, "PR"), b && `${b} local branch${b === 1 ? "" : "es"}`].filter(Boolean).join(" · ");
 }
-const BRNA = "Not a PR yet";
+const BRCHIP = `<span class="chip br-chip" title="A local branch: no pull request yet"><svg class="sico" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>Local only</span>`;   // Lucide monitor
+const brChip = () => BRCHIP;   // every widget's "a local branch, no PR": one neutral chip, never a sentence
 const brIcon = (cls = "") => `<svg${cls ? ` class="${cls}"` : ""} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Local branch"><line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>`;   // Lucide git-branch
 let ACTS = [];   // this package's requests for the coding agent, read from the server (served pages only)
 function brLocal(p) {   // the branch's local Qodo review: [state, words]; ok (at the branch tip), stale, failed or none
@@ -20,10 +21,9 @@ const brTodo = () => prs().filter((p) => isBr(p) && brLocal(p)[0] !== "ok");
 const brLive = () => ACTS.filter((r) => r.type === "local-review" && (r.status === "open" || r.status === "claimed"));
 function brAction(label = "Run local reviews") {   // the one action for the package: queue a local review of every branch; then only that it's queued
   if (!brTodo().length && !brLive().length) return "";
-  if (!KIT.served) return `<p class="act-n">Ask your coding agent to run the local Qodo reviews of these branches and refresh this review.</p>`;
-  const live = brLive();
-  if (live.length) return `<p class="act-q">${live.some((r) => r.status === "claimed") ? "The agent is running the local reviews" : "Queued for the agent, will run on its next turn"}</p>`;
-  return `<div class="act"><button type="button" class="btn pri" data-actall>${label}</button></div>`;
+  if (!KIT.served) return "";   // an exported page can't queue it
+  const live = brLive(), st = live.length && (live.some((r) => r.status === "claimed") ? "Running" : "Queued");   // a state on the button, not a sentence
+  return `<div class="act"><button type="button" class="btn pri" ${st ? `disabled title="${st === "Queued" ? "Queued for the agent, will run on its next turn" : "The agent is running the local reviews"}"` : "data-actall"}>${label}${st ? ` <span class="chip act-st">${st}</span>` : ""}</button></div>`;
 }
 const BRILL = `<svg class="br-ill" viewBox="0 0 120 84" aria-hidden="true"><rect x="22" y="10" width="58" height="66" rx="7" class="i-pg"/><path d="M33 26h30M33 37h36M33 48h24" class="i-ln"/>
   <circle cx="76" cy="50" r="15" class="i-gl"/><path d="m87 61 11 11" class="i-hd"/><path d="M70 50h12M76 44v12" class="i-pl"/></svg>`;   // a page under a lens: nothing reviewed yet (theme tokens, light and dark)
@@ -32,7 +32,7 @@ function brTriage() {   // Finding review, for the local branches: an empty stat
   if (!B.length) return "";
   const st = B.map((p) => [p, ...brLocal(p)]), none = st.filter(([, s]) => s === "none"), rest = st.filter(([, s]) => s !== "none");
   const row = ([p, s, words]) => { const n = (p.findings || []).filter(isOpen).length;
-    return `<li class="br-r"><span class="br-ic">${brIcon("sico")}</span><b>${esc(p.repo)}</b><span class="br-b">${esc(p.head)}</span><span class="br-w${s === "failed" ? " bad" : s === "ok" ? "" : " todo"}">${esc(s === "ok" ? `${words}: ${pl(n, "open finding")}` : words)}</span></li>`; };
+    return `<li class="br-r"><span class="br-ic">${brIcon("sico")}</span><b>${esc(p.repo)}</b><span class="br-b">${esc(p.head)}</span>${BRCHIP}<span class="br-w${s === "failed" ? " bad" : s === "ok" ? "" : " todo"}">${esc(s === "ok" ? `${words}: ${pl(n, "open finding")}` : words)}</span></li>`; };
   const empty = none.length ? `<div class="br-empty">${BRILL}<p class="br-em">No local review yet</p>${none.length < B.length || B.length > 1 ? `<p class="muted br-es">${esc(none.map(([p]) => `${p.repo.split("/").pop()} · ${p.head}`).join(", "))}</p>` : ""}${brAction("Run local review")}</div>` : "";
   return empty + (rest.length ? `<div class="dcard tblock br-lr"><div class="dbody"><ul class="br-l">${rest.map(row).join("")}</ul></div></div>` : "");   // to run them again: the notification center's button
 }
@@ -49,8 +49,8 @@ function brVerdict(B) {   // Merge status for local branches: is each ready to b
     ${card("Open findings", todo.length ? "—" : fs.length, todo.length ? s("not reviewed yet") : fs.length ? s("from the local review") : s("none open", "none"), bf.length ? "block" : "none")}
     ${card("Local reviews current", `${B.length - todo.length}<small class="vd-of">of ${B.length}</small>`, todo.length ? s([failed && `${failed} failed`, todo.length > failed && `${todo.length - failed} to run`].filter(Boolean).join(" · ")) : s("at the branch tip", "none"), todo.length ? "block" : "none")}
     ${card("Uncommitted changes", dirty, dirty ? s("left out of this review") : s("none", "none"), "none")}
-    ${card("Branches not pushed", unp, unp ? s("local only") : s("all pushed", "none"), "none")}
-    <p class="vd-na"><i class="br-dot" aria-hidden="true"></i>${BRNA}: merge state, CI, conflicts and human reviews apply once a PR is open for ${B.length === 1 ? "this branch" : "these branches"}.</p></div>`;
+    ${card("Branches not pushed", unp, unp ? s("not on the remote") : s("all pushed", "none"), "none")}
+    <div class="vd-na">${BRCHIP}</div></div>`;
 }
 function actRender() { if (typeof render === "function") render(); }
 function actLoad() {   // read the requests; while one is waiting, check again; when one finishes, reload for its results
@@ -76,18 +76,17 @@ document.addEventListener("click", (e) => {
     .catch((err) => { q.disabled = false; q.title = String(err.message || err); });
 });
 document.head.insertAdjacentHTML("beforeend", `<style>
-.act{margin:10px 0 0}.act-q{margin:10px 0 0;font-weight:600}.act-n{margin:10px 0 0}
+.act{margin:10px 0 0}.act-st{margin-left:6px;font-size:11px}.br-chip{display:inline-flex;align-items:center;gap:4px;font-weight:500}.br-chip svg{width:13px;height:13px}
 .br-l{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}.br-r{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .br-ic{display:inline-flex}.br-b{font-family:var(--mono,monospace);font-size:12.5px}.br-w{color:var(--muted,inherit)}.br-w.todo::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--bad,#e5484d);margin-right:6px}
 .br-empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:26px 16px;border:1px dashed var(--line-strong);border-radius:10px;text-align:center}
-.br-empty .act,.br-empty .act-q,.br-empty .act-n{margin:6px 0 0}.br-em{margin:4px 0 0;font-weight:600;color:var(--ink)}.br-es{margin:0;font-size:12.5px}
+.br-empty .act{margin:6px 0 0}.br-em{margin:4px 0 0;font-weight:600;color:var(--ink)}.br-es{margin:0;font-size:12.5px}
 .br-ill{width:120px;height:84px}.br-ill .i-pg{fill:var(--accent-soft);stroke:var(--line-strong);stroke-width:1.5}.br-ill .i-ln{stroke:var(--faint,var(--muted));stroke-width:3;stroke-linecap:round}
 .br-ill .i-gl{fill:var(--bg);stroke:var(--accent);stroke-width:3}.br-ill .i-hd{stroke:var(--accent);stroke-width:4;stroke-linecap:round}.br-ill .i-pl{stroke:var(--accent);stroke-width:2.5;stroke-linecap:round;opacity:.7}
 .br-w.bad{color:var(--bad,#e5484d)}
-.br-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--bad,#e5484d);margin-right:6px;vertical-align:middle}
-.vd-br .vd-na,.vd-br>.act,.vd-br>.act-q,.vd-br>.act-n{grid-column:1/-1;margin:4px 0 0;font-size:13px}
+.vd-br .vd-na{grid-column:1/-1;margin:4px 0 0}
 .pkst svg[aria-label="Local branch"]{width:16px;height:16px}
 </style>`);
 if (typeof WDACT === "object" && KIT.served) WDACT.local = { label: "Run local reviews", run: brRunAll };   // the notification center's action slot: the same queued request
-Object.assign(globalThis, { isBr, scopeCount, brIcon, brReviewed, brRunAll, brAction });   // package.js reaches these through globalThis, so its functions also run without this part; brRunAll/brAction for the notification center
+Object.assign(globalThis, { isBr, scopeCount, brIcon, brChip, brReviewed, brRunAll, brAction });   // package.js reaches these through globalThis, so its functions also run without this part; brRunAll/brAction for the notification center
 setTimeout(actLoad, 0);
