@@ -23,7 +23,7 @@ LISTS = {'files': ('pulls/{n}/files', 'gh api repos/{repo}/pulls/{number}/files'
 def _identity(repo: str, host: str | None) -> dict:
     host = host or 'github.com'
     provider = 'github' if host == 'github.com' or 'github' in host else None
-    return {'repo': repo, 'provider': provider, 'provider_host': host, 'repository_url': f'https://{host}/{repo}', 'source': 'github'}
+    return {'repo': repo, 'provider': provider, 'provider_host': host, 'repository_url': f'https://{host}/{repo}', 'source': 'github', 'host_verified': False}
 
 
 def _section(items, read, reason, error=None) -> dict:
@@ -35,9 +35,17 @@ def _section(items, read, reason, error=None) -> dict:
             'attempts': tried + [{'via': 'github', 'read': read, 'ok': True}]}
 
 
-def change(client, repo: str, number: int, host: str | None, reason: str) -> dict:
-    """The PR entry from GitHub, or one whose sections are all unavailable with their reasons."""
-    identity, state = _identity(repo, host), getattr(getattr(client, 'budget', None), 'github', None)
+def change(client, repo: str, number: int, host: str | None, reason: str, identity: dict | None = None) -> dict:
+    """The PR entry from GitHub, or one whose sections are all unavailable with their reasons. `identity`: the
+    repository Qodo identified (its provider and host are then known); else the ref's host, github.com when none."""
+    if identity:
+        identity = {**identity, 'provider': 'github' if str(identity.get('provider') or '').lower() == 'github' else identity.get('provider'),
+                    'source': 'github', 'host_verified': True}
+    else:
+        if not host:
+            reason += ' (no host given, so GitHub was read at github.com)'
+        identity = _identity(repo, host)
+    state = getattr(getattr(client, 'budget', None), 'github', None)
     if state is None:
         state = {}
         if getattr(client, 'budget', None) is not None:
@@ -68,6 +76,8 @@ def change(client, repo: str, number: int, host: str | None, reason: str) -> dic
         except Exception as e:   # noqa: BLE001
             evidence[kind] = _section([], read, reason, str(e))
     try:
+        if evidence['checks']['complete'] is not True:
+            raise gh.GitHubReadError("Check runs weren't read in full, so their annotations can't be either")
         evidence['annotations'] = _section(gh.annotations(identity, chain_pr, state, evidence['checks']['items']), 'gh api repos/{repo}/check-runs/{id}/annotations', reason)
     except Exception as e:   # noqa: BLE001
         evidence['annotations'] = _section([], 'gh api repos/{repo}/check-runs/{id}/annotations', reason, str(e))

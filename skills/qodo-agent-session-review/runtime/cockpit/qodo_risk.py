@@ -27,9 +27,16 @@ def read(client, pr: dict, context: dict) -> None:
         pr['qodo_risk'] = {'state': 'absent'}
         return
     change = context.get('change') or {}
-    repository_id = (change.get('target_repository') or {}).get('native_id')   # the provider's immutable id, never owner/repo
+    repository_id = _obj(change.get('target_repository')).get('native_id')   # the provider's immutable id, never owner/repo
+    identity = pr.get('identity') or {}
+    if not repository_id and str(identity.get('provider') or '').lower() == 'github':   # older change contexts omit it: GitHub's own repository id
+        from .adapters import github_reads
+        try:
+            repository_id = github_reads.repository_id(identity, getattr(getattr(client, 'budget', None), 'github', None) or {})
+        except Exception:   # noqa: BLE001 - recorded below as no_repository_id
+            repository_id = None
     if not repository_id or not pr.get('url'):
-        pr['qodo_risk'] = {'state': 'no_repository_id', 'error': "Change context omitted the provider's repository id or PR URL"}
+        pr['qodo_risk'] = {'state': 'no_repository_id', 'error': "Neither the change context nor GitHub gave the provider's repository id, or the PR URL is missing"}
         return
     args = {'pr_url': pr['url'], 'repository_id': str(repository_id), 'head_sha': pr.get('head_sha')}
     try:
@@ -54,45 +61,66 @@ def summary(pr: dict) -> dict | None:
     saved = pr.get('qodo_risk')
     if not isinstance(saved, dict) or saved.get('state') in (None, 'absent'):
         return None
-    out = saved.get('response') or {}
+    out = saved.get('response') if isinstance(saved.get('response'), dict) else {}
     risk = out.get('risk') if isinstance(out.get('risk'), dict) else {}
-    head = (risk.get('snapshot') or {}).get('head_sha')
+    snapshot = _obj(risk.get('snapshot'))
+    head = snapshot.get('head_sha')
     current = bool(head and pr.get('head_sha') and head == pr['head_sha'])
-    used = saved['state'] == 'observed' and current
-    limits = list(dict.fromkeys(str(x) for x in (risk.get('limitations') or []) +
-                                [x for f in FACTORS.values() for x in ((risk.get(f) or {}).get('limitations') or [])]))
+    request = _obj(saved.get('request'))   # the answer must be for the PR and repository asked about, not another sharing the commit
+    same_pr = not out.get('pr_url') or out.get('pr_url') == request.get('pr_url')
+    same_repo = not snapshot.get('repository_id') or not request.get('repository_id') or str(snapshot['repository_id']) == str(request['repository_id'])
+    used = saved['state'] == 'observed' and current and same_pr and same_repo
+    limits = list(dict.fromkeys(str(x) for x in _list(risk.get('limitations')) +
+                                [x for f in FACTORS.values() for x in _list(_obj(risk.get(f)).get('limitations'))]))
     why = None if used else {'not_found': 'No saved Qodo assessment for this commit', 'pending': "Qodo's assessment is still running",
                              'failed': "Qodo's last assessment failed", 'unavailable': "Qodo's saved assessment is unavailable",
                              'truncated': "Qodo's saved assessment was cut short in transit", 'no_repository_id': saved.get('error'),
-                             'error': saved.get('error')}.get(saved['state'], 'Saved for an older commit' if saved['state'] == 'observed' else saved['state'])
+                             'error': saved.get('error')}.get(saved['state'], saved['state'])
+    if saved['state'] == 'observed' and not used:
+        why = 'Saved for another PR or repository' if current else 'Saved for an older commit'
     return {'key': pr.get('key'), 'state': saved['state'], 'used': used, 'why_not': why, 'level': risk.get('risk_level'),
             'status': risk.get('status'), 'freshness': out.get('freshness'), 'latest': out.get('is_latest_attempt'),
             'compatible': out.get('compatible_versions'), 'assessed_at': risk.get('assessed_at'), 'head_sha': head,
-            'summary': risk.get('summary') or '', 'limitations': limits, 'recommendation': (risk.get('recommendation') or {}).get('profile')}
+            'summary': risk.get('summary') or '', 'limitations': limits, 'recommendation': _obj(risk.get('recommendation')).get('profile')}
 
 
-def _factor(raw: dict | None) -> dict:
-    raw = raw if isinstance(raw, dict) else {}
-    level = raw.get('level') or 'unknown'
-    why = ' '.join(str(x) for x in raw.get('reasons') or []) or ('Not assessed.' if level == 'unknown' else '')
-    return {'level': level, 'why': why, 'status': raw.get('status'), 'limitations': list(raw.get('limitations') or []), 'source': 'qodo'}
+def _obj(v) -> dict:
+    return v if isinstance(v, dict) else {}
+
+
+def _list(v) -> list:
+    return v if isinstance(v, list) else []
+
+
+def _factor(raw, factor: str) -> dict:
+    """One saved factor, its level kept only when it is on the factor's scale (anything else is Unknown)."""
+    from .risk import SCALES
+    raw = _obj(raw)
+    level = raw.get('level') if raw.get('level') in SCALES[factor] else 'unknown'
+    why = ' '.join(str(x) for x in _list(raw.get('reasons'))) or ('Not assessed.' if level == 'unknown' else '')
+    return {'level': level, 'why': why, 'status': raw.get('status'), 'limitations': [str(x) for x in _list(raw.get('limitations'))], 'source': 'qodo'}
 
 
 def scenarios(pr: dict, start: int) -> list[dict]:
     """Merge Risk scenarios from Qodo's saved assessment: one per assessed consequence group, else one for the PR.
     The risk is Qodo's own level (or range), not recomputed through the review's tables."""
-    risk = ((pr.get('qodo_risk') or {}).get('response') or {}).get('risk') or {}
-    named = {s.get('id'): s for s in risk.get('scenarios') or [] if isinstance(s, dict)}
-    groups = [g for g in risk.get('groups') or [] if isinstance(g, dict)] or [{**risk, 'scenario_id': None}]
+    from .risk import LEVELS, SCALES, T1
+    risk = _obj(_obj(_obj(pr.get('qodo_risk')).get('response')).get('risk'))
+    named = {s.get('id'): s for s in _list(risk.get('scenarios')) if isinstance(s, dict)}
+    groups = [g for g in _list(risk.get('groups')) if isinstance(g, dict)] or [{**risk, 'scenario_id': None}]
     out = []
     for n, g in enumerate(groups):
-        behavior = (named.get(g.get('scenario_id')) or {}).get('changed_behavior')
-        level, rng = g.get('risk_level'), g.get('risk_range') or {}
-        known = level in ('low', 'medium', 'high')
-        out.append({'i': start + n, 'component': behavior or risk.get('summary') or "Qodo's saved assessment", 'prs': [pr['key']],
-                    'assessed': True, 'source': 'qodo', 'factors': {k: _factor(g.get(f)) for k, f in FACTORS.items()},
+        behavior = _obj(named.get(g.get('scenario_id'))).get('changed_behavior')
+        level, rng = g.get('risk_level'), _obj(g.get('risk_range'))
+        known = level in LEVELS
+        factors = {k: _factor(g.get(f), k) for k, f in FACTORS.items()}
+        lo, hi = (rng.get('lower') if rng.get('lower') in LEVELS else 'low'), (rng.get('upper') if rng.get('upper') in LEVELS else 'high')
+        radius, damage = factors['radius']['level'], factors['damage']['level']
+        impact = T1[radius][SCALES['damage'].index(damage)] if radius in T1 and damage in SCALES['damage'] else None   # the step the table shows
+        out.append({'i': start + n, 'component': str(behavior or risk.get('summary') or "Qodo's saved assessment"), 'prs': [pr['key']],
+                    'assessed': True, 'source': 'qodo', 'factors': factors,
                     'criticality': 'undeclared', 'criticality_from': {'level': 'undeclared', 'source': 'none'},
                     'contained': None, 'flag': None, 'recoverability': '', 'risk': level if known else 'unknown',
-                    'impact': None, 'rules': list(g.get('rule_ids') or []),
-                    'range': None if known else [rng.get('lower') or 'low', rng.get('upper') or 'high']})
+                    'impact': impact, 'rules': [str(x) for x in _list(g.get('rule_ids'))] if impact else [],
+                    'range': None if known else ([lo, hi] if LEVELS.index(lo) <= LEVELS.index(hi) else ['low', 'high'])})
     return out

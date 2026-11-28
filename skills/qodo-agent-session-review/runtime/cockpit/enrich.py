@@ -90,12 +90,15 @@ def enrich(sdir: Path, payload: dict, agent: str = "claude/review-prs", reapply:
 SHAPE_ERRORS = (AttributeError, TypeError, KeyError, IndexError, ValueError)   # no normalizer raises these on purpose
 
 
-def _guard(section: str, warnings: list, fn, *args, **kwargs):
+def _guard(section: str, warnings: list, fn, *args, strict: bool = False, **kwargs):
     """A normalizer's (value, warnings), or None and one warning when the agent wrote the section in the wrong shape
-    (an object where a list goes, a string where an object goes): that section is left as it was, never a traceback."""
+    (an object where a list goes, a string where an object goes): that section is left as it was, never a traceback.
+    strict: the section is all-or-nothing (product decisions and rollback), so a shape error rejects the whole save."""
     try:
         return fn(*args, **kwargs)
     except SHAPE_ERRORS as e:
+        if strict:
+            raise ValueError(f"Invalid {section}; saved review unchanged: {type(e).__name__}: {e}") from e
         warnings.append(f"{section} not saved: part of it has the wrong shape ({type(e).__name__}: {e}); "
                         "write it as the skill's reference describes and run enrich again")
         return None
@@ -143,6 +146,8 @@ def _shape(payload: dict, warnings: list) -> dict:
             if obj.get(k) is not None and not isinstance(obj[k], dict):
                 warnings.append(f"{where}{k}: write an object, not {type(obj[k]).__name__}; left out")
                 obj.pop(k)
+    if payload.get("system") == []:   # "none exist", as SKILL.md allows: an empty system object, which reads as none
+        payload["system"] = {}
     fix(payload, ("story", "impact", "notices", "deploy", "knowledge", "criticality"), ("prs", "context", "behavior"), "")
     prs = {}
     for key, extra in (payload.get("prs") or {}).items():
@@ -208,7 +213,8 @@ def _enrich(sdir: Path, payload: dict, agent: str, reapply: bool = False) -> dic
     for key, extra in (payload.get("prs") or {}).items():   # decisions against the plan; after findings, so their ids resolve
         if key in by_key and extra.get("decisions") is not None:
             from .decisions import normalize as normalize_decisions
-            r = _guard(f"{key} decisions", warnings, normalize_decisions, extra["decisions"], by_key[key])
+            from .product import enabled
+            r = _guard(f"{key} decisions", warnings, normalize_decisions, extra["decisions"], by_key[key], strict=enabled() and not reapply)
             if r is None:
                 continue
             decisions, w = r
@@ -298,8 +304,8 @@ def _enrich(sdir: Path, payload: dict, agent: str, reapply: bool = False) -> dic
             data["criticality"], w = r; warnings += w
     if payload.get("rollback") is not None:   # how to undo the package; checked against the rollback-sensitive files below
         from .rollback import normalize as normalize_rollback
-        r = _guard("rollback", warnings, normalize_rollback, payload["rollback"], set(by_key))
         from .product import enabled
+        r = _guard("rollback", warnings, normalize_rollback, payload["rollback"], set(by_key), strict=enabled() and not reapply)
         if r and enabled() and r[1] and not reapply:   # a refresh may drop a PR a saved step names
             raise ValueError("Invalid rollback; saved review unchanged: " + "; ".join(r[1]))
         if r:

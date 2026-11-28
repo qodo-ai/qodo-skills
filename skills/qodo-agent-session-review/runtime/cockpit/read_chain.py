@@ -49,6 +49,9 @@ def sections(client, identity: dict, pr: dict, evidence: dict) -> None:
         for step in chain[1:]:
             if step['via'] != 'github':
                 continue
+            if kind == 'annotations' and evidence['checks'].get('complete') is not True:   # partial check runs can't prove "no annotations"
+                attempts.append({'via': 'github', 'read': step.get('read'), 'ok': False, 'error': "Check runs weren't read in full, so their annotations can't be either"})
+                continue
             try:
                 rows = (github_reads.annotations(identity, pr, state, evidence['checks'].get('items') or []) if kind == 'annotations'
                         else getattr(github_reads, kind)(identity, pr, state))

@@ -42,6 +42,10 @@ class ScopedPermissionDenied(ReadError):
     a read chain (cockpit.read_chain) tries its next step, GitHub with the user's own gh credentials included."""
 
 
+class RepositoryNotFound(ReadError):
+    """Qodo's workspace has no repository by this name (it isn't connected), as opposed to an ambiguous or cut-short search."""
+
+
 class BudgetExceeded(ReadError):
     pass
 
@@ -248,6 +252,8 @@ class Client:
         matches = [r for r in result.get('repos', []) if
                    (r.get('full_name') == repo or (str(r.get('provider') or '').lower() == 'github' and str(r.get('full_name') or '').casefold() == repo.casefold()) or (native_route and urlsplit(r.get('html_url') or '').path.rstrip('/') == '/' + repo.rstrip('/'))) and
                    (not host or urlsplit(r.get('html_url') or '').hostname == host)]
+        if not matches and not result.get('truncated') and not result.get('next_page_token'):
+            raise RepositoryNotFound(f'Repository not found in the Qodo workspace (not connected): {repo}')
         if len(matches) != 1 or result.get('truncated') or result.get('next_page_token'):
             raise ReadError('Repository discovery is ambiguous, missing or truncated; supply an exact registered repository and host URL')
         r = matches[0]
@@ -315,17 +321,23 @@ class Client:
     def change(self, repo, number, host=None, identity=None):
         """One change through Qodo's managed reads. When Qodo can't identify the repository or read the change (a
         repository not connected to the workspace), the change is read from GitHub instead (adapters.github_change)."""
+        from .github_change import change as github_change
+        known = None
         try:
             identity = identity if identity and identity.get('source') != 'github' else self.identity(repo, host)
+            known = identity
             caps = self.read('codebase', 'get-read-capabilities', **identity)
             context = self.read('codebase', 'get-change-context', **identity, change_number=number)
             if not context.get('revision'):
                 raise ReadError('Change context omitted its revision')
         except BudgetExceeded:
             raise
-        except ReadError as e:
-            from .github_change import change as github_change
+        except RepositoryNotFound as e:   # not connected to the workspace: GitHub at the ref's host
             return github_change(self, repo, number, host, reason=str(e))
+        except ReadError as e:   # an ambiguous or cut-short search stops: guessing could read another repository
+            if known is None:
+                raise
+            return github_change(self, repo, number, host, reason=str(e), identity=known)   # the repository Qodo identified, at its own host
         return self._change(identity, number, caps, context)
 
     def _change(self, identity, number, caps, context):
@@ -400,58 +412,7 @@ class Client:
         return pr
 
 
-PROVIDER_NAMES = {'github': 'GitHub', 'gitlab': 'GitLab', 'azure_devops': 'Azure DevOps', 'bitbucket': 'Bitbucket',
-                  'bitbucket_server': 'Bitbucket Server', 'gerrit': 'Gerrit'}
-READ_NAMES = {'statuses': 'commit statuses', 'checks': 'check runs', 'inline_comments': 'inline comments'}
-
-
-def capability_gap(section, kind, identity):
-    """A provider 403/401 on a read is a permission Qodo's app lacks, not unreliable data: re-reading can't fix it."""
-    if section.get('status') != 'permission_limited':
-        return section
-    host = PROVIDER_NAMES.get(str(identity.get('provider') or ''), 'the Git provider')
-    return {**section, 'gap': 'capability', 'note': f"Qodo's {host} app can't read {READ_NAMES.get(kind, kind.replace('_', ' '))} "
-            '(the provider refused the read); re-reading won\'t change this. A repository admin can grant the permission.'}
-
-
-def patch_proof(patch, provider_file):
-    """How a fully read patch is proved complete when the server leaves it unknown: every page read, the chunks
-    cover the available bytes from 0 with no gap, and the +/- lines equal the changed-file list's additions/deletions
-    (a provider-truncated patch has fewer). None when that can't be shown; never overrides a server's False."""
-    items = patch.get('items') or []
-    if patch.get('status') != 'observed' or patch.get('next_cursor') or patch.get('complete') is False or not items:
-        return None
-    adds, dels = (provider_file or {}).get('additions'), (provider_file or {}).get('deletions')
-    if not all(isinstance(n, int) and not isinstance(n, bool) for n in (adds, dels)):
-        return None
-    offset, total = 0, None
-    for item in sorted(items, key=lambda x: x.get('offset_bytes') if isinstance(x, dict) and isinstance(x.get('offset_bytes'), int) else -1):
-        text = item.get('patch') if isinstance(item, dict) else None
-        if not isinstance(text, str) or item.get('available_text_complete') is not True or item.get('offset_bytes') != offset:
-            return None
-        offset += len(text.encode('utf-8'))
-        total = item.get('total_available_bytes', total)
-    if total != offset:
-        return None
-    text = ''.join(x['patch'] for x in sorted(items, key=lambda x: x['offset_bytes']))
-    lines = text.split('\n')
-    start = next((i for i, line in enumerate(lines) if line.startswith('@@')), None)
-    if start is None:
-        return None
-    plus = sum(1 for line in lines[start:] if line.startswith('+'))
-    minus = sum(1 for line in lines[start:] if line.startswith('-'))
-    if (plus, minus) != (adds, dels):
-        return None
-    return {'method': 'line_counts', 'additions': plus, 'deletions': minus, 'bytes': total, 'chunks': len(items)}
-
-
-def prove_patch(patch, provider_file):
-    """Record the local proof on a patch the server left unknown (complete: None)."""
-    if patch.get('complete') is None:
-        proof = patch_proof(patch, provider_file)
-        if proof:
-            return {**patch, 'complete': True, 'proof': proof}
-    return patch
+from .evidence_proof import PROVIDER_NAMES, READ_NAMES, capability_gap, patch_proof, prove_patch  # noqa: E402,F401  (re-exported)
 
 
 def human_review_decision(reviews, head):

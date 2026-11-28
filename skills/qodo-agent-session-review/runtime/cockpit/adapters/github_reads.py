@@ -6,10 +6,12 @@ failure is a reason string the page shows; nothing here raises to the caller.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import time
 
+TOKEN_ENV = ('GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN')
 MIN_REMAINING = 100   # GitHub core calls to keep in reserve; below this the step reports the limit instead of reading
 TIMEOUT = 60
 
@@ -27,7 +29,11 @@ def _run(identity: dict, args: list[str]) -> str:
     if not shutil.which('gh'):
         raise GitHubReadError('gh is not installed, so GitHub could not be read directly')
     try:
-        p = subprocess.run(['gh', 'api', *_host_args(identity), *args], capture_output=True, text=True, timeout=TIMEOUT)
+        env = None
+        if identity.get('host_verified') is False and (identity.get('provider_host') or 'github.com') != 'github.com':
+            # a host only the PR link named: gh may send only a login stored for that exact host, never a token from the environment
+            env = {k: v for k, v in os.environ.items() if k not in TOKEN_ENV}
+        p = subprocess.run(['gh', 'api', *_host_args(identity), *args], capture_output=True, text=True, timeout=TIMEOUT, env=env)
     except (OSError, subprocess.TimeoutExpired) as e:
         raise GitHubReadError(f'gh api {args[0]}: {type(e).__name__}') from e
     if p.returncode:
@@ -82,10 +88,9 @@ def statuses(identity: dict, pr: dict, state: dict) -> list[dict]:
         raise GitHubReadError('No head commit to read commit statuses for')
     usable(identity, state)
     _spend(state)
-    out = _json(identity, [f"repos/{identity['repo']}/commits/{sha}/status"]) or {}
-    rows = out.get('statuses') or []
-    if isinstance(out.get('total_count'), int) and out['total_count'] > len(rows):
-        raise GitHubReadError(f"GitHub returned {len(rows)} of {out['total_count']} commit statuses")
+    rows = _json(identity, [f"repos/{identity['repo']}/commits/{sha}/status?per_page=100", '--paginate', '--jq', '.statuses']) or []   # every page of contexts
+    if not isinstance(rows, list):
+        raise GitHubReadError('gh api commits/status: expected the statuses list')
     return [{'context': s.get('context'), 'state': s.get('state'), 'target_url': s.get('target_url'),
              'description': s.get('description'), 'updated_at': s.get('updated_at')} for s in rows]
 
@@ -116,23 +121,44 @@ def annotations(identity: dict, pr: dict, state: dict, check_rows: list[dict]) -
     return out
 
 
+def _diff_path(line: str) -> str | None:
+    """The path on a `--- a/x` / `+++ b/x` line; git quotes a path with special characters ("b/x\\ty"). None for /dev/null."""
+    v = line[4:].rstrip('\n')
+    if v.startswith('"') and v.endswith('"') and len(v) > 1:
+        v = v[1:-1].encode('latin-1', 'backslashreplace').decode('unicode_escape').encode('latin-1').decode('utf-8', 'replace')
+    if v == '/dev/null':
+        return None
+    return v[2:] if v[:2] in ('a/', 'b/') else v
+
+
 def diff(identity: dict, pr: dict, state: dict) -> dict[str, str]:
-    """The PR's full unified diff, split per new path: GitHub's diff media type isn't cut per file like `patch` is."""
+    """The PR's full unified diff, split per new path: GitHub's diff media type isn't cut per file like `patch` is.
+    Paths come from each file's ---/+++ lines (a deleted file keeps its old path), never from the `diff --git` header."""
     usable(identity, state)
     _spend(state)
     text = _run(identity, ['-H', 'Accept: application/vnd.github.v3.diff', f"repos/{identity['repo']}/pulls/{pr['number']}"])
-    out, path, lines = {}, None, []
+    out, old, path, lines, hunk = {}, None, None, [], False
+
+    def flush():
+        while lines and lines[-1] == '':
+            lines.pop()
+        if path and lines:
+            out[path] = '\n'.join(lines) + '\n'
     for line in text.split('\n'):
         if line.startswith('diff --git '):
-            if path:
-                out[path] = '\n'.join(lines) + '\n'
-            path, lines = line.rsplit(' b/', 1)[-1], []
-        elif path is not None and (lines or line.startswith('@@')):
+            flush()
+            old, path, lines, hunk = None, None, [], False
+        elif not hunk and line.startswith('--- '):
+            old = _diff_path(line)
+        elif not hunk and line.startswith('+++ '):
+            path = _diff_path(line) or old
+        elif line.startswith('@@'):
+            hunk = True
             lines.append(line)
-    if path:
-        out[path] = '\n'.join(lines).rstrip('\n') + '\n'
+        elif hunk:
+            lines.append(line)
+    flush()
     return out
-
 
 def pull(identity: dict, number, state: dict) -> dict:
     usable(identity, state)
@@ -151,3 +177,13 @@ def listed(identity: dict, path: str, state: dict) -> list:
     if not isinstance(out, list):
         raise GitHubReadError(f'gh api {path}: expected a list')
     return out
+
+
+def repository_id(identity: dict, state: dict) -> str:
+    """GitHub's immutable numeric id for the repository (what Qodo's saved risk is keyed by, never owner/repo)."""
+    usable(identity, state)
+    _spend(state)
+    out = _json(identity, [f"repos/{identity['repo']}"])
+    if not isinstance(out, dict) or not out.get('id'):
+        raise GitHubReadError(f"GitHub returned no id for {identity['repo']}")
+    return str(out['id'])

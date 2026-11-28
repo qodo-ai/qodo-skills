@@ -186,7 +186,7 @@ class ReadChainTests(unittest.TestCase):
 
     def test_github_diff_splits_per_file(self):
         text = ('diff --git a/a.py b/a.py\nindex 1..2 100644\n--- a/a.py\n+++ b/a.py\n@@ -1 +1 @@\n-old\n+new\n'
-                'diff --git a/b.py b/c.py\nsimilarity index 90%\n@@ -1 +1 @@\n-x\n+y\n')
+                'diff --git a/b.py b/c.py\nsimilarity index 90%\n--- a/b.py\n+++ b/c.py\n@@ -1 +1 @@\n-x\n+y\n')
         with mock.patch.object(github_reads, '_run', return_value=text), mock.patch.object(github_reads, 'usable'):
             out = github_reads.diff(ID, {'number': 1}, {})
         self.assertEqual(out, {'a.py': '@@ -1 +1 @@\n-old\n+new\n', 'c.py': '@@ -1 +1 @@\n-x\n+y\n'})

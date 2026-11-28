@@ -20,7 +20,7 @@ from pathlib import Path
 from .util import ROOT
 
 SCHEMA = ROOT / 'schema' / 'widget-data.json'
-RULES = ('nonempty', 'any_nonempty', 'file_exists', 'section_complete', 'files_complete', 'patches_confirmed',
+RULES = ('nonempty', 'any_nonempty', 'file_exists', 'triage_ready', 'section_complete', 'files_complete', 'patches_confirmed',
          'qodo_review_current', 'qodo_risk_current', 'impact_covers_pr')
 _STEP = re.compile(r'^([\w.-]+)(?:\[(\w+)=([\w-]+)\])?$')
 
@@ -119,8 +119,25 @@ def _qodo(field: dict, pr: dict) -> dict:
     raise ValueError(rule['type'])
 
 
+def triage_ready(sdir: Path | None, number) -> bool:
+    """The PR's triage page, or a findings snapshot with nothing open (then there is nothing to triage)."""
+    from .walkthrough import OPEN
+    tdir = sdir / 'triage' if sdir else None
+    if not tdir or not tdir.is_dir():
+        return False
+    if (tdir / f'triage-{number}.html').is_file():
+        return True
+    try:
+        raw = json.loads((tdir / f'findings-{number}.json').read_text())
+    except (OSError, ValueError):
+        return False
+    return isinstance(raw, dict) and not [x for x in raw.get('findings') or [] if isinstance(x, dict) and x.get('attribution_status') in OPEN]
+
+
 def _agent(field: dict, data: dict, pr: dict | None, sdir: Path | None, builder: dict) -> bool:
     rule = field['rule']
+    if rule['type'] == 'triage_ready':   # what the Findings review page loads (walkthrough.load_triage)
+        return triage_ready(sdir, (pr or {}).get('number'))
     if rule['type'] == 'file_exists':
         name = field['file'].format(number=(pr or {}).get('number'))
         return bool(sdir and (sdir / name).is_file())
@@ -147,7 +164,9 @@ def _none(field: dict, data: dict, pr: dict | None, builder: dict) -> str | None
             return f"None exist: the read was complete and returned no {field['label'].lower()}"
     if rule.get('written_empty') and field['source'] != 'qodo':
         root = builder if field['file'] == 'builder.json' else (pr if field['per'] == 'pr' else data)
-        if resolve(root, field['path']) in ([], {}, ''):   # written, and empty on purpose; absent stays a gap
+        value = resolve(root, field['path'])
+        keys = field['rule'].get('keys') if field['rule']['type'] == 'any_nonempty' else None
+        if value in ([], {}, '') or (keys and isinstance(value, dict) and not any(_filled(value.get(k)) for k in keys)):   # written empty on purpose; absent stays a gap
             return 'The review recorded that none exist'
     return None
 

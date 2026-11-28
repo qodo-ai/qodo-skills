@@ -60,7 +60,8 @@ class UnconnectedRepoTests(unittest.TestCase):
         for kind in ('files', 'comments', 'reviews', 'checks', 'statuses', 'annotations', 'readiness', 'history'):
             self.assertEqual((sections[kind]['source'], sections[kind]['complete']), ('github', True), kind)
             self.assertEqual([a['via'] for a in sections[kind]['attempts']], ['codebase', 'github'], kind)
-        self.assertIn('Repository discovery', sections['files']['attempts'][0]['error'])
+        self.assertIn('not found in the Qodo workspace', sections['files']['attempts'][0]['error'])
+        self.assertIn('no host given, so GitHub was read at github.com', sections['files']['attempts'][0]['error'])
         evidence = pr['files'][0]['patch_evidence']
         self.assertEqual((evidence['complete'], evidence['source'], evidence['proof']['method']), (True, 'github', 'line_counts'))
         self.assertEqual(pr['approvals'], ['rev'])

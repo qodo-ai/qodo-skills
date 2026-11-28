@@ -43,7 +43,7 @@
     },
     "system": {
       "label": "System", "per": "package", "source": "agent", "file": "review-data.json", "path": "system",
-      "rule": {"type": "nonempty"},
+      "rule": {"type": "any_nonempty", "keys": ["contracts", "components"]},
       "none_when": {"written_empty": true},
       "description": "The contracts the package changes, with code on both sides",
       "purpose": "The map of systems and contracts the package touches",
@@ -78,10 +78,10 @@
       "fill": [{"via": "agent", "step": "enrich", "write": "prs[key].layers over the changed ranges"}]
     },
     "pr.triage": {
-      "label": "Findings review", "per": "pr", "source": "qodo+agent", "file": "triage/triage-{number}.json", "path": "",
-      "rule": {"type": "file_exists"}, "needs": ["pr.findings"],
+      "label": "Findings review", "per": "pr", "source": "qodo+agent", "file": "triage/triage-{number}.html", "path": "",
+      "rule": {"type": "triage_ready"}, "needs": ["pr.findings"],
       "none_when": {"pr_kind": ["branch"]},
-      "description": "The findings triage files for the PR: triage-N.json, findings-N.json and triage-N.html",
+      "description": "The PR's findings triage page (triage-N.html with its spec triage-N.json and the findings-N.json it was built from), or a findings-N.json with nothing open",
       "purpose": "Qodo's findings, explained and ready to decide on",
       "fill": [{"via": "agent", "step": "walkthrough --triage-dir", "write": "triage-{number}.json, findings-{number}.json and triage-{number}.html"}]
     },
