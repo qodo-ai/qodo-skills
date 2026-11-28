@@ -24,6 +24,9 @@ data, security, UX or contract. `notice` says how a silent change would be obser
 say so. Check the base's sibling implementation before claiming a new pattern. Do not duplicate
 Qodo requirement-gap findings as your own missing decisions. An author acknowledging a concern
 is not reviewer acceptance. UI decisions and finding stances remain local in V1.
+The human decisions behind the change live in the flow story's `decisions` (see story-and-behavior.md):
+give each its `source` (prompt or a linked context source) and `implemented` with `ev`, so the Human
+decisions widget can show and filter them the way Agent decisions are.
 
 ## Map the contracts before counting files
 

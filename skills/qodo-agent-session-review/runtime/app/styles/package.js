@@ -643,12 +643,6 @@ function decRow(d, R) {   // a row per decision; a click opens its full text and
       : `${call === "fix" && dir ? `<div class="dsec ddir"><h4>Your new direction</h4><p>${esc(dir)}</p></div>` : ""}
       <div class="dact"><button class="btn pri" data-dcall="${esc(uid)}|accept" aria-pressed="${ok}">${ok ? "✓ Accepted" : "Accept"}</button><button class="btn" data-drev="${esc(uid)}|open" aria-pressed="${call === "fix"}">${call === "fix" ? "Edit the direction" : "Revise decision"}</button></div>`}`, ok, "ad:" + uid);
 }
-function bHumanDec() {   // Human decisions: the design decisions behind the change, in Agent decisions' rows; a human decision has what was chosen, over what, and why
-  const ds = behOn() ? FLOW.decisions || [] : []; if (!ds.length) return "";
-  const uid = (i) => "hd|" + i, rows = ds.map((x, i) => dRowHtml(uid(i), i + 1, x.decision, [x.instead ? `<span class="pkd">${md(x.instead)}</span>` : '<span class="pkd">—</span>'],
-    () => `<section class="dsec"><h4>Why</h4><p>${md(x.why || "")}</p></section>${x.instead ? `<section class="dsec"><h4>Chosen over</h4><p>${md(x.instead)}</p></section>` : ""}`)).join("");
-  return `<div class="dfilts">${dAllBtn(ds.map((x, i) => uid(i)))}</div>${dTab(["Decision", "Chosen over"], rows)}`;
-}
 function bDecisions() {   // the decisions review belongs on the overview
   const all = allDecisions(); if (!all.length) return "";
   const R = drec(), cnt = (f) => all.filter(f).length;
@@ -2238,6 +2232,7 @@ let READER = null, RDAT = 0;   // READER: "scroll" or "step" while open; RDAT: t
 /*@READER@*/   // cockpit/styles.py puts app/styles/reader.js here, inside this scope
 /*@EVIDENCE@*/   // and app/styles/evidence.js here
 /*@WIDGETDATA@*/
+/*@HUMANDEC@*/
 /*@WELCOME@*/   // and app/styles/welcome.js
 /*@NAV@*/
 const soloHtml = (s) => `<div class="rpart" id="blk-${s.id}"><div class="sec solo" role="region" aria-label="${esc(s.label)}"><div class="ssum"><span class="stile">${sico(s.icon)}</span><h2>${esc(s.label)}</h2>${s.sub ? `<span class="ssub">${s.sub}</span>` : ""}${wfullBtn(s)}</div><div class="sbody">${s.html}</div></div></div>`;   // a widget that doesn't fold: a page's only one, or every one in Always open
