@@ -195,7 +195,39 @@ const CM = (() => {
 .cm-walk code{background:color-mix(in srgb,var(--surface) 16%,transparent);color:inherit;border-radius:4px;padding:0 4px}
 .cm-walk button{border:1px solid color-mix(in srgb,var(--surface) 30%,transparent);background:none;color:var(--surface);border-radius:8px;padding:6px 11px;font:13px var(--f-body);flex:none;cursor:pointer}
 .cm-walk button.go{background:var(--surface);color:var(--ink)}
-@media (prefers-reduced-motion: reduce){ .cm .e.flow{animation:none} }`;
+@media (prefers-reduced-motion: reduce){ .cm .e.flow{animation:none} }
+/* the reviewer's questions: where the data goes, what it reads and writes, what piles up, which boundaries hold */
+.cm .lanes{position:relative;border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow-x:auto}
+.cm .lanes-in{position:relative}
+.cm .lanes svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.cm .lanes .ln-h{position:absolute;left:0;width:100px;padding:10px 12px;font:600 11px/1.3 var(--f-mono);letter-spacing:.05em;text-transform:uppercase;color:var(--faint);overflow-wrap:anywhere}
+.cm .lanes .ln-b{position:absolute;left:0;right:0;border-top:1px solid var(--line)}
+.cm .lanes .ln-b.alt{background:color-mix(in srgb,var(--sunk) 60%,transparent)}
+.cm .stp{position:absolute;display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:7px 9px;font-size:13px;line-height:1.35;overflow:hidden}
+.cm .stp.cost{border-color:var(--tag-high-line);box-shadow:inset 3px 0 0 var(--bad)}
+.cm .stp > *{flex:none;min-width:0}
+.cm .stp .tx{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.cm .stp .tx b{font:600 11px var(--f-mono);color:var(--faint);margin-right:5px}
+.cm .stp .mv{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cm .stp .chips{flex-wrap:nowrap;overflow:hidden;gap:4px}
+.cm .stp .chips a,.cm .stp .chips button,.cm .stp .chips span{font-size:11.5px;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cm .stp .chips .tg{flex:none;max-width:none}
+.cm .lane-e{fill:none;stroke:var(--line-strong,var(--faint));stroke-width:1.6}
+.cm .lane-e.cost{stroke:var(--bad);stroke-dasharray:5 4}
+.cm .lane-ah path{fill:var(--line-strong,var(--faint))}
+.cm .dt{width:100%;border-collapse:collapse;font-size:13.5px;table-layout:fixed}
+.cm .dt th:nth-child(3){width:30%}
+.cm .rl + .pc{display:inline-block;max-width:150px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+.cm .dt th{text-align:left;font:600 10.5px/1.2 var(--f-mono);letter-spacing:.07em;text-transform:uppercase;color:var(--faint);padding:0 8px 6px 0}
+.cm .dt td{border-top:1px solid var(--line);padding:6px 8px 6px 0;vertical-align:top;overflow-wrap:anywhere}
+.cm .dt code,.cm .q code,.cm .fnd code{font:12px/1.45 var(--f-mono);background:var(--sunk);border-radius:4px;padding:1px 5px}
+.cm .rl{font:500 12px var(--f-mono);color:var(--accent-text);text-decoration:none;white-space:nowrap}
+.cm .rl:hover{text-decoration:underline}
+.cm .q{display:flex;flex-direction:column;gap:5px;padding:8px 10px;border-radius:9px;background:var(--sunk);font-size:13.5px}
+.cm .q pre{margin:0;white-space:pre-wrap;font:12px/1.5 var(--f-mono);color:var(--ink);overflow-wrap:anywhere}
+.cm .unk{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none;font-size:14px}
+.cm .unk li{padding:8px 11px;border-radius:9px;border:1px dashed var(--line)}
+.cm .unk b{font-weight:600}`;
   const CHANGE = { added: "Added", changed: "Changed", removed: "Removed", missing: "Missing", unchanged: "Unchanged" };
   const KIND = { endpoint: "Endpoint", webhook: "Webhook", event: "Event", queue: "Queue", table: "Table", schema: "Schema", type: "Type / API", flag: "Flag",
     config: "Config", cli: "CLI", file: "File", budget: "Budget", capability: "Capability" };
@@ -270,7 +302,7 @@ const CM = (() => {
   }
   function svgEl(tag, attrs) { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; }
   const strong = (c) => (c.collisions || []).some((h) => h.strong) || !!c.collision;
-  function flag(c) { return c.change === "missing" ? "GAP" : strong(c) ? "COLLIDES" : c.mismatch ? "≠" : c.compat === "breaking" ? "BREAKS" : c.door === "one-way" ? "1-WAY" : ""; }
+  function flag(c) { return c.change === "missing" ? "GAP" : strong(c) ? "COLLIDES" : c.unasked ? "UNASKED" : c.mismatch ? "≠" : c.compat === "breaking" ? "BREAKS" : c.door === "one-way" ? "1-WAY" : ""; }
   const pillHtml = (c) => `<button type="button" class="cm-pill ch-${c.change}" data-cmc="${esc(c.id)}" title="${esc(`${CHANGE[c.change]} ${KIND[c.kind] || c.kind}: ${plain(c.name)}`)}"><span class="n">${esc(plain(c.name))}</span>${flag(c) ? `<span class="f">${flag(c)}</span>` : ""}${S.reviewed[c.id] ? `<span class="ok">✓</span>` : ""}</button>`;
   const MAXPILLS = 3;   // more on one arrow reads as a wall: the rest open from their component
   function renderMap() {
@@ -369,7 +401,7 @@ const CM = (() => {
     return [c.mismatch ? `<span class="tg bad">mismatch</span>` : "", strong(c) ? `<span class="tg bad">collides with other work</span>` : (c.collisions || []).length ? `<span class="tg">other work nearby</span>` : "",
       c.seam ? `<span class="tg warn">changed by ${esc(c.seam.map(short).join(" and "))}</span>` : "", c.compat === "breaking" ? `<span class="tg bad">breaking</span>` : c.compat ? `<span class="tg">${esc(c.compat)}</span>` : "",
       c.door === "one-way" ? `<span class="tg bad">one-way</span>` : c.door ? `<span class="tg">${esc(c.door)}</span>` : "", c.reaches === "all" ? `<span class="tg warn">every caller</span>` : "",
-      c.risk ? `<span class="tg ${c.risk === "high" ? "bad" : c.risk === "medium" ? "warn" : ""}">risk ${esc(c.risk)}</span>` : "", c.unproven ? `<span class="tg bad">no evidence</span>` : ""].join("");
+      c.risk ? `<span class="tg ${c.risk === "high" ? "bad" : c.risk === "medium" ? "warn" : ""}">risk ${esc(c.risk)}</span>` : "", c.unproven ? `<span class="tg bad">no evidence</span>` : "", c.unasked ? `<span class="tg bad">not asked for</span>` : ""].join("");
   }
   function ghBlob(r) {
     if (C.product) {
@@ -408,15 +440,83 @@ const CM = (() => {
     return `<div class="sec"><h4>Merge order, from the contracts</h4><ol class="mo">${m.map((x) => { const why = Object.entries(x.because || {}).map(([pr, ids]) => `after ${short(pr)}: ${ids.map((id) => `<button type="button" class="lk" data-cmc="${esc(id)}">${esc(plain(CON[id].name))}</button>`).join(", ")}`).join("; ");
       return `<li><b>${esc(short(x.pr))}</b> ${esc((PRS[x.pr] || {}).title || "")}${x.together ? ` <span class="tg warn">lands with the others: they wait on each other</span>` : ""}<br><span class="muted">${why || ((Y.by_pr[x.pr] || []).length ? "waits on nothing in this package" : "on no contract")}</span></li>`; }).join("")}</ol></div>`;
   }
+  /* ---------- the reviewer's questions: what nobody asked for, where the data goes, what it reads and writes, what piles up, which boundaries hold ---------- */
+  const DSTAT = { unplanned: "unplanned", changed: "a deviation from the plan", planned: "planned", missing: "not in the code" };
+  const COSTK = { n_plus_one: "N+1", fan_out: "Fan-out", repeated_read: "Repeated read", chain: "Chained calls", unbounded: "Unbounded", sync_call: "Sync call" };
+  const HOLD = { broken: ["Broken", "bad"], unclear: ["Unclear", "warn"], holds: ["Holds", "good"] };
+  const DATA_KINDS = ["endpoint", "webhook", "event", "queue", "table", "schema"];
+  const muted = (t) => `<p class="muted" style="margin:0;font-size:14px">${t}</p>`;
+  const notChecked = (what) => muted(`Not checked: the agent didn't write ${what}.`);
+  const conBtn = (id) => CON[id] ? `<button type="button" class="lk" data-cmc="${esc(id)}">${esc(plain(CON[id].name))}</button>` : "";
+  const decBtn = (x) => x.agent_decision ? `<button type="button" class="lk" data-cmdec="${esc(x.agent_decision)}" title="${esc(x.decision_text || "")}">Agent decision${x.decision_status ? ` (${esc(DSTAT[x.decision_status] || x.decision_status)})` : ""} ↗</button>` : "";
+  function refLink(r, chip = true) {   // one line of evidence: the file and lines, linked to the code, and the PR that changes it
+    if (!r) return "";
+    if (r.outside) return `<span class="tg" title="${esc(plain(r.note))}">outside the code</span>`;
+    const t = `${r.path.split("/").pop()}${r.from ? `:${r.from}${r.to !== r.from ? "–" + r.to : ""}` : ""}`, url = ghBlob(r);
+    return `${url ? `<a class="rl" href="${esc(url)}" target="_blank" rel="noopener" title="${esc(r.path)}">${esc(t)}</a>` : `<span class="rl" title="${esc(r.path)}">${esc(t)}</span>`}${r.diff && chip ? ` <span class="pc${r.changed ? "" : " meet"}">${esc(short(r.pr))}</span>` : ""}`;
+  }
+  function unaskedHtml() {
+    const u = Y.unasked || [], K = { contract: "Contract", cost: "Cost", boundary: "Boundary" };
+    return u.length ? `<div class="call bad" data-cmsec="unasked"><b>Changed without being asked · ${u.length}</b>${u.map((x) => `<p>${K[x.kind]}: ${x.kind === "contract" ? conBtn(x.id) : `<span style="font-weight:600">${esc(plain(x.name))}</span>`}. The Agent decision behind it, “${md(x.text)}”, is ${esc(DSTAT[x.status] || x.status)}. <button type="button" class="lk" data-cmdec="${esc(x.decision)}">Open the decision ↗</button></p>`).join("")}</div>` : "";
+  }
+  const laneOf = (s) => { const p = s.pr && PRS[s.pr], c = s.contract && CON[s.contract], n = COMP[s.component] || (c && COMP[c.from]);
+    return p ? p.repo : s.ref && s.ref.repo ? s.ref.repo : (n && (n.repo || n.group)) || "outside the package"; };
+  const hasLanes = () => Y.flows.some((f) => f.steps.some((s) => s.pr || s.ref || s.moves));
+  function lanesIn(f, fi, avail) {   // one lane per repo, the steps left to right: the data's path from A to B across the PRs
+    const steps = f.steps, lanes = [...new Set(steps.map(laneOf))], cost = Object.fromEntries((Y.costs || []).map((k) => [k.id, k]));
+    const LW = 104, CW = Math.max(150, Math.min(214, Math.floor(((avail || 0) - LW - 4) / steps.length) || 196)), SW = CW - 24, SH = 116, LH = 134;
+    const W = LW + steps.length * CW, H = lanes.length * LH;
+    const pos = steps.map((s, i) => ({ x: LW + i * CW, y: lanes.indexOf(laneOf(s)) * LH + (LH - SH) / 2 }));
+    const edges = steps.slice(1).map((s, i) => { const a = pos[i], b = pos[i + 1], sx = a.x + SW, sy = a.y + SH / 2, ex = b.x - 3, ey = b.y + SH / 2, dx = (ex - sx) / 2;
+      return `<path class="lane-e${s.cost ? " cost" : ""}" d="M${sx},${sy} C${sx + dx},${sy} ${ex - dx},${ey} ${ex},${ey}" marker-end="url(#cm-lah${fi})"/>`; }).join("");
+    const card = (s, i) => { const k = s.cost && cost[s.cost];
+      return `<div class="stp${k ? " cost" : ""}" style="left:${pos[i].x}px;top:${pos[i].y}px;width:${SW}px;height:${SH}px" title="${esc(`${plain(s.text)}${s.moves ? ` · carries ${plain(s.moves)}` : ""}${k ? ` · ${k.title}` : ""}`)}"><span class="tx"><b>${i + 1}</b>${esc(plain(s.text))}</span>${s.moves ? `<span class="mv">carries ${esc(plain(s.moves))}</span>` : ""}<span class="chips">${s.pr && s.pr.includes("#") ? `<span class="pc">${esc(short(s.pr))}</span>` : ""}${k ? `<span class="tg bad">${esc(COSTK[k.kind])}</span>` : ""}${s.contract ? conBtn(s.contract) : s.ref ? refLink(s.ref, false) : ""}</span></div>`; };
+    return `<div class="lanes-in" style="width:${W}px;height:${H}px">${lanes.map((l, i) => `<div class="ln-b${i % 2 ? " alt" : ""}" style="top:${i * LH}px;height:${LH}px"></div><div class="ln-h" style="top:${i * LH}px">${esc(l.split("/").pop())}</div>`).join("")}<svg width="${W}" height="${H}" aria-hidden="true"><defs><marker id="cm-lah${fi}" class="lane-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>${edges}</svg>${steps.map(card).join("")}</div>`;
+  }
+  function lanesHtml(f, fi) {
+    return `<div class="chips"><b style="font-size:14.5px">${esc(f.title)}</b>${f.question ? `<span class="muted" style="font-size:13px">${esc(f.question)}</span>` : ""}<button class="cm-btn sm" type="button" data-cmflow="${fi}">Follow on the map ▸</button></div>
+      <div class="lanes" data-cmlanes="${fi}" role="group" aria-label="${esc(`${f.title}: ${f.steps.map((s, i) => `${i + 1}. ${plain(s.text)} (${laneOf(s)})`).join("; ")}`)}">${lanesIn(f, fi, 0)}</div>`;
+  }
+  const fitLanes = () => root && $$("[data-cmlanes]").forEach((el) => { if (el.clientWidth) el.innerHTML = lanesIn(Y.flows[+el.dataset.cmlanes], +el.dataset.cmlanes, el.clientWidth); });   // the steps share the width they're given
+  function costHtml() {
+    const ks = Y.costs, n = (ks || []).length;
+    return `<div class="sec" data-cmsec="cost"><h4>Hidden cost<span>${n || ""}</span></h4>${!ks ? notChecked("where queries or calls chain or pile up") : !n ? muted("Checked: nothing in the change chains, repeats or fans out.")
+      : ks.map((k) => `<div class="fnd"><span><span class="tg ${k.unasked ? "bad" : "warn"}">${esc(COSTK[k.kind])}</span> <b>${md(k.title)}</b>${k.unasked ? ` <span class="tg bad">not asked for</span>` : ""}</span>${k.count || k.per || "cached" in k ? `<span>${k.count ? `<code>${esc(k.count)}</code>` : ""}${k.per ? ` ${esc(k.per)}` : ""}${k.cached === true ? ` <span class="tg good">cached</span>` : k.cached === false ? ` <span class="tg">not cached</span>` : ""}</span>` : ""}${k.why ? `<small>${md(k.why)}</small>` : ""}<small>${[...k.contracts.map(conBtn), ...k.refs.map(refLink), decBtn(k)].filter(Boolean).join(" · ")}</small></div>`).join("")}</div>`;
+  }
+  function boundHtml() {
+    const bs = Y.boundaries, n = (bs || []).length, ord = Object.keys(HOLD);
+    return `<div class="sec" data-cmsec="bounds"><h4>Boundaries<span>${n || ""}</span></h4>${!bs ? notChecked("which package or module boundaries the change crosses") : !n ? muted("Checked: the change crosses no package or module boundary.")
+      : bs.slice().sort((a, b) => ord.indexOf(a.holds) - ord.indexOf(b.holds)).map((b) => `<div class="fnd"><span><span class="tg ${HOLD[b.holds][1]}">${HOLD[b.holds][0]}</span> <b>${md(b.name)}</b>${b.unasked ? ` <span class="tg bad">not asked for</span>` : ""}</span><span>${md(b.rule)}</span>${b.why ? `<small>${md(b.why)}</small>` : ""}<small>${[b.parts.map(compBtn).join(", "), ...b.contracts.map(conBtn), ...b.refs.map(refLink), decBtn(b)].filter(Boolean).join(" · ")}</small></div>`).join("")}</div>`;
+  }
+  function unknownHtml() {
+    const rows = [...(Y.unknown || []), ...ORDER.flatMap((c) => ((c.data || {}).unknown || []).map((u) => ({ ...u, c })))];
+    return rows.length ? `<div class="sec"><h4>Couldn't establish<span>${rows.length}</span></h4><ul class="unk">${rows.map((u) => `<li><b>${md(u.what)}</b>${u.c ? ` · ${conBtn(u.c.id)}` : ""}<br><span class="muted">${md(u.why)}</span></li>`).join("")}</ul></div>` : "";
+  }
+  function dataHtml(c) {   // the contract down to storage: API field to column, the queries it runs, its cache
+    const d = c.data, line = (t) => `<p class="muted" style="margin:0;font-size:13.5px">${t}</p>`;
+    if (!d) return DATA_KINDS.includes(c.kind) && c.change !== "missing" ? `<div class="sec"><h4>Reads and writes</h4>${notChecked("the fields, queries and cache behind it")}</div>` : "";
+    const part = (k, label, body, none) => !(k in d) ? line(`${label}: not checked.`) : d[k].length ? body(d[k]) : line(none);
+    return `<div class="sec"><h4>Reads and writes</h4>
+      ${part("fields", "Fields", (xs) => `<table class="dt"><thead><tr><th>API field</th><th>Stored as</th><th>Code</th></tr></thead><tbody>${xs.map((x) => `<tr><td><code>${esc(x.field)}</code></td><td><code>${esc(x.column)}</code></td><td>${refLink(x.ref, false)}</td></tr>`).join("")}</tbody></table>`, "Fields: checked, none reach storage.")}
+      ${part("queries", "Queries", (xs) => xs.map((q) => `<div class="q"><span class="chips"><span class="kc">${esc(q.op)}</span><code>${esc(q.target)}</code>${q.runs ? `<span class="tg${["per item", "per event"].includes(q.runs) ? " warn" : ""}">runs ${esc(q.runs)}</span>` : ""}<span style="flex:1"></span>${refLink(q.ref)}</span>${q.text ? `<pre>${esc(q.text)}</pre>` : ""}</div>`).join(""), "Queries: checked, it runs none.")}
+      ${part("cache", "Cache", (xs) => xs.map((k) => `<div class="q"><span class="chips"><span class="kc">cache</span><b>${esc(k.where)}</b><span style="flex:1"></span>${refLink(k.ref)}</span>${k.key || k.ttl || k.invalidated ? `<span class="muted">${[k.key && `key ${k.key}`, k.ttl && `TTL ${k.ttl}`, k.invalidated && `invalidated ${k.invalidated}`].filter(Boolean).map(esc).join(" · ")}</span>` : ""}</div>`).join(""), "Cache: checked, none.")}
+      ${(d.unknown || []).map((u) => line(`Couldn't establish ${md(u.what)}: ${md(u.why)}`)).join("")}</div>`;
+  }
+  function askedHtml(c) {   // the Agent decision behind a contract, and the costs that pile up on it
+    const ks = (Y.costs || []).filter((k) => k.contracts.includes(c.id));
+    return `${c.unasked ? `<div class="call bad"><b>Not asked for</b><p>The Agent decision behind it, “${md(c.decision_text)}”, is ${esc(DSTAT[c.decision_status])}. <button type="button" class="lk" data-cmdec="${esc(c.agent_decision)}">Open the decision ↗</button></p></div>` : c.agent_decision ? `<p class="muted" style="margin:0;font-size:14px">${decBtn(c)}: ${md(c.decision_text || "")}</p>` : ""}
+      ${ks.length ? `<div class="sec"><h4>Piles up<span>${ks.length}</span></h4>${ks.map((k) => `<div class="fnd"><span><span class="tg ${k.unasked ? "bad" : "warn"}">${esc(COSTK[k.kind])}</span> <b>${md(k.title)}</b></span>${k.count ? `<small><code>${esc(k.count)}</code>${k.per ? ` ${esc(k.per)}` : ""}</small>` : ""}</div>`).join("")}</div>` : ""}`;
+  }
   function overviewHtml() {
     const gaps = ORDER.filter((c) => c.change === "missing" || c.open || c.unproven), first = ORDER.filter((c) => c.tier === 0);
     const rest = Y.rest.filter((r) => S.pr === "all" || r.pr === S.pr);
     return `<div class="cm-bar"><b>The system</b><span class="sp"></span>${Y.flows.length ? `<button class="cm-btn pri" type="button" data-cmflow="0">Follow the data ▸</button>` : ""}<button class="cm-btn" type="button" data-cmstep="1">First contract →</button></div>
       <div class="ov"><div><h3>${esc(Y.headline)}</h3>${Y.summary ? `<p class="lede" style="margin:8px 0 0;font-size:16px;line-height:1.6;max-width:80ch">${md(Y.summary)}</p>` : ""}</div>
-      ${Y.flows.length ? `<div class="sec"><h4>Follow the data</h4><div class="flows">${Y.flows.map((f, i) => `<button class="flowb" type="button" data-cmflow="${i}"><b>${esc(f.title)} ▸</b><span>${f.question ? esc(f.question) + " · " : ""}${f.steps.length} steps across ${new Set(f.steps.map((s) => s.contract).filter(Boolean)).size} contracts</span></button>`).join("")}</div></div>` : ""}
+      ${unaskedHtml()}${hasLanes() ? `<div class="sec"><h4>Where the data goes</h4>${Y.flows.map(lanesHtml).join("")}</div>` : Y.flows.length ? `<div class="sec"><h4>Follow the data</h4><div class="flows">${Y.flows.map((f, i) => `<button class="flowb" type="button" data-cmflow="${i}"><b>${esc(f.title)} ▸</b><span>${f.question ? esc(f.question) + " · " : ""}${f.steps.length} steps across ${new Set(f.steps.map((s) => s.contract).filter(Boolean)).size} contracts</span></button>`).join("")}</div></div>` : ""}
       <div class="cm-cols" style="padding:0"><div class="cm-col">${first.length ? `<div class="sec"><h4>Read these first</h4>${clist(first, (c) => `${CHANGE[c.change].toLowerCase()}${flag(c) ? " · " + (flag(c) === "≠" ? "mismatch" : flag(c).toLowerCase()) : ""}`)}</div>` : ""}
         ${gaps.length ? `<div class="sec"><h4>Gaps and open questions</h4>${clist(gaps, (c) => c.change === "missing" ? "nothing builds it" : c.unproven ? "no evidence" : "open question")}</div>` : ""}</div>
         <div class="cm-col">${mergeHtml()}<div class="sec"><h4>The PRs, as evidence</h4>${C.prs.map((p) => `<div class="fnd"><span><b>${esc(short(p.key))}</b> ${esc(p.title)}</span><small>${(Y.by_pr[p.key] || []).length} contract${(Y.by_pr[p.key] || []).length === 1 ? "" : "s"} · +${p.add} −${p.del} · <button type="button" class="lk" data-cmpr="${esc(p.key)}">show only its contracts</button></small></div>`).join("")}</div></div></div>
+      <div class="cm-cols" style="padding:0"><div class="cm-col">${costHtml()}</div><div class="cm-col">${boundHtml()}</div></div>${unknownHtml()}
       <div class="sec"><h4>On no contract<span>${rest.length} file${rest.length === 1 ? "" : "s"}</span></h4>${rest.length ? `<p class="muted" style="margin:0;font-size:14px">Changed code no contract cites. Read it last, in the Review walkthrough, or skim it.</p><div class="rest">${rest.slice(0, 40).map((r) => `<div><code>${esc(r.path)}</code><span class="muted">${esc(short(r.pr))} · ${r.lines} lines</span><span class="tg">${esc(r.tier ? KIT.TIER_NAME[r.tier] : r.role || "changed")}</span></div>`).join("")}${rest.length > 40 ? `<div><span class="muted">and ${rest.length - 40} more</span></div>` : ""}</div>` : `<p class="muted" style="margin:0;font-size:14px">Every changed file has code a contract cites.</p>`}</div></div>`;
   }
   function componentHtml(n) {
@@ -438,8 +538,10 @@ const CM = (() => {
       ${c.seam ? `<div class="call"><b>Changed by two PRs in this package</b><p>${esc(c.seam.map(short).join(" and "))} both change how it is defined; read both sides.</p></div>` : ""}
       ${c.open ? `<div class="call"><b>Open question</b><p>${md(c.open)}</p></div>` : ""}
       ${c.unproven ? `<div class="call bad"><b>Evidence missing</b><p>It claims a change but cites no changed line.</p></div>` : ""}
+      ${askedHtml(c)}
       <div class="sec"><h4>What crosses</h4><dl class="io"><dt>FROM</dt><dd>${c.from ? compBtn(c.from) : "?"}</dd><dt>TO</dt><dd>${c.to.map(compBtn).join(", ") || "?"}</dd>${c.carries ? `<dt>CARRIES</dt><dd>${md(c.carries)}</dd>` : ""}${c.reaches ? `<dt>REACHES</dt><dd>${md(reachTxt(c.reaches))}</dd>` : ""}</dl></div>
       <div class="sec"><h4>${c.change === "missing" ? "What's needed" : "Before → after"}</h4>${ba}</div>
+      ${dataHtml(c)}
       ${c.why || c.door || c.undo ? `<div class="sec"><h4>Why it matters</h4><dl class="io">${c.why ? `<dt>RISK</dt><dd>${md(c.why)}</dd>` : ""}${c.door ? `<dt>DOOR</dt><dd>${esc(c.door)}${c.undo ? `: ${md(c.undo)}` : ""}</dd>` : c.undo ? `<dt>UNDO</dt><dd>${md(c.undo)}</dd>` : ""}</dl></div>` : ""}
       ${(c.intent || []).length ? `<div class="sec"><h4>What the plan asked</h4>${c.intent.map((it) => `<div class="fnd"><span><span class="tg ${icls[it.status]}">${esc(it.status)}</span> ${md(it.text)}</span>${it.source ? `<small>${esc(it.source)}</small>` : ""}</div>`).join("")}</div>` : ""}
       ${c.decision ? `<div class="sec"><h4>Decide</h4><p style="margin:0;font-weight:600">${md(c.decision.ask)}</p>${c.decision.lede ? `<p class="muted" style="margin:0">${md(c.decision.lede)}</p>` : ""}<div class="chips">${c.decision.options.map((o) => `<button class="cm-btn sm${S.decisions[c.id] === o ? " on" : ""}" type="button" data-cmdecide="${esc(o)}" aria-pressed="${S.decisions[c.id] === o}">${esc(o)}</button>`).join("")}</div></div>` : ""}
@@ -543,6 +645,7 @@ const CM = (() => {
     const sel = st.sel, d = $(".cm-detail"), t0 = $("#cm-text");
     const keep = t0 && st.compose && sel ? { id: sel.id, text: t0.value, done: ($("#cm-done") || {}).value || "", to: $$("[data-cmto]").map((x) => [x.dataset.cmto, x.checked]) } : null;   // a redraw never loses what's typed
     d.innerHTML = !sel ? overviewHtml() : sel.t === "c" ? contractHtml(CON[sel.id]) : componentHtml(COMP[sel.id]);
+    if (!sel) fitLanes();
     const t = $("#cm-text");
     if (t && keep && sel && keep.id === sel.id) { t.value = keep.text; if ($("#cm-done")) $("#cm-done").value = keep.done;
       keep.to.forEach(([k, on]) => { const b = root.querySelector(`[data-cmto="${CSS.escape(k)}"]`); if (b) b.checked = on; }); }
@@ -553,7 +656,8 @@ const CM = (() => {
     const s = (b, t, cls = "", go = "") => `${go ? `<button class="${cls}" data-cmgo="${go}">` : `<span class="${cls}">`}<b>${b}</b>${esc(t)}${go ? "</button>" : "</span>"}`;
     $(".cm-rail").innerHTML = [s(n, n === 1 ? "contract changes" : "contracts change"), k.missing ? s(k.missing, "missing: nothing builds it", "w", "gap") : "", k.mismatches ? s(k.mismatches, k.mismatches === 1 ? "mismatch" : "mismatches", "w") : "",
       k.collisions ? s(k.collisions, "also changed by other work", "w") : "", k.breaking ? s(k.breaking, "breaking", "w") : "", k.one_way ? s(k.one_way, "one-way", "w") : "", k.reaches_all ? s(k.reaches_all, "reach every caller") : "",
-      k.decisions ? s(k.decisions, k.decisions === 1 ? "decision for you" : "decisions for you") : "", s(`${cov.cited}/${cov.changed_lines}`, "changed lines sit on a contract"),
+      k.decisions ? s(k.decisions, k.decisions === 1 ? "decision for you" : "decisions for you") : "", k.unasked ? s(k.unasked, "not asked for", "w", "unasked") : "",
+      k.costs ? s(k.costs, k.costs === 1 ? "call piles up" : "calls pile up", "", "cost") : "", k.broken ? s(k.broken, k.broken === 1 ? "boundary broken" : "boundaries broken", "w", "bounds") : "", s(`${cov.cited}/${cov.changed_lines}`, "changed lines sit on a contract"),
       `<span class="r"><b>${reviewedN()}/${ORDER.length}</b>reviewed</span>`].filter(Boolean).join("");
   }
   function renderAll(map = true) {
@@ -603,7 +707,7 @@ const CM = (() => {
   function pick(i) { const h = st.hits[i]; if (!h) return; $(".cm-res").hidden = true; $(".cm-search input").blur(); h.it.go(); }
 
   function onClick(e) {
-    const t = e.target.closest("[data-cmc],[data-cmn],[data-cmhome],[data-cmpr],[data-cmflow],[data-cmflowat],[data-cmstep],[data-cmrev],[data-cmcompose],[data-cmhere],[data-cmsave],[data-cmdel],[data-cmdecide],[data-cmcode],[data-cmcopyp],[data-cmgo],[data-cmhit]");
+    const t = e.target.closest("[data-cmc],[data-cmn],[data-cmhome],[data-cmpr],[data-cmflow],[data-cmflowat],[data-cmstep],[data-cmrev],[data-cmcompose],[data-cmhere],[data-cmsave],[data-cmdel],[data-cmdecide],[data-cmcode],[data-cmcopyp],[data-cmgo],[data-cmhit],[data-cmdec]");
     if (!t || !root.contains(t)) { if (!e.target.closest(".cm-search")) { const r = root.querySelector(".cm-res"); if (r) r.hidden = true; } return; }
     const d = t.dataset;
     if (d.cmhit !== undefined) return pick(+d.cmhit);
@@ -622,6 +726,11 @@ const CM = (() => {
     if (d.cmdecide !== undefined) return decide(d.cmdecide);
     if (d.cmcode) { const box = root.querySelector(`[data-cmbox="${CSS.escape(d.cmcode)}"]`); if (box) { box.hidden = !box.hidden; t.setAttribute("aria-expanded", String(!box.hidden)); t.textContent = box.hidden ? "code" : "hide code"; } return; }
     if (t.hasAttribute("data-cmcopyp")) { const p = $("#cm-prompt"); return copy(p ? p.textContent : "", t); }
+    if (d.cmdec) { const id = "ad:" + d.cmdec;   // the Agent decision: on the host's Decisions page when it has one
+      if (typeof qaIx === "function" && typeof qaGo === "function" && qaIx().some((x) => x.id === id)) return qaGo(id);
+      if (typeof go === "function") return go("decisions");
+      return toast("This page has no Agent decisions widget"); }
+    if (["unasked", "cost", "bounds"].includes(d.cmgo)) { select(null); const g = root.querySelector(`[data-cmsec="${d.cmgo}"]`); if (g) g.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" }); return; }
     if (d.cmgo === "gap") { const g = ORDER.find((c) => c.change === "missing"); if (g) select("c", g.id); }
   }
   function onKey(e) {
@@ -664,7 +773,7 @@ const CM = (() => {
       <div class="cm-body"><nav class="cm-list" aria-label="Contracts"></nav><section class="cm-detail" aria-live="polite"></section></div></div>`;
     el.querySelector(".cm-search input").addEventListener("input", search);
     if (!wired) { wired = true; document.addEventListener("click", onClick); document.addEventListener("keydown", onKey, true);
-      let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { if (root && root.isConnected) { renderMap(); paint(); } }, 140); }); }
+      let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { if (root && root.isConnected) { renderMap(); paint(); fitLanes(); } }, 140); }); }
     renderAll(true);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (root.isConnected) { renderMap(); paint(); } });
   }

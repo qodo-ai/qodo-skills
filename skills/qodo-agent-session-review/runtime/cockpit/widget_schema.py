@@ -21,7 +21,7 @@ from .util import ROOT
 
 SCHEMA = ROOT / 'schema' / 'widget-data.json'
 RULES = ('nonempty', 'any_nonempty', 'file_exists', 'triage_ready', 'builder_files_matched', 'flows_with_steps', 'section_complete', 'files_complete', 'patches_confirmed',
-         'qodo_review_current', 'qodo_risk_current', 'impact_covers_pr')
+         'qodo_review_current', 'qodo_risk_current', 'impact_covers_pr', 'any_item')
 _STEP = re.compile(r'^([\w.-]+)(?:\[(\w+)=([\w-]+)\])?$')
 
 
@@ -149,6 +149,8 @@ def _agent(field: dict, data: dict, pr: dict | None, sdir: Path | None, builder:
                    for r in data.get('impact') or [])
     root = builder['builder'] if field['file'] == 'builder.json' else (pr if field['per'] == 'pr' else data)
     value = resolve(root, field['path'])
+    if rule['type'] == 'any_item':   # some item of a list carries the key, e.g. a contract with its `data`
+        return isinstance(value, list) and any(isinstance(x, dict) and _filled(x.get(rule['key'])) for x in value)
     if rule['type'] == 'any_nonempty':
         return isinstance(value, dict) and any(_filled(value.get(k)) for k in rule['keys'])
     return _filled(value)

@@ -1,0 +1,241 @@
+"""The System widget's reviewer questions, after a reviewer's contract-first walkthrough (Nov 28).
+
+What a contract reads and writes (API field -> table.column, the queries it runs, its cache), where the data goes across
+PRs and repos (flow steps with their PR, code and cost), the calls that chain or pile up (`costs`), the separations the
+change must keep (`boundaries`), and what the agent could not establish (`unknown`). Every entry cites code through the
+same refs as a contract; one that cites none is dropped with a warning, never shown as evidence. A contract, cost or
+boundary may name the Agent decision behind it (`agent_decision: "<pr key>|<decision id>"`): the page reads the
+decision's status, so an unplanned one or a deviation stands out as a change nobody asked for.
+
+All fields are optional: a package written before them renders as it did.
+  contract.data: {fields: [{field, column, ref}], queries: [{op, target, text, runs, ref}], cache: [{where, key?, ttl?,
+                  invalidated?, ref}], unknown: [{what, why}]}
+  flows[].steps[]: + pr?, ref?, moves?, cost?
+  costs: [{id, title, kind, count, per?, cached?, contracts?, refs, why?, agent_decision?}]
+  boundaries: [{id, name, rule, holds, parts?, contracts?, refs, why?, agent_decision?}]
+  unknown: [{what, why}]
+An absent list is "not checked"; an empty one is "checked, none found".
+"""
+from __future__ import annotations
+
+import re
+
+OPS = ("read", "write", "call")
+RUNS = ("once", "per request", "per item", "per page", "per event", "startup", "background")
+COST_KINDS = ("n_plus_one", "fan_out", "repeated_read", "chain", "unbounded", "sync_call")
+HOLDS = ("holds", "broken", "unclear")
+UNASKED = ("unplanned", "changed")   # Agent decision statuses no human instruction asked for
+
+
+def _s(v, n: int) -> str:
+    return str(v or "").strip()[:n]
+
+
+def _id(v, n: int = 60) -> str:
+    return re.sub(r"\s+", "-", _s(v, n))
+
+
+def _unknown(raw, where: str, warn: list) -> list[dict]:
+    out = []
+    for i, u in enumerate(raw or [] if isinstance(raw, list) else []):
+        if isinstance(u, dict) and u.get("what") and u.get("why"):
+            out.append({"what": _s(u["what"], 200), "why": _s(u["why"], 600)})
+        else:
+            warn.append(f"{where}.unknown[{i}]: needs what and why")
+    return out[:12]
+
+
+def _decision(v, prs: dict, where: str, warn: list) -> str | None:
+    """`pr key|decision id`, kept only when that PR wrote that decision."""
+    if not v:
+        return None
+    key, _, did = str(v).rpartition("|")
+    pr = prs.get(key)
+    if not pr or not any(d.get("id") == did for d in pr.get("decisions") or []):
+        warn.append(f"{where}: agent_decision {v} names no Agent decision (write it as <pr key>|<decision id>)")
+        return None
+    return f"{key}|{did}"
+
+
+class Norm:
+    """Checks the new parts of `system` with the section's own ref checker (system._ref)."""
+    def __init__(self, prs: dict, ref, budget):
+        self.prs, self.ref_fn, self.budget = prs, ref, budget
+
+    def ref(self, raw, where: str, warn: list) -> dict | None:
+        return self.ref_fn(raw, self.prs, where, warn, self.budget) if raw is not None else None
+
+    def refs(self, raw, where: str, warn: list) -> list[dict]:
+        return [r for j, x in enumerate(raw or [] if isinstance(raw, list) else []) if (r := self.ref(x, f"{where}[{j}]", warn))][:8]
+
+    def cited(self, items, where: str, warn: list, keep) -> list[dict]:
+        """Entries that cite one code ref each; the rest are dropped with a warning."""
+        out = []
+        for i, x in enumerate(items or [] if isinstance(items, list) else []):
+            w = f"{where}[{i}]"
+            r = self.ref(x.get("ref"), f"{w}.ref", warn) if isinstance(x, dict) else None
+            if not r:
+                warn.append(f"{w}: cites no code (ref); left out")
+                continue
+            item = keep(x, w)
+            if item:
+                out.append({**item, "ref": r})
+        return out[:20]
+
+    def data(self, raw, where: str, warn: list) -> dict | None:
+        if raw is None:
+            return None
+        if not isinstance(raw, dict):
+            warn.append(f"{where}.data: an object {{fields, queries, cache, unknown}}"); return None
+
+        def field(x, w):
+            if x.get("field") and x.get("column"):
+                return {"field": _s(x["field"], 120), "column": _s(x["column"], 160)}
+            warn.append(f"{w}: needs field and column")
+
+        def query(x, w):
+            if not x.get("target"):
+                warn.append(f"{w}: needs target (the table, collection or service)"); return None
+            if x.get("runs") and x["runs"] not in RUNS:
+                warn.append(f"{w}: runs is one of {', '.join(RUNS)}")
+            return {"op": x["op"] if x.get("op") in OPS else "read", "target": _s(x["target"], 160), "text": _s(x.get("text"), 600),
+                    **({"runs": x["runs"]} if x.get("runs") in RUNS else {})}
+
+        def cache(x, w):
+            if not x.get("where"):
+                warn.append(f"{w}: needs where (the cache)"); return None
+            return {"where": _s(x["where"], 160), **{k: _s(x[k], 200) for k in ("key", "ttl", "invalidated") if x.get(k)}}
+
+        out = {}
+        for k, fn in (("fields", field), ("queries", query), ("cache", cache)):
+            if k in raw:   # absent: not checked; []: checked, none
+                out[k] = self.cited(raw[k], f"{where}.data.{k}", warn, fn)
+        if raw.get("unknown"):
+            out["unknown"] = _unknown(raw["unknown"], f"{where}.data", warn)
+        return out
+
+    def step(self, s: dict, where: str, warn: list, cost_ids: set) -> dict:
+        out = {}
+        if s.get("pr"):
+            if s["pr"] in self.prs:
+                out["pr"] = s["pr"]
+            else:
+                warn.append(f"{where}: unknown PR {s['pr']}")
+        if s.get("ref"):
+            r = self.ref(s["ref"], f"{where}.ref", warn)
+            if r:
+                out["ref"] = r
+                if r.get("pr") and "pr" not in out:
+                    out["pr"] = r["pr"]
+        if s.get("moves"):
+            out["moves"] = _s(s["moves"], 300)
+        if s.get("cost"):
+            if _id(s["cost"]) in cost_ids:
+                out["cost"] = _id(s["cost"])
+            else:
+                warn.append(f"{where}: names unknown cost {s['cost']}")
+        return out
+
+    def costs(self, raw, contracts: set, where: str, warn: list) -> list[dict]:
+        out, seen = [], set()
+        for i, c in enumerate(raw or [] if isinstance(raw, list) else []):
+            w = f"{where}[{i}]"
+            if not isinstance(c, dict) or not c.get("id") or not c.get("title"):
+                warn.append(f"{w}: needs id and title; left out"); continue
+            cid = _id(c["id"])
+            if cid in seen:
+                warn.append(f"{w}: id {cid} used twice; left out"); continue
+            refs = self.refs(c.get("refs"), f"{where}.{cid}.refs", warn)
+            if not refs:
+                warn.append(f"{where}.{cid}: cites no code (refs); left out"); continue
+            seen.add(cid)
+            if c.get("kind") not in COST_KINDS:
+                warn.append(f"{where}.{cid}: kind is one of {', '.join(COST_KINDS)}; read as chain")
+            bad = [x for x in c.get("contracts") or [] if _id(x) not in contracts]
+            if bad:
+                warn.append(f"{where}.{cid}.contracts: unknown contracts {', '.join(map(str, bad))}")
+            out.append({"id": cid, "title": _s(c["title"], 200), "kind": c["kind"] if c.get("kind") in COST_KINDS else "chain",
+                        "count": _s(c.get("count"), 200), "refs": refs, "contracts": [_id(x) for x in c.get("contracts") or [] if _id(x) in contracts],
+                        **({"per": _s(c["per"], 80)} if c.get("per") else {}), **({"why": _s(c["why"], 600)} if c.get("why") else {}),
+                        **({"cached": c["cached"]} if isinstance(c.get("cached"), bool) else {}),
+                        **({"agent_decision": d} if (d := _decision(c.get("agent_decision"), self.prs, f"{where}.{cid}", warn)) else {})})
+        return out[:20]
+
+    def boundaries(self, raw, comps: set, contracts: set, where: str, warn: list) -> list[dict]:
+        out, seen = [], set()
+        for i, b in enumerate(raw or [] if isinstance(raw, list) else []):
+            w = f"{where}[{i}]"
+            if not isinstance(b, dict) or not b.get("id") or not b.get("name") or not b.get("rule"):
+                warn.append(f"{w}: needs id, name and rule; left out"); continue
+            bid = _id(b["id"])
+            if bid in seen:
+                warn.append(f"{w}: id {bid} used twice; left out"); continue
+            refs = self.refs(b.get("refs"), f"{where}.{bid}.refs", warn)
+            if not refs:
+                warn.append(f"{where}.{bid}: cites no code (refs); left out"); continue
+            seen.add(bid)
+            holds = b.get("holds") if b.get("holds") in HOLDS else "unclear"
+            if b.get("holds") not in HOLDS:
+                warn.append(f"{where}.{bid}: holds is one of {', '.join(HOLDS)}; read as unclear")
+            out.append({"id": bid, "name": _s(b["name"], 160), "rule": _s(b["rule"], 400), "holds": holds, "refs": refs,
+                        "parts": [x for x in b.get("parts") or [] if x in comps], "contracts": [_id(x) for x in b.get("contracts") or [] if _id(x) in contracts],
+                        **({"why": _s(b["why"], 600)} if b.get("why") else {}),
+                        **({"agent_decision": d} if (d := _decision(b.get("agent_decision"), self.prs, f"{where}.{bid}", warn)) else {})})
+        return out[:20]
+
+
+def normalize(raw: dict, prs: dict, ref, budget, comps: set, cons: list, raw_cons: list, warn: list) -> dict:
+    """The new parts of `system`, added to the checked contracts in place; returns the package-level keys."""
+    n = Norm(prs, ref, budget)
+    known = {c["id"] for c in cons}
+    by_id = {_id(c.get("id")): c for c in raw_cons if isinstance(c, dict) and c.get("id")}
+    for c in cons:
+        rc = by_id.get(c["id"]) or {}
+        d = n.data(rc.get("data"), f"system.{c['id']}", warn)
+        if d is not None:
+            c["data"] = d
+        dec = _decision(rc.get("agent_decision"), prs, f"system.{c['id']}", warn)
+        if dec:
+            c["agent_decision"] = dec
+    out = {}
+    if "costs" in raw:
+        out["costs"] = n.costs(raw["costs"], known, "system.costs", warn)
+    if "boundaries" in raw:
+        out["boundaries"] = n.boundaries(raw["boundaries"], comps, known, "system.boundaries", warn)
+    if raw.get("unknown"):
+        out["unknown"] = _unknown(raw["unknown"], "system", warn)
+    return out
+
+
+def resolve(y: dict, sysd: dict, data: dict, res) -> None:
+    """On the page: the new refs resolved against the diff, each linked Agent decision read, the unasked changes listed."""
+    decs = {f"{p['key']}|{d['id']}": d for p in data.get("prs", []) for d in p.get("decisions") or []}
+
+    def link(x: dict, kind: str, name: str):
+        d = decs.get(x.get("agent_decision") or "")
+        if x.get("agent_decision") and not d:
+            y["warnings"].append(f"system.{x['id']}: agent_decision {x['agent_decision']} no longer names an Agent decision")
+        if d:
+            x["decision_status"], x["decision_text"] = d["status"], d["text"]
+            if d["status"] in UNASKED:
+                x["unasked"] = True
+                y["unasked"].append({"kind": kind, "id": x["id"], "name": name, "decision": x["agent_decision"], "status": d["status"], "text": d["text"]})
+
+    def refs(items):
+        return [res(r) for r in items]
+
+    y["unasked"] = []
+    for c in y["contracts"]:
+        if isinstance(c.get("data"), dict):
+            c["data"] = {k: ([{**e, "ref": res(e["ref"])} for e in v] if k != "unknown" else v) for k, v in c["data"].items()}
+        link(c, "contract", c["name"])
+    y["flows"] = [{**f, "steps": [{**s, "ref": res(s["ref"])} if s.get("ref") else s for s in f["steps"]]} for f in y["flows"]]
+    for k in ("costs", "boundaries"):
+        if k in sysd:
+            y[k] = [{**x, "refs": refs(x["refs"])} for x in sysd[k]]
+            for x in y[k]:
+                link(x, "cost" if k == "costs" else "boundary", x.get("title") or x.get("name"))
+    if sysd.get("unknown"):
+        y["unknown"] = sysd["unknown"]
+    y["counts"].update({"unasked": len(y["unasked"]), "costs": len(y.get("costs") or []),
+                        "broken": sum(b["holds"] == "broken" for b in y.get("boundaries") or [])})
