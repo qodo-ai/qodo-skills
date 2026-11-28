@@ -80,10 +80,10 @@ class WidgetDataViewTests(unittest.TestCase):
         wd = {"widgets": BRANCH, "fields": FIELDS}
         self.assertEqual(self.run_js("wdReason('verdict')", wd=wd), {"text": "no local Qodo review has run on these branches yet", "act": "local"})
         self.assertEqual(self.run_js("wdReason('prstable').text", wd=wd), "local branches have no pull request yet, so there are no merge readiness and CI checks to read")
-        self.assertNotIn("wd-hint", self.run_js("wdTipHtml('verdict', wdReason('verdict'))", wd=wd))   # an empty slot: no pointer to a button
+        self.assertNotIn("<button", self.run_js("wdTipHtml('verdict', wdReason('verdict'))", wd=wd))
         tip = self.run_js("wdTipHtml('verdict', wdReason('verdict'))", wd=wd, act=True)
-        self.assertIn('<span class="wd-hint">Run local reviews is in the data warnings, beside Refresh.</span>', tip); self.assertNotIn("<button", tip)   # the button lives in the bell
-        self.assertIn('<span class="wd-hint">Queued for the agent, will run on its next turn.</span>', self.run_js("(WDDONE.local = true, wdTipHtml('verdict', wdReason('verdict')))", wd=wd, act=True))
+        self.assertEqual(tip.count('Not all data could be collected because'), 1); self.assertNotIn("<button", tip); self.assertNotIn("wd-hint", tip)   # one line, no button: that's in the bell
+        self.assertIn('<span class="wd-queued">Queued for the agent, will run on its next turn</span>', self.run_js("(WDDONE.local = true, wdActHtml('local'))", act=True))
         self.assertIn('<button type="button" class="btn sm" data-wdact="local">Run local reviews</button>', self.run_js("wdActHtml('local')", act=True))
 
     def test_the_notification_center_lists_one_short_error_per_widget(self):
@@ -93,7 +93,7 @@ class WidgetDataViewTests(unittest.TestCase):
         self.assertIn('<i class="wdn-c">3</i>', html)   # verdict once, on its first page
         self.assertEqual(html.count('class="hsrow wdn-r"'), 3)
         self.assertIn('data-wdgo="triage" data-wdpg="fr"', html)   # opens the widget on its page
-        self.assertIn("<b>verdict@ov</b><em>Not all data could be collected because no local Qodo review has run on these branches yet.</em>", html)
+        self.assertIn("<b>verdict@ov</b><em title=\"no local Qodo review has run on these branches yet\">No local Qodo review has run on these branches yet</em>", html)
         self.assertEqual(html.count('data-wdact="local"'), 1)   # the package-wide action once
         self.assertIn("All widget data was collected.", self.run_js("wdBellHtml()", wd={"widgets": {}, "fields": FIELDS}))
 
@@ -103,7 +103,7 @@ class WidgetDataViewTests(unittest.TestCase):
     def test_raw_read_errors_read_as_words_with_their_code(self):
         cases = {"codebase/read-review-data: MT-VALIDATION (exit 1)": "Qodo rejected the request (MT-VALIDATION, exit 1)",
                  "codebase/read-review-data: unreadable response (exit 2)": "Qodo returned something the agent couldn't read (exit 2)",
-                 "read unavailable": "Qodo doesn't offer this read for this repository (unavailable)", "something new": "something new",
+                 "read unavailable": "Qodo doesn't offer this read for this repository (unavailable)", "something new happened": "an unexpected error", "remote terminal_state=failed: {\"error\":\"a long raw story\"}": "an unexpected error (terminal_state)",
                  "review failed: a2a_passthrough_failed: remote terminal_state=failed: {\"error\":\"'o/web' isn't connected to this Qodo workspace, so Qodo has no access": "the repository isn't connected to this Qodo workspace (repo_not_connected)",
                  "review failed: repo_not_connected": "the repository isn't connected to this Qodo workspace (repo_not_connected)",
                  "review failed: a2a_passthrough_failed: remote terminal_state=failed": "Qodo's review service failed (a2a_passthrough_failed)"}
@@ -115,7 +115,7 @@ class WidgetDataViewTests(unittest.TestCase):
         self.assertEqual(self.run_js("[wdNote('verdict'), wdSrc('verdict'), wBody('verdict')]", wd={}), ["", "", "<p>verdict content</p>"])
 
     def test_the_page_decorates_titles_and_puts_the_bell_beside_refresh(self):
-        self.assertIn('rf.before(bell)', self.part)   # beside Refresh
+        self.assertIn('rf.after(bell)', self.part)   # the header's last item, after Refresh
         self.assertIn('box.querySelector("h2")', self.part)   # the warning icon on the title of the page, Reader or full-screen view
         self.assertIn('if (t.closest(".wd-tipw")) return e.preventDefault();', self.part)   # a click on the icon never folds the widget
         self.assertIn("new MutationObserver(", self.part)   # after every redraw
