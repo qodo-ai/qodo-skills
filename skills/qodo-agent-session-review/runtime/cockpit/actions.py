@@ -27,7 +27,7 @@ def launcher(r: dict | None = None) -> str:
     p = Path(str((r or {}).get("launcher") or ""))
     if not (p.name == "launch.py" and p.parent.name == "scripts" and p.is_file() and not re.search(r'["`$\r\n]', str(p))):   # nothing that leaves its quotes
         p = ROOT.parent / "scripts" / "launch.py"
-    return f'python3 -B "{p}"'
+    return f'python3 -B "{p.as_posix()}"'   # forward slashes: inside Bash double quotes a UNC path's \\\\ would collapse
 
 
 def _lock():
@@ -153,10 +153,15 @@ def steps(r: dict) -> list[str]:
     if r["type"] == "refresh":
         return [f"`{L} refresh --session {sid}`", f"`{L} actions done {rid}`", fail]
     t = r["target"]
-    co, branch, base = t["checkout"], safe(t.get("branch")), safe(t.get("base_sha"))
-    out = f'"{ACTIONS / (rid + "-review.json")}"'
+    co, branch, base = Path(t["checkout"]).as_posix(), safe(t.get("branch")), safe(t.get("base_sha"))
+    out = f'"{(ACTIONS / (rid + "-review.json")).as_posix()}"'
     return [f'Check that `git -C "{co}" rev-parse --abbrev-ref HEAD` prints `{branch}`. Never switch branches for this; '
             "if it differs, fail the request and say which branch is checked out.",
+            f'Check that `git -C "{co}" status --porcelain --untracked-files=no` prints nothing: the review reads the working '
+            "tree, and this package reviews the commits only. If it lists changes, fail the request: the checkout has "
+            "uncommitted changes; commit or stash them, then run the review again.",
+            f'Check that `git -C "{co}" branch -r --contains {base}` prints a remote branch: Qodo fetches the base commit '
+            "from the remote. If it prints nothing, fail the request: the branch's base commit isn't pushed; push it first.",
             f'In "{co}", run the local Qodo review of the whole branch as the qodo-review skill does, attaching your '
             f"session context: `qodo review --base {base} --json > {out}`. Assess its findings as that skill says.",
             f'`{L} local add {out} --dir "{co}" --commit "$(git -C "{co}" rev-parse HEAD)"`. If `qodo review` failed, keep its '

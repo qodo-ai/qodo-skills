@@ -70,6 +70,15 @@ class BranchScopeTests(unittest.TestCase):
         from cockpit.product import patch_confirmed
         self.assertTrue(all(patch_confirmed(f) for f in e['files']))
 
+    def test_when_a_filename_needs_quoting_then_its_hunks_are_kept(self):
+        name = 'caf\u00e9 \u00e9.txt'   # git quotes non-ASCII names in diff headers; valid on Windows too
+        (self.repo / name).write_text('one\ntwo\n')
+        git(self.repo, 'add', '--', name); git(self.repo, 'commit', '-qm', 'add a quoted name')
+        files = {f['path']: f for f in B.collect({'checkout': str(self.repo)}, resolve=False)['files']}
+        self.assertEqual(files[name]['additions'], 2)
+        self.assertTrue(files[name]['hunks'], 'the quoted file keeps its changed lines')
+        self.assertTrue(files['a.py']['hunks'])
+
     def test_when_the_branch_has_no_work_of_its_own_then_it_is_refused(self):
         git(self.repo, 'checkout', '-q', '-f', 'main')
         with self.assertRaises(B.BranchError):
@@ -119,17 +128,35 @@ class BranchScopeTests(unittest.TestCase):
         old = {'collection': {'requested_branches': [spec]}, 'prs': [{**B.collect(spec, resolve=False), 'key': 'o/r@feat/x'}]}
         row = {'number': 7, 'head_branch': 'feat/x', 'html_url': 'https://github.com/o/r/pull/7'}
         with mock.patch.object(B, '_identity', return_value=None), mock.patch.object(B, 'open_pr', return_value=row):
-            local, refs, keys = M._branches(old, [], [], False)
+            local, refs, keys, ids = M._branches(old, [], [], False)
         self.assertEqual((local, refs, keys), ([], ['https://github.com/o/r/pull/7'], {'https://github.com/o/r/pull/7': 'o/r@feat/x'}))
         with mock.patch.object(B, '_identity', return_value=None), mock.patch.object(B, 'open_pr', return_value=None):
-            local, refs, _ = M._branches(old, [], [], False)
+            local, refs, _, _ = M._branches(old, [], [], False)
         self.assertEqual(([p['key'] for p in local], refs), (['o/r@feat/x'], []))
+        ident = {'repo': 'o/r', 'provider': 'github', 'provider_host': 'github.com'}
+        old['prs'][0]['identity'] = ident
+        with mock.patch.object(B, 'open_pr', return_value=row):
+            self.assertEqual(M._branches(old, [], [], False)[3], {'https://github.com/o/r/pull/7': ident})   # the PR read keeps the saved identity
+            self.assertEqual(M._branches(old, ['o/r#7'], [], False)[:2], ([], []))   # already in scope as o/r#7: not collected twice, the branch goes
+            self.assertEqual(M._branches(old, ['https://github.com/o/r/pull/7'], [], False)[:2], ([], []))
+
+    def test_when_a_saved_branch_is_gone_then_refresh_keeps_it_and_says_why(self):
+        spec = {'checkout': str(self.repo), 'branch': 'feat/x'}
+        old = {'collection': {'requested_branches': [spec]}, 'prs': [{**B.collect(spec, resolve=False), 'key': 'o/r@feat/x'}]}
+        git(self.repo, 'checkout', '-qf', 'main'); git(self.repo, 'branch', '-qD', 'feat/x')
+        with mock.patch.object(B, 'open_pr', return_value=None):
+            local, refs, _, _ = M._branches(old, [], [], False)
+        self.assertEqual((len(local), local[0]['key'], refs), (1, 'o/r@feat/x', []))
+        self.assertIn("no local branch 'feat/x'", local[0]['collection_warning'])
+        with self.assertRaises(B.BranchError):   # a branch asked for now, never collected: the user hears why
+            M._branches({'prs': []}, [], [spec], True)
 
 
     def test_when_a_branch_is_shown_then_the_page_gets_its_branch_fields_and_parts(self):
         from cockpit import styles, view, walkthrough
         e = B.collect({'checkout': str(self.repo)}, resolve=False)
-        self.assertEqual(walkthrough.file_id(e), 'branch-o-r-feat-x')   # repo and branch: two repos' feat/x never share a file
+        self.assertRegex(walkthrough.file_id(e), r'^branch-o-r-feat-x-[0-9a-f]{8}$')   # repo and branch: two repos' feat/x never share a file
+        self.assertNotEqual(walkthrough.file_id({'key': 'o/r@feature/a-b'}), walkthrough.file_id({'key': 'o/r@feature-a-b'}))   # the same once made safe
         self.assertEqual(walkthrough.file_id({'number': 12}), '12')
         shown = view._pr_view({**e, 'findings': [], 'attention': {}})
         self.assertEqual((shown['kind'], shown['local']['uncommitted'], shown['head']), ('branch', 1, 'feat/x'))
@@ -177,6 +204,11 @@ const C = { prs: [P, Q] }, prs = () => C.prs;
         self.assertIn('globalThis.brHost?.(ps) || GHICON, pl(repos, "repo")', (styles.STYLES_DIR / 'package.js').read_text())
         self.assertIn('p.local_review.failed', (styles.STYLES_DIR / 'walkthrough.js').read_text())   # no "0 open findings" after a failed review
         self.assertNotIn('repo_not_connected', tri + verdict)   # no error text in the body
+        stale = stub.replace("const C = { prs: [P, Q] }", "const C = { prs: [{ ...P, local_review: { commit: 'old', at_head: false } }] }")
+        done = subprocess.run(['node', '-e', stale + (styles.STYLES_DIR / 'scope.js').read_text() + 'console.log(JSON.stringify([brTriage(), brVerdict(C.prs)]));'], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual([h.count('data-actall') for h in json.loads(done.stdout)], [1, 1])   # a review of an older commit: run it again from either widget
+        self.assertNotIn('k.split("#")[1]', (styles.STYLES_DIR / 'package.js').read_text())   # the scope table names a branch, not "#undefined"
         self.assertIn('>Review failed<', out['none'])   # a short status; the reason is on the title icon's hover
         self.assertIn('1 failed · 1 to run', out['none'])
         for html in out.values():
@@ -259,6 +291,9 @@ const KIT = {{ served: false, host: {{ widget_data: {json.dumps(wd)} }} }}, C = 
         warn, budget = [], {'n': 0, 'until': time.monotonic() + 30}
         ref = system._ref({'repo': 'o/r', 'path': 'a.py', 'from': 1, 'to': 2}, {e['key']: e}, 'x', warn, budget)
         self.assertEqual((ref['excerpt'], budget['n']), ('a\nb', 0))   # no provider read spent
+        with mock.patch.object(system, '_excerpt', side_effect=AssertionError('a provider read')):
+            missing = system._ref({'repo': 'o/r', 'path': 'nope.py', 'from': 1, 'to': 2}, {e['key']: e}, 'x', warn, budget)
+        self.assertEqual((missing.get('excerpt'), missing['source_evidence']['source']), (None, 'local_git'))   # unreadable locally: never sent to a provider
 
     def test_when_a_branch_has_no_local_review_then_finding_review_is_an_empty_state_not_an_error(self):
         from cockpit import widget_schema
@@ -294,15 +329,15 @@ const KIT = {{ served: false, host: {{ widget_data: {json.dumps(wd)} }} }}, C = 
         e['local_review'] = {'commit': e['head_sha'], 'at_head': True, 'runs': 1}   # reviewed: the triage files are what's left
         sdir = self.root / 'sessions' / '20261128-000000-abcd'
         (sdir / 'triage').mkdir(parents=True)
-        data = {'prs': [e]}
+        data, fid = {'prs': [e]}, walkthrough.file_id(e)
         rows = [r for r in widget_schema.gap_rows(widget_schema.validate(data, sdir)) if r['field'] == 'pr.triage']
-        self.assertIn('triage-branch-o-r-feat-x.json', rows[0]['write'])
+        self.assertIn(f'triage-{fid}.json', rows[0]['write'])
         src = self.root / 'built'
         src.mkdir()
-        for name in ('triage-branch-o-r-feat-x.json', 'triage-branch-o-r-feat-x.html', 'findings-branch-o-r-feat-x.json', 'notes.txt'):
+        for name in (f'triage-{fid}.json', f'triage-{fid}.html', f'findings-{fid}.json', 'notes.txt'):
             (src / name).write_text('{}')
         walkthrough.attach(sdir, None, src)
-        self.assertEqual(sorted(p.name for p in (sdir / 'triage').iterdir()), ['findings-branch-o-r-feat-x.json', 'triage-branch-o-r-feat-x.html', 'triage-branch-o-r-feat-x.json'])
+        self.assertEqual(sorted(p.name for p in (sdir / 'triage').iterdir()), [f'findings-{fid}.json', f'triage-{fid}.html', f'triage-{fid}.json'])
         self.assertFalse([r for r in widget_schema.gap_rows(widget_schema.validate(data, sdir)) if r['field'] == 'pr.triage'])
 
 if __name__ == '__main__':

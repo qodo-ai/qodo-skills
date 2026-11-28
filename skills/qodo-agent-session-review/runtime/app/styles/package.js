@@ -1793,7 +1793,7 @@ function scopeStatus(it, keys) {
 const MARK = { done: "●", partial: "◐", missing: "○" };
 function scopeHtml(b, bare) {
   const keys = scopeKeys(b);
-  return `${bare ? "" : `<h3>${md(b.title)}</h3>`}<p class="ld">${md(b.lede || "")}</p><div class="tw"><table class="scope"><thead><tr><th>${esc(b.item_label || "Requirement")}</th>${keys.map((k) => `<th class="c" title="${esc(k)}">${C.prs.some((p) => p.key === k) ? `<button class="chip" data-pr="${esc(k)}">#${esc(k.split("#")[1])}</button>` : "#" + esc(k.split("#")[1])}</th>`).join("")}<th>Status</th></tr></thead><tbody>${(b.items || []).map((it) => { const st = scopeStatus(it, keys);
+  return `${bare ? "" : `<h3>${md(b.title)}</h3>`}<p class="ld">${md(b.lede || "")}</p><div class="tw"><table class="scope"><thead><tr><th>${esc(b.item_label || "Requirement")}</th>${keys.map((k) => `<th class="c" title="${esc(k)}">${C.prs.some((p) => p.key === k) ? `<button class="chip" data-pr="${esc(k)}">${esc(shortPr(k))}</button>` : esc(shortPr(k))}</th>`).join("")}<th>Status</th></tr></thead><tbody>${(b.items || []).map((it) => { const st = scopeStatus(it, keys);
     return `<tr><td>${md(it.text)}${it.source ? ` <span class="muted" style="font-size:12.5px">· ${esc(it.source)}</span>` : ""}</td>${keys.map((k) => { const v = (it.by || {})[k]; return `<td class="c ${MARK[v] ? "m " : ""}${esc(v || "")}" title="${esc(v ? `${shortPr(k)}: ${v}` : "")}">${MARK[v] || esc(v || "")}</td>`; }).join("")}<td><span class="tk ${st === "done" ? "good" : st === "missing" ? "risk" : "gap"}">${esc(st)}</span></td></tr>`; }).join("")}</tbody></table></div>`;
 }
 function scopeLine(b) {   // the overview's one line: how the set stands against the spec, and what isn't there

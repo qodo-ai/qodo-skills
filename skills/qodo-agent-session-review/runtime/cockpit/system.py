@@ -204,7 +204,8 @@ def _ref(raw, prs: dict, where: str, warn: list, fetch: dict | None) -> dict | N
         out['excerpt_cut'] = int(raw.get('excerpt_cut') or 0)
     elif fetch is not None and lo:
         got = _local_excerpt(pr, path, out['ref'], lo, hi or lo)   # a local branch: its own checkout, not Qodo or gh
-        got = got or (_excerpt(repo, path, out['ref'], lo, hi or lo, fetch, provider_host=source_host) if product else _excerpt(repo, path, out['ref'], lo, hi or lo, fetch))
+        local_only = pr.get('kind') == 'branch' and bool((pr.get('local') or {}).get('checkout'))   # never sent to a provider, even when the checkout can't read it
+        got = got or (None if local_only else _excerpt(repo, path, out['ref'], lo, hi or lo, fetch, provider_host=source_host) if product else _excerpt(repo, path, out['ref'], lo, hi or lo, fetch))
         if got and len(got) == 3:
             text, cut, ev = got
             out.update(excerpt_cut=cut, source_evidence=ev)
@@ -215,8 +216,8 @@ def _ref(raw, prs: dict, where: str, warn: list, fetch: dict | None) -> dict | N
         elif got:
             out['excerpt'], out['excerpt_cut'] = got
         else:
-            if product:
-                out['source_evidence'] = {'status':'unavailable', 'complete':False, 'requested_ref':ref}
+            if product or local_only:
+                out['source_evidence'] = {'status':'unavailable', 'complete':False, 'requested_ref':ref, **({'source': 'local_git'} if local_only else {})}
             warn.append(f"{where}: couldn't read {repo}:{path} at {out['ref']} (the page shows the path only)")
     elif product and raw.get('excerpt'):
         out.update(excerpt=str(raw['excerpt'])[:4000], excerpt_cut=None,
