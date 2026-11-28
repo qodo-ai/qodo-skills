@@ -11,6 +11,8 @@ from pathlib import Path
 HOOK = Path(__file__).resolve().parents[3] / 'skills' / 'qodo-agent-session-review' / 'scripts' / 'offer_hook.py'
 FAKE_GH = '''import json, os, sys
 args = sys.argv[1:]
+if os.environ.get('FAKE_GH_LOG'):
+    with open(os.environ['FAKE_GH_LOG'], 'a') as log: log.write(' '.join(args) + '\\n')
 if args[:2] != ['pr', 'view']: sys.exit(1)
 if len(args) > 2 and args[2].startswith('http'):
     pr = json.loads(os.environ.get('FAKE_GH_PRS', '{}')).get(args[2])
@@ -161,10 +163,71 @@ class OfferHookTests(unittest.TestCase):
         self.assertIsNone(self.fire(self.stop()))
         self.assertEqual(self.fire(self.stop('Open the Agent Session Review for o/r#12?'), '--stop'), {'continue': True})
 
-    def test_when_another_hook_continued_the_stop_then_it_is_not_blocked_again(self):
+    def test_when_another_hook_continued_the_stop_then_it_still_blocks_once_per_pr(self):
         self.fire(self.opened())
+        self.assertEqual(self.fire({**self.stop(), 'stop_hook_active': True}, '--stop')['decision'], 'block')
         self.assertEqual(self.fire({**self.stop(), 'stop_hook_active': True}, '--stop'), {'continue': True})
-        self.assertEqual(self.fire(self.stop(), '--stop'), {'continue': True})
+
+    def test_when_the_closing_only_mentions_the_review_then_the_stop_is_blocked(self):
+        self.fire(self.opened())
+        said = "PR is open. I haven't asked yet whether you want the Agent Session Review opened."
+        self.assertEqual(self.fire(self.stop(said), '--stop')['decision'], 'block')
+
+    def test_when_a_pr_already_blocked_a_stop_then_later_pushes_do_not_block_again(self):
+        self.fire(self.opened(url='https://github.com/o/r/pull/7'))
+        self.assertEqual(self.fire(self.stop(), '--stop')['decision'], 'block')
+        state_file = next(Path(self.home.name, 'offer-hook').glob('s1.json'))
+        state = json.loads(state_file.read_text())
+        state['pending'].append({'pr': 'https://github.com/o/r/pull/7', 'what': 'new commits were pushed'})
+        state_file.write_text(json.dumps(state))
+        self.assertEqual(self.fire(self.stop('Pushed the lint fix.'), '--stop'), {'continue': True})
+
+    def test_when_gh_pr_create_prints_an_existing_old_pr_then_nothing_is_added(self):
+        prs = self.prs(r={'state': 'OPEN', 'createdAt': OLD, 'files': [{'path': 'app.py'}]})
+        out = 'a pull request for branch "feat" into branch "main" already exists:\nhttps://github.com/o/r/pull/1'
+        self.assertIsNone(self.fire(self.bash('gh pr create -f', out), FAKE_GH_PRS=prs))
+
+    def test_when_a_pr_changes_only_requirements_txt_then_the_offer_is_still_added(self):
+        prs = self.prs(r={'state': 'OPEN', 'createdAt': NOW, 'files': [{'path': 'requirements.txt'}]})
+        self.assertIsNotNone(self.fire(self.bash('./open-pr.sh', 'https://github.com/o/r/pull/1'), FAKE_GH_PRS=prs))
+
+    def test_when_many_pr_links_are_printed_then_only_the_last_few_are_looked_up(self):
+        log = Path(self.home.name, 'gh.log')
+        out = '\n'.join(f'https://github.com/o/r/pull/{n}' for n in range(1, 11))
+        self.assertIsNone(self.fire(self.bash('./release-notes.sh', out), FAKE_GH_LOG=str(log)))
+        self.assertEqual(len(log.read_text().splitlines()), 3)
+        self.fire(self.bash('./release-notes.sh', out), FAKE_GH_LOG=str(log))
+        self.assertEqual(len(log.read_text().splitlines()), 3)  # all ten are remembered as old
+
+    def test_when_windows_or_inline_shells_only_read_then_a_fresh_link_adds_nothing(self):
+        prs = self.prs(r={'state': 'OPEN', 'createdAt': NOW, 'files': [{'path': 'app.py'}]})
+        for n, command in enumerate(('cmd /c more state.json', 'powershell -Command Get-Content state.json',
+                                     'pwsh -c "Get-Content state.json"', 'bash -c "cat state.json"')):
+            self.assertIsNone(self.fire(self.bash(command, 'https://github.com/o/r/pull/1', session=f'r{n}'),
+                                        FAKE_GH_PRS=prs), command)
+        for n, command in enumerate(('cmd /c gh pr create -f', 'bash -c "./open-pr.sh"', 'pwsh -File open-pr.ps1')):
+            self.assertIsNotNone(self.fire(self.bash(command, 'https://github.com/o/r/pull/1', session=f'w{n}'),
+                                           FAKE_GH_PRS=prs), command)
+
+    def test_when_a_push_prints_its_existing_pr_link_then_the_push_still_counts(self):
+        work, git = self.repo()
+        (work / 'app.py').write_text('print(1)\n'); git('add', '-A'); git('commit', '-q', '-m', 'code'); git('push', '-q')
+        prs = self.prs(r={'state': 'OPEN', 'createdAt': OLD, 'files': [{'path': 'app.py'}]})
+        event = self.bash('git push && gh pr view --json url -q .url', 'https://github.com/o/r/pull/1', cwd=str(work))
+        context = self.fire(event, FAKE_GH_PRS=prs, FAKE_GH_BRANCH_PR='https://github.com/o/r/pull/1')
+        self.assertIn('new commits were pushed to https://github.com/o/r/pull/1', context['hookSpecificOutput']['additionalContext'])
+
+    def test_when_a_command_pushes_after_changing_directory_then_that_checkout_is_checked(self):
+        work, git = self.repo()
+        (work / 'app.py').write_text('print(1)\n'); git('add', '-A'); git('commit', '-q', '-m', 'code'); git('push', '-q')
+        event = self.bash(f'cd "{work}" && git push', '', cwd=self.home.name)
+        self.assertIsNotNone(self.fire(event, FAKE_GH_BRANCH_PR='https://github.com/o/r/pull/7'))
+
+    def test_when_a_gh_write_follows_a_push_it_did_not_make_then_nothing_is_added(self):
+        work, git = self.repo()
+        (work / 'app.py').write_text('print(1)\n'); git('add', '-A'); git('commit', '-q', '-m', 'code'); git('push', '-q')
+        event = self.bash('gh pr comment 7 -b "thanks"', '', session='other', cwd=str(work))
+        self.assertIsNone(self.fire(event, FAKE_GH_BRANCH_PR='https://github.com/o/r/pull/7'))
 
     def test_when_codex_reports_the_command_as_cmd_then_the_pr_is_still_found(self):
         event = {**self.opened(session='codex'), 'tool_input': {'cmd': 'gh pr create --fill'}}

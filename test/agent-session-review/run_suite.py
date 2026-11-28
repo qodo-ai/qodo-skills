@@ -45,6 +45,9 @@ GIT_CASES = (
     'tests.test_offer_hook.OfferHookTests.test_when_a_script_pushes_to_an_open_pr_then_the_offer_context_is_added_once',
     'tests.test_offer_hook.OfferHookTests.test_when_a_new_docs_branch_is_pushed_and_its_pr_opened_then_nothing_is_added',
     'tests.test_offer_hook.OfferHookTests.test_when_the_push_happened_before_the_turn_began_then_nothing_is_added',
+    'tests.test_offer_hook.OfferHookTests.test_when_a_push_prints_its_existing_pr_link_then_the_push_still_counts',
+    'tests.test_offer_hook.OfferHookTests.test_when_a_command_pushes_after_changing_directory_then_that_checkout_is_checked',
+    'tests.test_offer_hook.OfferHookTests.test_when_a_gh_write_follows_a_push_it_did_not_make_then_nothing_is_added',
 )
 
 
