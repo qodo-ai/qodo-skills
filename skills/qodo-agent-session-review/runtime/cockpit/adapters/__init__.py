@@ -51,8 +51,12 @@ def branch_findings(pr: dict, cfg: dict) -> list[dict]:
     reviews = qodo_local.fetch(pr, cfg)
     last = reviews[-1] if reviews else None
     pr["qodo_source"] = "local" if last else "none"
+    failed = (last or {}).get("result", {}).get("failed") if last else None   # the latest run failed: why, for the page
     pr["local_review"] = {"commit": last.get("commit"), "ran_at": last.get("ran_at") or last.get("added_at"), "runs": len(reviews),
-                          "at_head": bool(last.get("commit")) and last.get("commit") == pr.get("head_sha")} if last else None
+                          "at_head": not failed and bool(last.get("commit")) and last.get("commit") == pr.get("head_sha"),
+                          **({"failed": failed} if failed else {})} if last else None
+    if failed:
+        pr["qodo_source"] = "none"
     return qodo_local.collect(pr, cfg) if last else []
 
 

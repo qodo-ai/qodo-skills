@@ -372,15 +372,27 @@ def main(argv=None):
         from .adapters import qodo_local
         if a.local_cmd == "add":
             try:
-                result = json.load(sys.stdin if a.file == "-" else open(a.file))
+                text = sys.stdin.read() if a.file == "-" else open(a.file).read()
+                try:
+                    result = json.loads(text)
+                except ValueError:   # a failed run that printed words, not JSON: kept as that failure, with its first line
+                    first = next((l.strip() for l in text.splitlines() if l.strip()), "")
+                    if not first:
+                        raise ValueError("empty file: not a `qodo review --json` result")
+                    result = {"error": {"message": first[:300]}}
                 rec = qodo_local.add(result, pr=a.pr, repo=a.repo, branch=a.branch, commit=a.commit, cwd=a.dir or os.getcwd())
             except (OSError, ValueError) as e:
                 sys.exit(f"local add: {e}")
             if "qodo_local" not in (load_config().get("adapters") or []):
                 print("note: your config's `adapters` leaves out qodo_local, so reviews won't show these; add it", file=sys.stderr)
             n = qodo_local.count(rec["result"])
-            print(f"Kept local review {rec['local_review_id']} ({n} finding{'s' * (n != 1)}) for "
-                  f"{rec['pr'] or rec['repo'] + ' ' + rec['branch']}; `refresh` shows it in an open session")
+            fail = rec["result"].get("failed")
+            if fail:
+                print(f"Kept a failed local review for {rec['pr'] or rec['repo'] + ' ' + rec['branch']}: "
+                      f"{': '.join(x for x in (fail.get('code'), fail.get('message')) if x)}. The page shows why; `refresh` an open session")
+            else:
+                print(f"Kept local review {rec['local_review_id']} ({n} finding{'s' * (n != 1)}) for "
+                      f"{rec['pr'] or rec['repo'] + ' ' + rec['branch']}; `refresh` shows it in an open session")
         else:
             for r in qodo_local.records():
                 print(f"{r.get('added_at')}  {r.get('local_review_id')}  {r.get('pr') or (r.get('repo') or '?') + ' ' + (r.get('branch') or '?')}"

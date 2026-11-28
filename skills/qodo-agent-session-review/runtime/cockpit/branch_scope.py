@@ -108,6 +108,15 @@ def _files(cwd: str, base_sha: str, head_sha: str) -> list[dict]:
             i += 1
         if path:
             counts[path] = (int(add) if add.isdigit() else 0, int(dele) if dele.isdigit() else 0, add == "-")
+    status = {}
+    names = git(cwd, "diff", "--no-color", "--no-ext-diff", "-M", "--name-status", "-z", base_sha, head_sha).split("\0")
+    j = 0
+    while j < len(names) - 1:
+        code = names[j][:1]
+        step = 3 if code in ("R", "C") else 2
+        if j + step - 1 < len(names):
+            status[names[j + step - 1]] = {"A": "added", "D": "removed"}.get(code, "modified")
+        j += step
     diff = git(cwd, "diff", "--no-color", "--no-ext-diff", "-M", base_sha, head_sha)
     chunks = re.split(r"(?m)^(?=diff --git )", diff)
     hunks = {}
@@ -121,7 +130,7 @@ def _files(cwd: str, base_sha: str, head_sha: str) -> list[dict]:
         hunks[path] = next(iter(parsed.values()), [])
     out = []
     for path, (add, dele, binary) in counts.items():
-        out.append({"path": path, "additions": add, "deletions": dele, "hunks": hunks.get(path, []),
+        out.append({"path": path, "status": status.get(path, "modified"), "additions": add, "deletions": dele, "hunks": hunks.get(path, []),
                     **({"previous": renames[path]} if path in renames else {}), **({"binary": True} if binary else {}),
                     "patch_evidence": LOCAL_PATCH})
     return out

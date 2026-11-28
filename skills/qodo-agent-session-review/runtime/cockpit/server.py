@@ -542,6 +542,9 @@ class Handler(SimpleHTTPRequestHandler):
                 from . import actions as A
                 b = body if isinstance(body, dict) else {}
                 try:
+                    if b.get("all") is True and not self.path.endswith("cancel"):   # the package's one action: every branch
+                        rs = A.add_all(self.sdir, data, b.get("type") or "local-review")
+                        return self._json({"ok": True, "requests": [{**r, "prompt": A.prompt(r)} for r in rs]})
                     r = A.cancel(b.get("id"), self.sdir.name) if self.path.endswith("cancel") else A.add(self.sdir, data, b.get("type"), b.get("key"))
                 except ValueError as e:
                     return self._json({"error": str(e)}, 400)

@@ -223,7 +223,7 @@ function sBuilder(tree) {
   if (!tree) out = bwFlows().map((fl, k) => { const st = fl.steps.filter((s) => !s.boundary), n = st.filter((s) => s.in_diff).length;
     return { id: "bf-" + sid(fl.id), label: fl.title, icon: "flow", num: k + 1, after: bwSetup(fl), sub: `<span class="bf-repo">${GHICON}${pl1(new Set(st.map(repoOf).filter(Boolean)).size, "repo")}</span><span class="bf-tag ${n ? "in" : "out"}">${pl1(n, "change")}</span>`, fold: true, html: bwFlowHtml(fl) }; });
   else { const fs = bwFiles(); out = [...new Set(fs.map((f) => f.pr))].map((k) => { const p = C.prs.find((x) => x.key === k), mine = fs.filter((f) => f.pr === k);
-    return { id: "bw-" + sid(k), label: `${shortPr(k)} ${strip(p ? p.title : "")}`, nav: shortPr(k), box: true, iconHtml: GHICON.replace("<svg ", '<svg class="sico sico-gh" '),   // each PR in its own box, under the GitHub mark
+    return { id: "bw-" + sid(k), label: `${shortPr(k)}${p && p.title !== p.head ? " " + strip(p.title) : ""}`, nav: shortPr(k), box: true, iconHtml: GHICON.replace("<svg ", '<svg class="sico sico-gh" '),   // each PR in its own box, under the GitHub mark
       sub: chip(`${pl1(mine.length, "file")} · ${pl1(mine.reduce((a, f) => a + bwParts(f).length, 0), "part")}`), html: BW.flat ? `<div class="bw-fs">${mine.map(bwFileHtml).join("")}</div>` : bwDirTree(mine) }; }); }
   if (out.length === 1 && SECT[S.tab] === undefined) SECT[S.tab] = out[0].id;   // one section: open it
   return out;
