@@ -2070,11 +2070,11 @@ const BLOCKS = {   // kept in step with BLOCKS in cockpit/recipes.py
       return [`${n} contract${n === 1 ? "" : "s"}`, k.missing && `${k.missing} missing`, k.mismatches && `${k.mismatches} mismatch${k.mismatches === 1 ? "" : "es"}`, k.collisions && `${k.collisions} colliding`, k.one_way && `${k.one_way} one-way`].filter(Boolean).join(" · "); } },
   other: { label: "Other work", what: "Other work on the same code", render: () => otherWorkHtml(), sub: () => (OW.length ? owHead() : "") },
   verdict: { label: "Verdict", what: "The bottom line: whether the package is ready to merge, and what still blocks it", render: bVerdict,
-    sub: () => { const at = C.live_at || C.reviewed_at; return at ? `<span class="chip pkn" title="${esc(new Date(at).toLocaleString())}">As of ${esc(agoText(at))}</span>` : ""; } },   // when its data was read, in the title bar
+    sub: () => { const at = C.live_at || C.reviewed_at; return (globalThis.brHead?.() || "") + (at ? `<span class="chip pkn" title="${esc(new Date(at).toLocaleString())}">As of ${esc(agoText(at))}</span>` : ""); } },   // when its data was read, in the title bar
   decisions: { label: "Agent decisions", what: "Each behavior or technical decision the code makes, set against its human instruction: accept it or ask for a correction", render: bDecisions, sub: decSub },
   issues: { label: "Quality & Issue findings", what: "What the reviewers, scanners and CI found and how it was tested, then how the code kept to the plan", render: bIssues, sub: issuesSub },
   prs: { label: "Package contents", what: "Each PR by repo: its state, issues and size, and how the PRs stack", render: () => bPrs(), sub: () => pkgSub() },
-  prstable: { label: "Package table", what: "The package as a table: a row per repo that opens to a row per PR, with merge, findings, CI and lines", render: () => bPrs(true), sub: () => pkgSub() },
+  prstable: { label: "Package table", what: "The package as a table: a row per repo that opens to a row per PR, with merge, findings, CI and lines", render: () => bPrs(true), sub: () => (globalThis.brHead?.() || "") + pkgSub() },
   stories: { label: "Stories", what: "The journey and who it's for", render: () => vStories(), secs: sStories },
   arch: { label: "Architecture", what: "The lenses and diagrams", render: () => vArch(), mermaid: true, secs: sArch },
   changes: { label: "Changes", what: "The behavior diff, file by file", render: () => vChanges(), prsel: true, secs: sChanges },

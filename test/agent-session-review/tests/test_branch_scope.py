@@ -149,10 +149,12 @@ const C = { prs: [P, Q] }, prs = () => C.prs;
         out = {}
         for state in ('none', 'open', 'claimed'):
             setup = '' if state == 'none' else f"ACTS = [{{ id: 'a1', type: 'local-review', status: '{state}', target: {{ key: 'o/r@feat/x' }} }}];"
-            code = stub + (styles.STYLES_DIR / 'scope.js').read_text() + setup + 'console.log(JSON.stringify([brTriage(), brVerdict(C.prs), brHost(C.prs), brHost([{ ...P, url: "u" }]) && "LINKED"]));'
+            code = stub + (styles.STYLES_DIR / 'scope.js').read_text() + setup + 'console.log(JSON.stringify([brTriage(), brVerdict(C.prs), brHost(C.prs), brHost([{ ...P, url: "u" }]) && "LINKED", brHead()]));'
             done = subprocess.run(['node', '-e', code], capture_output=True, text=True)
             self.assertEqual(done.returncode, 0, done.stderr)
-            out[state] = ' '.join(json.loads(done.stdout))
+            *body, head = json.loads(done.stdout)
+            out[state] = ' '.join(body)
+            self.assertIn('Local only</span>', head)   # the header's chip (Merge status, Package contents, Finding review)
         self.assertIn('No local review yet', out['none'])
         self.assertIn('class="br-ill"', out['none'])   # the empty state's illustration
         self.assertIn('>Run local review<', out['none'])
@@ -169,7 +171,7 @@ const C = { prs: [P, Q] }, prs = () => C.prs;
         for state in ('open', 'claimed'):
             self.assertNotIn('data-actall', out[state])   # queued: nothing to click
         for html in out.values():
-            self.assertIn('Local only</span>', html)   # one chip for "a local branch, no PR"
+            self.assertNotIn('Local only</span>', html)   # in the header, never the body
             self.assertNotIn('Not a PR yet', html)
             self.assertNotIn('<p class="act', html)
             self.assertIn('aria-label="Local only: not on the remote"', html)   # Package contents' repo icon: the computer, no GitHub link
