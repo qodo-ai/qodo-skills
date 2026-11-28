@@ -5,11 +5,14 @@ tables and queries, how does the data move from point A to point B, where do cal
 the package boundaries still hold. Write these optional parts of `system` in the `enrich` step,
 after the contracts (decisions-risk-contracts.md). Every entry cites code with the same refs as a
 contract (`{pr,path,from,to,side?}` for changed code, `{repo,path,from,to,ref}` for unchanged code).
-An entry without a valid ref is dropped with a warning. Never write a query, column, cache or
-count you didn't read in the code.
+A ref must name lines of code; a note outside the code or a file without lines is not evidence. An
+entry without such a ref is dropped with a warning. Never write a query, column, cache or count you
+didn't read in the code.
 
 Absent means "not checked", and the page says so. An empty list means "checked, none found". Write
-`[]` only after you looked.
+`[]` only after you looked. A list whose every entry is dropped, or a value that isn't a list, reads
+as "not checked" again. Once you write any of these parts, `gaps` asks for the rest. A package that
+writes none of them is not asked.
 
 ## What each contract reads and writes
 

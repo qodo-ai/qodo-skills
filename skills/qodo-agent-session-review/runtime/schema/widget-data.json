@@ -52,6 +52,7 @@
     "system.data": {
       "label": "System: fields, queries and cache", "per": "package", "source": "agent", "file": "review-data.json", "path": "system.contracts_with_data",
       "rule": {"type": "nonempty"}, "required": "if_sources_have_it",
+      "none_when": {"until_set": "system.answered"},
       "description": "Per contract: API field to table.column, the queries it runs and any cache, each with its code",
       "purpose": "What each contract reads and writes, down to the query",
       "fill": [{"via": "agent", "step": "enrich", "write": "`system.contracts[].data`: fields, queries and cache, each citing code (references/system-data.md)"}]
@@ -59,6 +60,7 @@
     "system.flows": {
       "label": "System: where the data goes", "per": "package", "source": "agent", "file": "review-data.json", "path": "system.flows",
       "rule": {"type": "nonempty"}, "required": "if_sources_have_it",
+      "none_when": {"written_empty": true, "until_set": "system.answered"},
       "description": "The path the data takes from point A to point B, step by step, with each step's PR and code",
       "purpose": "The flow of data across the PRs and repos",
       "fill": [{"via": "agent", "step": "enrich", "write": "`system.flows`: each step with its contract, PR, code ref and what moves"}]
@@ -66,7 +68,7 @@
     "system.costs": {
       "label": "System: hidden cost", "per": "package", "source": "agent", "file": "review-data.json", "path": "system.costs",
       "rule": {"type": "nonempty"}, "required": "if_sources_have_it",
-      "none_when": {"written_empty": true},
+      "none_when": {"written_empty": true, "until_set": "system.answered"},
       "description": "Queries or calls that chain, repeat or fan out, with how many run and the code",
       "purpose": "The cost of the work that a diff hides",
       "fill": [{"via": "agent", "step": "enrich", "write": "`system.costs`: each chained, repeated or fanned-out call, citing code ([] when there is none)"}]
@@ -74,7 +76,7 @@
     "system.boundaries": {
       "label": "System: boundaries", "per": "package", "source": "agent", "file": "review-data.json", "path": "system.boundaries",
       "rule": {"type": "nonempty"}, "required": "if_sources_have_it",
-      "none_when": {"written_empty": true},
+      "none_when": {"written_empty": true, "until_set": "system.answered"},
       "description": "The package or module separations the change crosses and whether each still holds",
       "purpose": "Whether the parts can still change and scale on their own",
       "fill": [{"via": "agent", "step": "enrich", "write": "`system.boundaries`: each separation, holds/broken/unclear, citing code"}]

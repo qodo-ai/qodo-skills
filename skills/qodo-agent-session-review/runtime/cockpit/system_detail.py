@@ -58,16 +58,25 @@ def _part(x: dict, where: str, warn: list) -> dict:
     return {}
 
 
+def _list(v, where: str, warn: list) -> list:
+    """An agent-written list; anything else is warned about and read as empty."""
+    if v is None or isinstance(v, list):
+        return v or []
+    warn.append(f"{where}: a list; left out")
+    return []
+
+
 def _decision(v, prs: dict, where: str, warn: list) -> str | None:
-    """`pr key|decision id`, kept only when that PR wrote that decision."""
+    """`pr key|decision id`, kept only when that PR wrote that decision. Either part may hold a pipe: the PR key is matched
+    against the package's own keys and the whole rest is the decision id."""
     if not v:
         return None
-    key, _, did = str(v).rpartition("|")
-    pr = prs.get(key)
-    if not pr or not any(d.get("id") == did for d in pr.get("decisions") or []):
-        warn.append(f"{where}: agent_decision {v} names no Agent decision (write it as <pr key>|<decision id>)")
-        return None
-    return f"{key}|{did}"
+    v = str(v)
+    for key, pr in prs.items():
+        if v.startswith(key + "|") and any(d.get("id") == v[len(key) + 1:] for d in pr.get("decisions") or []):
+            return v
+    warn.append(f"{where}: agent_decision {v} names no Agent decision (write it as <pr key>|<decision id>)")
+    return None
 
 
 class Norm:
@@ -78,15 +87,33 @@ class Norm:
     def ref(self, raw, where: str, warn: list) -> dict | None:
         return self.ref_fn(raw, self.prs, where, warn, self.budget) if raw is not None else None
 
+    def code(self, raw, where: str, warn: list) -> dict | None:
+        """A ref that names code lines: a note outside the code, or a file without lines, is not evidence of a claim."""
+        r = self.ref(raw, where, warn)
+        if r and (r.get("outside") or r.get("from") is None):
+            warn.append(f"{where}: cites no code lines (a file and its lines, not a note)")
+            return None
+        return r
+
     def refs(self, raw, where: str, warn: list) -> list[dict]:
-        return [r for j, x in enumerate(raw or [] if isinstance(raw, list) else []) if (r := self.ref(x, f"{where}[{j}]", warn))][:8]
+        return [r for j, x in enumerate(_list(raw, where, warn)) if (r := self.code(x, f"{where}[{j}]", warn))][:8]
+
+    @staticmethod
+    def listed(raw, items: list, where: str, warn: list) -> list | None:
+        """A section the agent wrote: `[]` on purpose stays `[]` ("checked, none found"); a non-list, or a list whose every
+        entry was left out, is None, so it reads as not checked rather than as none found."""
+        if not isinstance(raw, list):
+            warn.append(f"{where}: a list; read as not checked"); return None
+        if raw and not items:
+            warn.append(f"{where}: every entry was left out; read as not checked"); return None
+        return items
 
     def cited(self, items, where: str, warn: list, keep) -> list[dict]:
         """Entries that cite one code ref each; the rest are dropped with a warning."""
         out = []
         for i, x in enumerate(items or [] if isinstance(items, list) else []):
             w = f"{where}[{i}]"
-            r = self.ref(x.get("ref"), f"{w}.ref", warn) if isinstance(x, dict) else None
+            r = self.code(x.get("ref"), f"{w}.ref", warn) if isinstance(x, dict) else None
             if not r:
                 warn.append(f"{w}: cites no code (ref); left out")
                 continue
@@ -122,9 +149,13 @@ class Norm:
         out = {}
         for k, fn in (("fields", field), ("queries", query), ("cache", cache)):
             if k in raw:   # absent: not checked; []: checked, none
-                out[k] = self.cited(raw[k], f"{where}.data.{k}", warn, fn)
-        if raw.get("unknown"):
-            out["unknown"] = _unknown(raw["unknown"], f"{where}.data", warn)
+                got = self.listed(raw[k], self.cited(raw[k], f"{where}.data.{k}", warn, fn), f"{where}.data.{k}", warn)
+                if got is not None:
+                    out[k] = got
+        if raw.get("unknown") and (u := _unknown(raw["unknown"], f"{where}.data", warn)):
+            out["unknown"] = u
+        if not out:
+            warn.append(f"{where}.data: answers nothing (no fields, queries, cache or unknown); left out"); return None
         return out
 
     def step(self, s: dict, where: str, warn: list, cost_ids: set) -> dict:
@@ -138,7 +169,9 @@ class Norm:
             r = self.ref(s["ref"], f"{where}.ref", warn)
             if r:
                 out["ref"] = r
-                if r.get("pr") and "pr" not in out:
+                if r.get("pr") and out.get("pr") not in (None, r["pr"]):
+                    warn.append(f"{where}: pr {out['pr']} differs from its ref's PR {r['pr']}; the ref's PR is used")
+                if r.get("pr"):   # the cited code decides the step's PR, and so its repo lane
                     out["pr"] = r["pr"]
         if s.get("moves"):
             out["moves"] = _s(s["moves"], 300)
@@ -165,11 +198,12 @@ class Norm:
             seen.add(cid)
             if c.get("kind") not in COST_KINDS:
                 warn.append(f"{where}.{cid}: kind is one of {', '.join(COST_KINDS)}; read as chain")
-            bad = [x for x in c.get("contracts") or [] if _id(x) not in contracts]
+            cs = _list(c.get("contracts"), f"{where}.{cid}.contracts", warn)
+            bad = [x for x in cs if _id(x) not in contracts]
             if bad:
                 warn.append(f"{where}.{cid}.contracts: unknown contracts {', '.join(map(str, bad))}")
             out.append({"id": cid, "title": _s(c["title"], 200), "kind": c["kind"] if c.get("kind") in COST_KINDS else "chain",
-                        "count": _s(c.get("count"), 200), "refs": refs, "contracts": [_id(x) for x in c.get("contracts") or [] if _id(x) in contracts],
+                        "count": _s(c.get("count"), 200), "refs": refs, "contracts": [_id(x) for x in cs if _id(x) in contracts],
                         **({"per": _s(c["per"], 80)} if c.get("per") else {}), **({"why": _s(c["why"], 600)} if c.get("why") else {}),
                         **({"cached": c["cached"]} if isinstance(c.get("cached"), bool) else {}), **_part(c, f"{where}.{cid}", warn),
                         **({"agent_decision": d} if (d := _decision(c.get("agent_decision"), self.prs, f"{where}.{cid}", warn)) else {})})
@@ -192,7 +226,8 @@ class Norm:
             if b.get("holds") not in HOLDS:
                 warn.append(f"{where}.{bid}: holds is one of {', '.join(HOLDS)}; read as unclear")
             out.append({"id": bid, "name": _s(b["name"], 160), "rule": _s(b["rule"], 400), "holds": holds, "refs": refs,
-                        "parts": [x for x in b.get("parts") or [] if x in comps], "contracts": [_id(x) for x in b.get("contracts") or [] if _id(x) in contracts],
+                        "parts": [x for x in _list(b.get("parts"), f"{where}.{bid}.parts", warn) if isinstance(x, str) and x in comps],
+                        "contracts": [_id(x) for x in _list(b.get("contracts"), f"{where}.{bid}.contracts", warn) if _id(x) in contracts],
                         **({"why": _s(b["why"], 600)} if b.get("why") else {}),
                         **({"agent_decision": d} if (d := _decision(b.get("agent_decision"), self.prs, f"{where}.{bid}", warn)) else {})})
         return out[:20]
@@ -246,14 +281,22 @@ def normalize(raw: dict, prs: dict, ref, budget, comps: list, cons: list, raw_co
         if dec:
             c["agent_decision"] = dec
     out = {}
-    if "costs" in raw:
-        out["costs"] = n.costs(raw["costs"], known, "system.costs", warn)
-    if "boundaries" in raw:
-        out["boundaries"] = n.boundaries(raw["boundaries"], comps, known, "system.boundaries", warn)
-    if raw.get("unknown"):
-        out["unknown"] = _unknown(raw["unknown"], "system", warn)
+    if "costs" in raw and (got := n.listed(raw["costs"], n.costs(raw["costs"], known, "system.costs", warn), "system.costs", warn)) is not None:
+        out["costs"] = got
+    if "boundaries" in raw and (got := n.listed(raw["boundaries"], n.boundaries(raw["boundaries"], comps, known, "system.boundaries", warn),
+                                                   "system.boundaries", warn)) is not None:
+        out["boundaries"] = got
+    if raw.get("unknown") and (u := _unknown(raw["unknown"], "system", warn)):
+        out["unknown"] = u
     if any("data" in c for c in cons):   # the widget data schema's `system.data` field: which contracts were checked
         out["contracts_with_data"] = [c["id"] for c in cons if "data" in c]
+    # the questions the agent took up, as written: until it takes one up, the schema reads the others as none, not as gaps
+    steps = [s for f in _list(raw.get("flows"), "system.flows", []) if isinstance(f, dict) for s in _list(f.get("steps"), "", []) if isinstance(s, dict)]
+    answered = [k for k, took in (("data", any(isinstance(c, dict) and "data" in c for c in raw_cons)), ("costs", "costs" in raw),
+                                  ("boundaries", "boundaries" in raw), ("unknown", bool(raw.get("unknown"))),
+                                  ("flows", any(k in s for s in steps for k in ("pr", "ref", "moves", "cost", "part")))) if took]
+    if answered:
+        out["answered"] = answered
     return out
 
 

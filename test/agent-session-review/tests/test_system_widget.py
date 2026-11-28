@@ -102,9 +102,9 @@ class SystemSchemaTests(unittest.TestCase):
         old, _ = normalize(raw(), data(), fetch=False)
         state, rows = self.rows(old)
         self.assertEqual(state, "valid")   # an older package: the widget is not a gap
-        for f in ("system.data", "system.costs", "system.boundaries"):
-            self.assertEqual((rows[f]["state"], rows[f]["optional"]), ("gap", True))
-        self.assertEqual(rows["system.flows"]["state"], "valid")
+        for f in ("system.data", "system.costs", "system.boundaries", "system.flows"):   # not asked of it: none, never a gap row
+            self.assertEqual((rows[f]["state"], rows[f]["optional"]), ("none", True))
+        self.assertNotIn("answered", old)
         new, _ = normalize(raw(contract={"data": {"queries": [{"target": "a", "ref": DEF}]}},
                                costs=[{"id": "n1", "title": "t", "kind": "chain", "refs": [DEF]}],
                                boundaries=[{"id": "b", "name": "n", "rule": "r", "holds": "holds", "refs": [DEF]}]), data(), fetch=False)
@@ -127,9 +127,74 @@ class SystemNoneTests(unittest.TestCase):
         self.assertFalse({"system.costs", "system.boundaries"} & asked)   # gaps stops asking for them
 
     def test_costs_and_boundaries_never_written_stay_gaps(self):
-        rows, asked = self.gaps()
+        rows, asked = self.gaps(unknown=[{"what": "x", "why": "y"}])   # the package took up the questions, but not these two
         self.assertEqual((rows["system.costs"], rows["system.boundaries"]), ("gap", "gap"))
         self.assertLessEqual({"system.costs", "system.boundaries"}, asked)
+
+    def test_an_older_package_gets_no_new_gap_rows(self):   # Qodo 4729024975
+        rows, asked = self.gaps()
+        self.assertFalse({f for f in asked if f.startswith("system.")})
+        self.assertEqual({rows[f] for f in ("system.data", "system.flows", "system.costs", "system.boundaries")}, {"none"})
+
+    def test_answers_that_were_all_left_out_read_as_not_checked(self):   # Qodo 4729024980 and 7246635373
+        for bad in (None, "x", [{"id": "c", "title": "t", "refs": []}]):
+            with self.subTest(bad=bad):
+                sysd, warn = normalize(raw(costs=bad, boundaries=bad, contract={"data": {"fields": bad, "queries": [], "cache": bad}}), data(), fetch=False)
+                self.assertNotIn("costs", sysd); self.assertNotIn("boundaries", sysd)
+                self.assertEqual(set(sysd["contracts"][0]["data"]), {"queries"})   # only the list written empty on purpose stays
+                self.assertTrue(any("read as not checked" in w for w in warn))
+                rows, asked = self.gaps(costs=bad, boundaries=bad)
+                self.assertEqual((rows["system.costs"], rows["system.boundaries"]), ("gap", "gap"))   # attempted, so asked again
+
+
+class SystemFindingFixTests(unittest.TestCase):
+    """The Qodo review of qodo-ai/qodo-skills#193 at cdc7357, one test per finding."""
+    def test_a_decision_id_with_a_pipe_keeps_its_link(self):   # 4729024972
+        d = data(); d["prs"][0]["decisions"].append({"id": "choice|fallback", "text": "Fall back", "status": "unplanned"})
+        sysd, warn = normalize(raw(contract={"agent_decision": "o/api#1|choice|fallback"}), d, fetch=False)
+        self.assertEqual(sysd["contracts"][0]["agent_decision"], "o/api#1|choice|fallback"); self.assertEqual(warn, [])
+        y = resolve({**d, "system": sysd})
+        self.assertEqual((y["contracts"][0]["decision_status"], y["unasked"][0]["decision"]), ("unplanned", "o/api#1|choice|fallback"))
+
+    def test_notes_and_files_without_lines_are_not_evidence(self):   # 4729024964
+        note, file_only = {"outside": True, "note": "the gateway caches it"}, {"pr": "o/api#1", "path": "api/models.py"}
+        sysd, warn = normalize(raw(costs=[{"id": "a", "title": "t", "refs": [note]}, {"id": "b", "title": "t", "refs": [file_only]}],
+                                   contract={"data": {"fields": [{"field": "f", "column": "c", "ref": note}], "cache": [{"where": "w", "ref": file_only}]}}),
+                               data(), fetch=False)
+        self.assertNotIn("costs", sysd); self.assertNotIn("data", sysd["contracts"][0])
+        self.assertEqual(sum("cites no code lines" in w for w in warn), 4)
+
+    def test_a_steps_pr_follows_its_cited_code(self):   # 4729024971
+        sysd, warn = normalize(raw(flows=[{"title": "f", "steps": [{"text": "a", "pr": "o/api#1", "ref": USE}]}]), data(), fetch=False)
+        self.assertEqual(sysd["flows"][0]["steps"][0]["pr"], "o/cli#2")   # the lane of the code it cites
+        self.assertTrue(any("differs from its ref's PR o/cli#2" in w for w in warn))
+
+    def test_an_empty_data_object_answers_nothing(self):   # 4729024967
+        sysd, warn = normalize(raw(contract={"data": {}}), data(), fetch=False)
+        self.assertNotIn("data", sysd["contracts"][0]); self.assertNotIn("contracts_with_data", sysd)
+        self.assertTrue(any("answers nothing" in w for w in warn))
+        kept, _ = normalize(raw(contract={"data": {"cache": []}}), data(), fetch=False)
+        self.assertEqual(kept["contracts_with_data"], ["roots"])   # an empty list on purpose is still an answer
+
+    def test_malformed_lists_warn_instead_of_raising(self):   # 7246635373
+        sysd, warn = normalize(raw(costs=[{"id": "c", "title": "t", "refs": [DEF], "contracts": 1}],
+                                   boundaries=[{"id": "b", "name": "n", "rule": "r", "holds": "holds", "refs": [DEF], "parts": 1, "contracts": 2}]),
+                               data(), fetch=False)
+        self.assertEqual((sysd["costs"][0]["contracts"], sysd["boundaries"][0]["parts"]), ([], []))
+        self.assertTrue(any("contracts: a list" in w for w in warn) and any("parts: a list" in w for w in warn))
+
+    def test_stepping_keeps_keyboard_focus(self):   # 4729024983
+        src = (util.ROOT / 'app/styles/contract-map.js').read_text()
+        fn = src[src.index("  const renderStep = "):src.index("  function startWalk(")]
+        code = ("let focused=null;const mk=(w,dis)=>({dataset:{cmw:w},disabled:dis,focus(){focused=this}});"
+                "let btns=[mk('-1',false),mk('1',false)];const b={contains:(e)=>btns.includes(e),set innerHTML(h){btns=[mk('-1',false),mk('1',h.includes('last'))]},"
+                "querySelector:(q)=>btns.find((x)=>q.includes(`\"${x.dataset.cmw}\"`)&&!x.disabled)||(q==='[data-cmw]:not([disabled])'?btns.find((x)=>!x.disabled):null)};"
+                "const $=()=>b;let html='';const stepHtml=()=>html;const document={activeElement:btns[1]};" + fn +
+                "renderStep();const kept=focused&&focused.dataset.cmw;document.activeElement=btns[1];html='last';renderStep();"
+                "result=[kept,focused.dataset.cmw];")
+        r = subprocess.run(['node', '-e', SCRIPT], input=json.dumps({'code': code}), capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout), ["1", "-1"])   # Next keeps focus; at the end it moves to Back, never to the page
 
 
 class RenderBase:
