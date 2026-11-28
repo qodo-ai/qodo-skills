@@ -1,4 +1,5 @@
 import json
+import time
 import os
 import subprocess
 import tempfile
@@ -54,6 +55,8 @@ class BranchScopeTests(unittest.TestCase):
         self.assertEqual(e['commits'][0]['subject'], 'feat: change a (PLT-12)')
         self.assertIn('Why it changed', e['body'])
         self.assertEqual((e['local']['uncommitted'], e['local']['pushed'], e['url']), (1, False, None))   # never pushed: no web link
+        (self.repo / 'node_modules').symlink_to(self.root)   # an agent's dependency link: untracked, not a change to the branch
+        self.assertEqual({k: B.local_state(str(self.repo), 'feat/x', e['head_sha'], 'main')[k] for k in ('uncommitted', 'untracked')}, {'uncommitted': 1, 'untracked': 1})
         self.assertEqual(e['repository_url'], 'https://github.com/o/r')
 
     def test_when_the_branch_is_on_the_remote_then_it_links_there_and_an_upstream_of_main_does_not_count(self):
@@ -165,6 +168,14 @@ const C = { prs: [P, Q] }, prs = () => C.prs;
         tri, verdict = json.loads(done.stdout)
         self.assertEqual((tri.count('data-actall'), verdict.count('data-actall')), (1, 1))   # every review failed: one button under the rows, one in Merge status
         self.assertIn('>Run local review</button>', tri)
+        self.assertIn('Local review failed', verdict)   # the headline says what happened, not "run a local review first"
+        self.assertNotIn('Run a local review first', verdict)
+        self.assertIn('Local review failed', out['none'])
+        self.assertIn('1 of 2 failed · 1 not run yet', out['none'])
+        js = (styles.STYLES_DIR / 'scope.js').read_text()
+        self.assertIn('WDDONE.local = brLive().length > 0', js)   # a reload still shows Queued in the bell
+        self.assertIn('globalThis.brHost?.(ps) || GHICON, pl(repos, "repo")', (styles.STYLES_DIR / 'package.js').read_text())
+        self.assertIn('p.local_review.failed', (styles.STYLES_DIR / 'walkthrough.js').read_text())   # no "0 open findings" after a failed review
         self.assertNotIn('repo_not_connected', tri + verdict)   # no error text in the body
         self.assertIn('>Review failed<', out['none'])   # a short status; the reason is on the title icon's hover
         self.assertIn('1 failed · 1 to run', out['none'])
@@ -212,6 +223,17 @@ const KIT = {{ served: false, host: {{ widget_data: {json.dumps(wd)} }} }}, C = 
         self.assertEqual(chips.count('class="chip br-chip"'), 2)   # the Local chip's look, one per source
         self.assertNotIn('via the coding agent', chips)
         self.assertIn('wdSrcChips("rsum")', (styles.STYLES_DIR / 'package.js').read_text())
+
+    def test_when_unchanged_code_is_cited_on_a_branch_then_it_is_read_from_the_checkout(self):
+        from cockpit import system
+        e = B.collect({'checkout': str(self.repo)}, resolve=False)
+        text, cut, ev = system._local_excerpt(e, 'a.py', e['base_sha'], 1, 2)
+        self.assertEqual((text, cut, ev['source'], ev['complete'], ev['resolved_ref']), ('a\nb', 0, 'local_git', True, e['base_sha']))
+        self.assertIsNone(system._local_excerpt(e, 'missing.py', e['base_sha'], 1, 2))
+        self.assertIsNone(system._local_excerpt({**e, 'kind': None}, 'a.py', e['base_sha'], 1, 2))   # a PR still goes through Qodo
+        warn, budget = [], {'n': 0, 'until': time.monotonic() + 30}
+        ref = system._ref({'repo': 'o/r', 'path': 'a.py', 'from': 1, 'to': 2}, {e['key']: e}, 'x', warn, budget)
+        self.assertEqual((ref['excerpt'], budget['n']), ('a\nb', 0))   # no provider read spent
 
     def test_when_a_branch_has_no_local_review_then_finding_review_is_an_empty_state_not_an_error(self):
         from cockpit import widget_schema

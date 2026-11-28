@@ -43,16 +43,17 @@ function brTriage() {   // Finding review, for the local branches: an empty stat
 function brVerdict(B) {   // Merge status for local branches: is each ready to become a PR
   if (!B.length) return "";
   const fs = KIT.openFindings({ ...C, prs: B }), bf = fs.filter(vrBlocks), todo = B.filter((p) => brLocal(p)[0] !== "ok");
-  const loc = (p) => p.local || {}, dirty = B.reduce((a, p) => a + (loc(p).uncommitted || 0), 0), unp = B.filter((p) => !loc(p).pushed).length;
+  const loc = (p) => p.local || {}, dirty = B.reduce((a, p) => a + (loc(p).uncommitted || 0), 0), untr = B.reduce((a, p) => a + (loc(p).untracked || 0), 0), unp = B.filter((p) => !loc(p).pushed).length;
   const failed = B.filter((p) => brLocal(p)[0] === "failed").length;
-  const st = todo.length ? ["no", "Run a local review first", `${todo.length} of ${B.length} without a local Qodo review of the branch tip`]
+  const st = failed ? ["no", "Local review failed", [`${failed} of ${B.length} failed`, todo.length > failed && `${todo.length - failed} not run yet`].filter(Boolean).join(" · ")]
+    : todo.length ? ["no", "Run a local review first", `${todo.length} of ${B.length} without a local Qodo review of the branch tip`]
     : bf.length ? ["no", "Fix before opening a PR", `${pl(bf.length, "open finding")} to resolve`] : ["ok", "Ready to open a PR", "The local Qodo review found nothing that blocks."];
   const s = (t, cls = "") => `<span class="vd-s${cls ? " " + cls : ""}">${esc(t)}</span>`;
   const card = (k, n, sub, tone) => `<div class="vd-t"><span class="vd-k">${k}</span><b class="vd-n ${tone}">${n}</b><span class="vd-sev">${sub}</span></div>`;
   return `<div class="vd ${st[0]} vd-br"><div class="vd-st"><svg viewBox="0 0 24 24" aria-hidden="true">${VDICON[st[0]]}</svg><div><b>${st[1]}</b><span>${esc(st[2])}</span></div></div>
     ${card("Open findings", todo.length ? "—" : fs.length, todo.length ? s("not reviewed yet") : fs.length ? s("from the local review") : s("none open", "none"), bf.length ? "block" : "none")}
     ${card("Local reviews current", `${B.length - todo.length}<small class="vd-of">of ${B.length}</small>`, todo.length ? s([failed && `${failed} failed`, todo.length > failed && `${todo.length - failed} to run`].filter(Boolean).join(" · ")) : s("at the branch tip", "none"), todo.length ? "block" : "none")}
-    ${card("Uncommitted changes", dirty, dirty ? s("left out of this review") : s("none", "none"), "none")}
+    ${card("Uncommitted changes", dirty, [dirty ? s("left out of this review") : s("none", "none"), untr ? s(`${pl(untr, "untracked file")} too`) : ""].join(""), "none")}
     ${card("Branches not pushed", unp, unp ? s("not on the remote") : s("all pushed", "none"), "none")}
 ${failed ? brAction("Run local review") : ""}</div>`;   // "Local" is in the header (brHead); after a failed review, the one way to run it again
 }
@@ -62,6 +63,7 @@ function actLoad() {   // read the requests; while one is waiting, check again; 
   fetch("/api/actions", { cache: "no-store" }).then((r) => r.json()).then((j) => {
     const was = ACTS, now = j.requests || [], done = now.some((r) => r.status !== "open" && r.status !== "claimed" && was.some((w) => w.id === r.id && (w.status === "open" || w.status === "claimed")));
     ACTS = now;
+    if (typeof WDDONE === "object") WDDONE.local = brLive().length > 0;   // after a reload too: the bell's action says Queued while a request waits
     if (done) return location.reload();
     if (JSON.stringify(was) !== JSON.stringify(now)) actRender();
     if (brLive().length) setTimeout(actLoad, 4000);

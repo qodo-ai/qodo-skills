@@ -1146,7 +1146,7 @@ const linesChip = (a, d, cls = "chip") => { a = a || 0; d = d || 0; const n = a 
 function pkgSub() {   // the package's size as chips: PRs, repos and stacks, each with its icon
   const ps = prs(), repos = new Set(ps.map((p) => p.repo)).size, stacks = (C.stacks || []).filter((st) => st.length > 1 && st.some((k) => ps.some((p) => p.key === k))).length;
   const c = (icon, t) => `<span class="chip pkn">${icon}${t}</span>`;
-  return c(ps.length && ps.every((p) => p.kind === "branch") && globalThis.brIcon?.("sico") || sico("merge"), globalThis.scopeCount?.(ps) || pl(ps.length, "PR")) + c(GHICON, pl(repos, "repo")) + linesChip(...pkgLines(ps)) + (stacks ? c(`<svg class="sico" viewBox="0 0 24 24" aria-hidden="true">${PKICON.layers}</svg>`, pl(stacks, "stack")) : "");
+  return c(ps.length && ps.every((p) => p.kind === "branch") && globalThis.brIcon?.("sico") || sico("merge"), globalThis.scopeCount?.(ps) || pl(ps.length, "PR")) + c(globalThis.brHost?.(ps) || GHICON, pl(repos, "repo")) + linesChip(...pkgLines(ps)) + (stacks ? c(`<svg class="sico" viewBox="0 0 24 24" aria-hidden="true">${PKICON.layers}</svg>`, pl(stacks, "stack")) : "");
 }
 const diffnums = (a, d) => `<span class="dstat" title="${a.toLocaleString()} added, ${d.toLocaleString()} removed"><span class="da">+${a.toLocaleString()}</span><span class="dd">−${d.toLocaleString()}</span></span>`;   // the line counts without the five boxes
 function pkCells(p) {   // one PR's merge, findings, CI and size, each a word with a coloured dot

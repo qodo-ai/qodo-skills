@@ -159,7 +159,8 @@ def local_state(cwd: str, branch: str, head_sha: str, base_ref: str) -> dict:
             "on_remote": on_remote,   # the branch exists on the remote (an upstream of origin/main doesn't count): only then a web link
             "pushed": on_remote and bool(up_sha) and up_sha == head_sha, "unpushed": unpushed,
             "behind_base": int(_try(cwd, "rev-list", "--count", f"{head_sha}..{base_ref}") or 0),
-            "uncommitted": len(dirty)}
+            "uncommitted": sum(not l.startswith("??") for l in dirty),   # tracked files changed or staged
+            "untracked": sum(l.startswith("??") for l in dirty)}   # new files git doesn't track (a dependency symlink, say): counted apart
 
 
 def _identity(repo: str | None, host: str | None) -> dict | None:
