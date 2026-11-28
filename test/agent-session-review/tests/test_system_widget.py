@@ -113,6 +113,25 @@ class SystemSchemaTests(unittest.TestCase):
                          {"system.data": "valid", "system.costs": "valid", "system.boundaries": "valid"})
 
 
+class SystemNoneTests(unittest.TestCase):
+    """An empty list written on purpose is none ("checked, none found"); an absent one stays a gap ("not checked")."""
+    def gaps(self, **extra):
+        sysd, _ = normalize(raw(**extra), data(), fetch=False)
+        result = widget_schema.validate({**data(), "system": sysd})
+        rows = {r["field"]: r["state"] for r in result["widgets"]["system"]["fields"]}
+        return rows, {r["field"] for r in widget_schema.gap_rows(result)}
+
+    def test_costs_and_boundaries_written_empty_leave_gaps(self):
+        rows, asked = self.gaps(costs=[], boundaries=[])
+        self.assertEqual((rows["system.costs"], rows["system.boundaries"]), ("none", "none"))
+        self.assertFalse({"system.costs", "system.boundaries"} & asked)   # gaps stops asking for them
+
+    def test_costs_and_boundaries_never_written_stay_gaps(self):
+        rows, asked = self.gaps()
+        self.assertEqual((rows["system.costs"], rows["system.boundaries"]), ("gap", "gap"))
+        self.assertLessEqual({"system.costs", "system.boundaries"}, asked)
+
+
 class RenderBase:
     """Runs the System widget's own rendering functions in node, against a resolved package."""
     STUBS =("const esc=(s)=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;'),"
