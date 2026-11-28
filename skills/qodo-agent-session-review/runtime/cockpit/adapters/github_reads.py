@@ -21,8 +21,7 @@ class GitHubReadError(RuntimeError):
 
 
 def _host_args(identity: dict) -> list[str]:
-    host = identity.get('provider_host') or 'github.com'
-    return [] if host == 'github.com' else ['--hostname', host]
+    return ['--hostname', identity.get('provider_host') or 'github.com']   # always: without it gh follows GH_HOST to another server
 
 
 def _run(identity: dict, args: list[str]) -> str:
@@ -123,7 +122,7 @@ def annotations(identity: dict, pr: dict, state: dict, check_rows: list[dict]) -
 
 def _diff_path(line: str) -> str | None:
     """The path on a `--- a/x` / `+++ b/x` line; git quotes a path with special characters ("b/x\\ty"). None for /dev/null."""
-    v = line[4:].rstrip('\n')
+    v = line[4:].rstrip('\n').split('\t', 1)[0]   # git ends a path with a space with a TAB; a quoted path's tab is escaped
     if v.startswith('"') and v.endswith('"') and len(v) > 1:
         v = v[1:-1].encode('latin-1', 'backslashreplace').decode('unicode_escape').encode('latin-1').decode('utf-8', 'replace')
     if v == '/dev/null':

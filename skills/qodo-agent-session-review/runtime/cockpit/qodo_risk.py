@@ -69,7 +69,8 @@ def summary(pr: dict) -> dict | None:
     request = _obj(saved.get('request'))   # the answer must be for the PR and repository asked about, not another sharing the commit
     same_pr = not out.get('pr_url') or out.get('pr_url') == request.get('pr_url')
     same_repo = not snapshot.get('repository_id') or not request.get('repository_id') or str(snapshot['repository_id']) == str(request['repository_id'])
-    used = saved['state'] == 'observed' and current and same_pr and same_repo
+    latest = out.get('freshness') != 'historical' and out.get('is_latest_attempt') is not False   # an older attempt while a newer one exists: shown, never in place of the review's rows
+    used = saved['state'] == 'observed' and current and same_pr and same_repo and latest
     limits = list(dict.fromkeys(str(x) for x in _list(risk.get('limitations')) +
                                 [x for f in FACTORS.values() for x in _list(_obj(risk.get(f)).get('limitations'))]))
     why = None if used else {'not_found': 'No saved Qodo assessment for this commit', 'pending': "Qodo's assessment is still running",
@@ -77,7 +78,8 @@ def summary(pr: dict) -> dict | None:
                              'truncated': "Qodo's saved assessment was cut short in transit", 'no_repository_id': saved.get('error'),
                              'error': saved.get('error')}.get(saved['state'], saved['state'])
     if saved['state'] == 'observed' and not used:
-        why = 'Saved for another PR or repository' if current else 'Saved for an older commit'
+        why = ("Qodo's saved assessment for this commit isn't its latest" if current and same_pr and same_repo else
+               'Saved for another PR or repository' if current else 'Saved for an older commit')
     return {'key': pr.get('key'), 'state': saved['state'], 'used': used, 'why_not': why, 'level': risk.get('risk_level'),
             'status': risk.get('status'), 'freshness': out.get('freshness'), 'latest': out.get('is_latest_attempt'),
             'compatible': out.get('compatible_versions'), 'assessed_at': risk.get('assessed_at'), 'head_sha': head,

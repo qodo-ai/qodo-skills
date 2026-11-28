@@ -34,6 +34,15 @@ class CredentialTests(unittest.TestCase):
         self.assertIsNone(ran({'repo': 'o/r', 'provider_host': 'ghe.corp'}))   # a read chain on a Qodo identity
 
 
+class HostTests(unittest.TestCase):
+    def test_every_gh_call_names_its_host_so_gh_host_cant_redirect_it(self):
+        for host in ('github.com', 'ghe.corp'):
+            with mock.patch('shutil.which', return_value='/usr/bin/gh'), mock.patch.dict(os.environ, {'GH_HOST': 'ghe.other'}), \
+                 mock.patch('subprocess.run', return_value=subprocess.CompletedProcess([], 0, '{}', '')) as run:
+                github_reads._run({'repo': 'o/r', 'provider_host': host}, ['rate_limit'])
+            self.assertEqual(run.call_args.args[0][:4], ['gh', 'api', '--hostname', host])
+
+
 class GitHubReadTests(unittest.TestCase):
     def test_commit_statuses_read_every_page(self):
         with mock.patch.object(github_reads, 'usable'), mock.patch.object(github_reads, '_json', return_value=[{'context': f'c{i}', 'state': 'success'} for i in range(130)]) as j:
@@ -49,6 +58,9 @@ class GitHubReadTests(unittest.TestCase):
         with mock.patch.object(github_reads, '_run', return_value=text), mock.patch.object(github_reads, 'usable'):
             out = github_reads.diff(ID, {'number': 1}, {})
         self.assertEqual(set(out), {'x b/y', 'tab\there', 'gone.py', 'd.py'})
+        spaced = 'diff --git a/docs/a b.md b/docs/a b.md\n--- a/docs/a b.md\t\n+++ b/docs/a b.md\t\n@@ -1 +1 @@\n-a\n+b\n'   # git's TAB after a path with a space
+        with mock.patch.object(github_reads, '_run', return_value=spaced), mock.patch.object(github_reads, 'usable'):
+            self.assertEqual(list(github_reads.diff(ID, {'number': 1}, {})), ['docs/a b.md'])
         self.assertEqual(out['d.py'], '@@ -1 +1 @@\n--- a removed line that looks like a header\n+-- new\n')
 
     def test_annotations_are_not_complete_when_the_check_runs_arent(self):
@@ -115,6 +127,12 @@ class SavedRiskTests(unittest.TestCase):
         other_pr = qodo_risk.summary(saved(pr_url='https://github.com/o/r/pull/2'))
         self.assertEqual((other_pr['used'], other_pr['why_not']), (False, 'Saved for another PR or repository'))
         self.assertFalse(qodo_risk.summary(saved(risk={'snapshot': {'head_sha': HEAD, 'repository_id': '99'}}))['used'])
+
+    def test_an_older_attempt_is_shown_but_never_replaces_the_review(self):
+        for over in ({'freshness': 'historical'}, {'is_latest_attempt': False}):
+            s = qodo_risk.summary(saved(**over))
+            self.assertEqual((s['used'], s['why_not']), (False, "Qodo's saved assessment for this commit isn't its latest"))
+        self.assertTrue(qodo_risk.summary(saved(freshness='unverified', is_latest_attempt=True))['used'])
 
     def test_malformed_or_unexpected_saved_values_dont_break_merge_risk(self):
         for bad in ({'blast_radius': 'large', 'potential_damage': ['high'], 'limitations': 'one'},
