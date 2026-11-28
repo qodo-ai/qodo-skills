@@ -132,3 +132,22 @@ def diff(identity: dict, pr: dict, state: dict) -> dict[str, str]:
     if path:
         out[path] = '\n'.join(lines).rstrip('\n') + '\n'
     return out
+
+
+def pull(identity: dict, number, state: dict) -> dict:
+    usable(identity, state)
+    _spend(state)
+    out = _json(identity, [f"repos/{identity['repo']}/pulls/{number}"])
+    if not isinstance(out, dict) or not out.get('number'):
+        raise GitHubReadError(f"GitHub returned no pull request {identity['repo']}#{number}")
+    return out
+
+
+def listed(identity: dict, path: str, state: dict) -> list:
+    """Every page of one GitHub list endpoint."""
+    usable(identity, state)
+    _spend(state)
+    out = _json(identity, [f"repos/{identity['repo']}/{path}{'&' if '?' in path else '?'}per_page=100", '--paginate'])
+    if not isinstance(out, list):
+        raise GitHubReadError(f'gh api {path}: expected a list')
+    return out

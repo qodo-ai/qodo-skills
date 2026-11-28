@@ -99,6 +99,8 @@ def _refresh(sdir, old, cfg, refs=None, default_repo=None):
         previous = saved[0] if saved else next((p for p in old['prs'] if _same_repo(p, repo) and p['number'] == number and
                          (not host or (p.get('identity') or {}).get('provider_host') == host)), {})
         pr = client.change(repo, number, host, identity=previous.get('identity'))
+        if pr.get('collection_error'):   # neither Qodo nor GitHub could read it: keep the saved snapshot rather than replace it with nothing
+            raise ReadError(pr['collection_error'])
         pr['key'] = previous.get('key') or pr['key']
         if previous.get('agent_finding_ids') or any(f.get('source') == 'agent' for f in previous.get('findings', [])):
             from .agent_findings import remembered

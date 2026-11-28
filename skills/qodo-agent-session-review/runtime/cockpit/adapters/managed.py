@@ -167,11 +167,11 @@ def decode_result(result, group, tool):
             raise RateLimited(f'{group}/{tool}: {code}', reset_wait(metadata))
         provider_refused = str(metadata.get('upstream_stage') or '').endswith('_to_provider') and str(metadata.get('upstream_status')) in ('401', '403')
         if provider_refused and code.upper() not in ('MT-AUTH-MISSING', 'MT-AUTH-EXPIRED', 'MT-AUTH-INVALID'):   # the provider refused Qodo's app (MT-AUTH-FORBIDDEN): this read only
-            raise ScopedPermissionDenied(f'{group}/{tool}: provider permission limited ({metadata["upstream_status"]}); not retried; the field\'s read chain tries its next step')
+            raise ScopedPermissionDenied(f'{group}/{tool}: provider permission limited ({metadata["upstream_status"]}); not retried')
         if code.upper().startswith('MT-AUTH-'):
             raise PermissionDenied(f'{group}/{tool}: {code}; owner action required')
         if str(metadata.get('upstream_status')) in ('401', '403'):
-            raise ScopedPermissionDenied(f'{group}/{tool}: provider permission limited ({metadata["upstream_status"]}); not retried; the field\'s read chain tries its next step')
+            raise ScopedPermissionDenied(f'{group}/{tool}: provider permission limited ({metadata["upstream_status"]}); not retried')
         if any(x in code.upper() for x in ('PERMISSION', 'FORBIDDEN', 'DENIED', 'NOT-IN-SCOPE', 'UNAUTHORIZED', 'NO-CREDENTIAL', 'NOT_LOGGED_IN', 'TOKEN_EXPIRED', 'INVALID_TOKEN')):
             raise PermissionDenied(f'{group}/{tool}: {code}; owner action required')
         raise ReadError(f'{group}/{tool}: {code} (exit {result.returncode})')
@@ -313,14 +313,23 @@ class Client:
         return {'items': items, 'complete': status is None, 'status': status or 'observed', 'basis': 'per_check_run', 'reads': reads}
 
     def change(self, repo, number, host=None, identity=None):
-        from ..collect import parse_diff
-        identity = identity or self.identity(repo, host)
-        caps = self.read('codebase', 'get-read-capabilities', **identity)
-        context = self.read('codebase', 'get-change-context', **identity, change_number=number)
-        revision = context.get('revision')
-        if not revision:
-            raise ReadError('Change context omitted its revision')
-        change = context.get('change') or {}
+        """One change through Qodo's managed reads. When Qodo can't identify the repository or read the change (a
+        repository not connected to the workspace), the change is read from GitHub instead (adapters.github_change)."""
+        try:
+            identity = identity if identity and identity.get('source') != 'github' else self.identity(repo, host)
+            caps = self.read('codebase', 'get-read-capabilities', **identity)
+            context = self.read('codebase', 'get-change-context', **identity, change_number=number)
+            if not context.get('revision'):
+                raise ReadError('Change context omitted its revision')
+        except BudgetExceeded:
+            raise
+        except ReadError as e:
+            from .github_change import change as github_change
+            return github_change(self, repo, number, host, reason=str(e))
+        return self._change(identity, number, caps, context)
+
+    def _change(self, identity, number, caps, context):
+        revision = context['revision']
         evidence = {}
         for kind in ('files', 'comments', 'inline_comments', 'reviews', 'threads', 'checks', 'statuses', 'annotations', 'readiness', 'history'):
             if (caps.get('review_reads') or {}).get(kind) is not True:
@@ -332,14 +341,24 @@ class Client:
         from .. import read_chain
         chain_pr, patch_cache = {'number': number, 'head_sha': context.get('head_sha')}, {}
         read_chain.sections(self, identity, chain_pr, evidence)   # each field's declared next steps, when its first read fell short
+
+        def patch_of(f, path):
+            patch = {'items': [], 'complete': None, 'status': 'unavailable'}
+            if (caps.get('review_reads') or {}).get('patch') is True:
+                patch = prove_patch(self.pages(identity, 'patch', number, revision, path=path), f)
+            return read_chain.patch(self, identity, chain_pr, f, path, patch, patch_cache)
+        return self.assemble(identity, number, caps, context, evidence, patch_of)
+
+    def assemble(self, identity, number, caps, context, evidence, patch_of):
+        """The PR entry from the sections read, wherever they came from; `patch_of(file, path)` reads one patch."""
+        from ..collect import parse_diff
+        change = context.get('change') or {}
         files = []
         for index, f in enumerate(evidence['files']['items']):
             path = next(f[k] for k in ('filename', 'path', 'filepath') if isinstance(f.get(k), str) and f[k].strip())
             patch = {'items': [], 'complete': None, 'status': 'unavailable'}
             if index < MAX_PATCHES and f.get('patch_available') is not False:
-                if (caps.get('review_reads') or {}).get('patch') is True:
-                    patch = prove_patch(self.pages(identity, 'patch', number, revision, path=path), f)
-                patch = read_chain.patch(self, identity, chain_pr, f, path, patch, patch_cache)
+                patch = patch_of(f, path)
             text =''.join(x.get('patch') or x.get('content') or '' for x in patch['items'] if isinstance(x, dict))
             files.append({'path': path, 'previous': f.get('previous_filepath') or f.get('previous_filename'),
                           'additions': f.get('additions', 0), 'deletions': f.get('deletions', 0),
@@ -379,7 +398,6 @@ class Client:
         from ..qodo_risk import read as read_risk
         read_risk(self, pr, context)   # Qodo's saved merge risk, when the CLI offers it
         return pr
-
 
 
 PROVIDER_NAMES = {'github': 'GitHub', 'gitlab': 'GitLab', 'azure_devops': 'Azure DevOps', 'bitbucket': 'Bitbucket',

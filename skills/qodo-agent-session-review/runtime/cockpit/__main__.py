@@ -376,4 +376,8 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    main()
+    from .adapters.managed import PermissionDenied, ReadError
+    try:
+        main()
+    except (ReadError, PermissionDenied) as e:   # a read Qodo and its fallbacks couldn't make: the reason, not a traceback
+        sys.exit(f"cockpit: {e}")
