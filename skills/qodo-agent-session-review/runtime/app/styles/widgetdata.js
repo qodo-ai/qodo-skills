@@ -94,7 +94,7 @@ new MutationObserver(() => { if (!wdT) wdT = requestAnimationFrame(wdDecorate); 
 document.addEventListener("click", (e) => { const t = e.target.closest ? e.target : null; if (!t || !WD) return;
   if (t.closest(".wd-tipw")) return e.preventDefault();   // the title's warning icon: hover or focus shows why; a click never folds the widget
   const bell = document.getElementById("wdn"), m = bell && bell.querySelector(".wdn-m"), bb = t.closest(".wdn-b");
-  if (bb) { const open = m.hidden; m.hidden = !open; bb.setAttribute("aria-expanded", String(open)); return; }
+  if (bb) return wdBell(true);   // a click opens it too (hover or focus usually has already)
   const a = t.closest("[data-wdact]"); if (a) { const k = a.dataset.wdact, A = WDACT[k]; if (!A) return; a.disabled = true;
     return Promise.resolve(A.run()).then(() => { WDDONE[k] = true; document.querySelectorAll(`[data-wdact="${k}"]`).forEach((x) => { x.outerHTML = wdActHtml(k); }); document.querySelectorAll(".wd-tipw").forEach((x) => x.remove()); wdDecorate(); },
       (err) => { a.disabled = false; toast(`Couldn't queue it: ${(err && err.message) || err}`); }); }
@@ -102,9 +102,19 @@ document.addEventListener("click", (e) => { const t = e.target.closest ? e.targe
   if (go) { e.preventDefault(); m.hidden = true; const b = go.dataset.wdgo, pg = go.dataset.wdpg;   // open its page, then go to the widget as the nav's sub-menu does: unfold, scroll
     if (S.tab !== pg) { S.tab = pg; save(); render(); }
     return requestAnimationFrame(() => { const x = document.createElement("a"); x.dataset.toc = b; x.hidden = true; $("#panel").appendChild(x); x.click(); x.remove(); }); }
-  if (m && !m.hidden && !t.closest(".wdn")) { m.hidden = true; bell.querySelector(".wdn-b").setAttribute("aria-expanded", "false"); }
+  if (m && !m.hidden && !t.closest(".wdn")) wdBell(false);
 });
-document.addEventListener("keydown", (e) => { const m = document.querySelector(".wdn-m:not([hidden])"); if (m && e.key === "Escape") { m.hidden = true; e.stopPropagation(); } }, true);
+document.addEventListener("keydown", (e) => { const m = document.querySelector(".wdn-m:not([hidden])"); if (m && e.key === "Escape") { wdBell(false); e.stopPropagation(); } }, true);
+/* the bell opens on hover or keyboard focus and closes when the pointer leaves it and its list (after a short grace,
+   so the pointer can cross into the list) or when focus leaves */
+let wdBellT = 0;
+function wdBell(open) { clearTimeout(wdBellT); const bell = document.getElementById("wdn"), m = bell && bell.querySelector(".wdn-m"); if (!m || m.hidden === !open) return;
+  m.hidden = !open; bell.querySelector(".wdn-b").setAttribute("aria-expanded", String(open)); }
+const wdOut = (x) => !(x && x.closest && x.closest("#wdn"));
+document.addEventListener("mouseover", (e) => { if (!wdOut(e.target)) wdBell(true); });
+document.addEventListener("mouseout", (e) => { if (!wdOut(e.target) && wdOut(e.relatedTarget)) { clearTimeout(wdBellT); wdBellT = setTimeout(() => wdBell(false), 300); } });
+document.addEventListener("focusin", (e) => { if (!wdOut(e.target)) wdBell(true); });
+document.addEventListener("focusout", (e) => { if (!wdOut(e.target) && wdOut(e.relatedTarget)) wdBell(false); });
 /* Hide widgets with nothing to show: every field's state is "none" (none exist, e.g. no product assets, no CI for a
    branch without a PR), never a failed read. Off in Edit, so every page stays editable. */
 const WDHKEY = "cockpit:hide-empty";
