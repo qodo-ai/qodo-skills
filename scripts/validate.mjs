@@ -22,6 +22,7 @@ const deliverySections = new Map([
   ['qodo-review-resolver', 'Present the review state'],
   ['qodo-review-notes', 'Report the result'],
   ['qodo-agent-session-review', 'Present the review result'],
+  ['qodo-plan-review', 'Report the result'],
 ]);
 const forbiddenRuntimeBypass = new RegExp([
   ['QODO', '_', 'API', '_KEY'].join(''), '|',
@@ -281,8 +282,9 @@ for (const skill of catalog.skills ?? []) {
     }
   }
   if (skill.name === 'qodo-review') {
+    const executionText = readFileSync(join(root, 'skills', skill.name, 'references', 'cli-execution.md'), 'utf8');
     const completedResult = /0\) cat "\$QODO_REVIEW_TMP\/result\.json" \|\| exit 1; break ;;/;
-    if (!completedResult.test(skillText)) {
+    if (!skillText.includes('(references/cli-execution.md#preflight)') || !completedResult.test(executionText)) {
       fail('qodo-review: successful async polling must emit the completed result before cleanup');
     }
   }
