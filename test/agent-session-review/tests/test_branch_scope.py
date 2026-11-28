@@ -224,6 +224,21 @@ const KIT = {{ served: false, host: {{ widget_data: {json.dumps(wd)} }} }}, C = 
         self.assertNotIn('via the coding agent', chips)
         self.assertIn('wdSrcChips("rsum")', (styles.STYLES_DIR / 'package.js').read_text())
 
+    def test_when_local_reviews_succeed_then_finding_review_counts_their_findings_and_a_failed_one_shows_none(self):
+        from cockpit import styles
+        js = (styles.STYLES_DIR / 'walkthrough.js').read_text()
+        part = js[js.index('const triHeadSub'):js.index('const triSave')]
+        stub = ("const TRI = [], prOn = () => true, isOpen = (f) => !f.status, triAll = () => [], tClosed = () => false, pl1 = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`,"
+                "chip = (t) => `<span class=chip>${t}</span>`, pkDot = ([, t]) => t;")
+        ok = {'kind': 'branch', 'local_review': {'commit': 'c', 'at_head': True}, 'findings': [{}, {}, {'status': 'dismissed'}]}
+        bad = {'kind': 'branch', 'local_review': {'commit': 'c', 'failed': {'code': 'x'}}, 'findings': []}
+        out = {}
+        for name, prs in (('ok', [{**ok, 'key': 'o/r@a'}, {**ok, 'key': 'o/s@a'}]), ('failed', [{**bad, 'key': 'o/r@a'}]), ('mixed', [{**ok, 'key': 'o/r@a'}, {**bad, 'key': 'o/s@a'}])):
+            done = subprocess.run(['node', '-e', stub + f'const C = {{ prs: {json.dumps(prs)} }};' + part + 'console.log(JSON.stringify(triHeadSub()));'], capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            out[name] = json.loads(done.stdout)
+        self.assertEqual(out, {'ok': '<span class=chip>4 open findings</span>', 'failed': '', 'mixed': '<span class=chip>2 open findings</span>'})
+
     def test_when_unchanged_code_is_cited_on_a_branch_then_it_is_read_from_the_checkout(self):
         from cockpit import system
         e = B.collect({'checkout': str(self.repo)}, resolve=False)
