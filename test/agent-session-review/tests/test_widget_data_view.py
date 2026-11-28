@@ -83,7 +83,8 @@ class WidgetDataViewTests(unittest.TestCase):
         self.assertNotIn("<button", self.run_js("wdTipHtml('verdict', wdReason('verdict'))", wd=wd))
         tip = self.run_js("wdTipHtml('verdict', wdReason('verdict'))", wd=wd, act=True)
         self.assertEqual(tip.count('Not all data could be collected because'), 1); self.assertNotIn("<button", tip); self.assertNotIn("wd-hint", tip)   # one line, no button: that's in the bell
-        self.assertIn('<span class="wd-queued">Queued for the agent, will run on its next turn</span>', self.run_js("(WDDONE.local = true, wdActHtml('local'))", act=True))
+        queued = self.run_js("(WDDONE.local = true, wdActHtml('local'))", act=True)
+        self.assertEqual(queued, '<button type="button" class="btn sm" disabled title="Queued for the agent, will run on its next turn">Run local reviews <span class="chip act-st">Queued</span></button>')   # a chip on the button, as scope.js's; no sentence
         self.assertIn('<button type="button" class="btn sm" data-wdact="local">Run local reviews</button>', self.run_js("wdActHtml('local')", act=True))
 
     def test_the_notification_center_lists_one_short_error_per_widget(self):

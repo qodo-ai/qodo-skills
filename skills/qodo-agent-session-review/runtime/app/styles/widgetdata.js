@@ -56,7 +56,7 @@ function wdReason(b) {   // the most important reason a widget's data isn't comp
 }
 /* the error's one action: a slot another part fills, e.g. WDACT.local = { label: "Run local reviews", run: () => Promise } (the local-review request) */
 const WDACT = {}, WDDONE = {};
-const wdActHtml = (k) => WDDONE[k] ? `<span class="wd-queued">Queued for the agent, will run on its next turn</span>`
+const wdActHtml = (k) => WDDONE[k] && WDACT[k] ? `<button type="button" class="btn sm" disabled title="Queued for the agent, will run on its next turn">${esc(WDACT[k].label)} <span class="chip act-st">Queued</span></button>`   // a state on the button, as Finding review's (scope.js), never a sentence
   : WDACT[k] ? `<button type="button" class="btn sm" data-wdact="${k}">${esc(WDACT[k].label)}</button>` : "";
 const WDWARN = '<svg class="wd-warn" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>';
 function wdNote(b) {   // a hidden mark for wdDecorate: the reason shows on hover over the title's warning icon, never in the body; "" when complete
