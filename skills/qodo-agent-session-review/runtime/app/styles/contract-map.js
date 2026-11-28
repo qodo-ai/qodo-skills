@@ -189,12 +189,15 @@ const CM = (() => {
 .cm .rest div:first-child{border-top:0}
 .cm .rest code{font-size:12.5px;overflow-wrap:anywhere;background:none}
 .cm .pager{display:flex;justify-content:space-between;gap:8px;padding:12px 22px 18px;border-top:1px solid var(--line)}
-.cm-walk{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:60;margin-bottom:calc(env(safe-area-inset-bottom,0px) + 14px);display:flex;align-items:center;gap:10px;background:var(--ink);color:var(--surface);border-radius:12px;padding:8px 8px 8px 14px;box-shadow:0 12px 32px -12px rgba(0,0,0,.5);width:min(780px,calc(100vw - 32px));font:14px/1.4 var(--f-body)}
-.cm-walk .wt{display:flex;flex-direction:column;min-width:0;flex:1}
-.cm-walk .wt b{font:500 11.5px var(--f-mono);opacity:.75}
-.cm-walk code{background:color-mix(in srgb,var(--surface) 16%,transparent);color:inherit;border-radius:4px;padding:0 4px}
-.cm-walk button{border:1px solid color-mix(in srgb,var(--surface) 30%,transparent);background:none;color:var(--surface);border-radius:8px;padding:6px 11px;font:13px var(--f-body);flex:none;cursor:pointer}
-.cm-walk button.go{background:var(--surface);color:var(--ink)}
+/* the data's path, one step at a time: flat, in the widget's own flow under the map */
+.cm .cm-step{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 10px;font:14px/1.45 var(--f-body)}
+.cm .cm-step .wt{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.cm .cm-step .wt b{font:600 11px/1.3 var(--f-mono);letter-spacing:.05em;text-transform:uppercase;color:var(--faint)}
+.cm .cm-step .wt span{overflow-wrap:anywhere}
+.cm .cm-step .cm-btn{flex:none}
+@media (max-width:560px){.cm .cm-step{flex-wrap:wrap}.cm .cm-step .wt{order:-1;flex-basis:100%}}
+/* in Reader and full screen the widget scrolls inside its own frame: nothing in it sticks */
+.rd-w .cm .cm-bar,#wfm .cm .cm-bar,.rd-w .cm .cm-list,#wfm .cm .cm-list{position:static;max-height:none}
 @media (prefers-reduced-motion: reduce){ .cm .e.flow{animation:none} }
 /* the reviewer's questions: where the data goes, what it reads and writes, what piles up, which boundaries hold */
 .cm .lanes{position:relative;border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow-x:auto}
@@ -374,11 +377,12 @@ const CM = (() => {
   }
   function paint() {
     const selC = st.sel && st.sel.t === "c" ? CON[st.sel.id] : null, selN = st.sel && st.sel.t === "n" ? st.sel.id : null;
-    const walkC = st.walk >= 0 && selC ? selC.id : null, linked = new Set(selC ? [selC.from, ...selC.to] : []);
+    const ws = st.steps[st.walk], walkC = ws && ws.s.contract && CON[ws.s.contract] ? ws.s.contract : null, linked = new Set(selC ? [selC.from, ...selC.to] : []);   // the stepper's step: always on the map
+    if (ws && ws.s.component) linked.add(ws.s.component);
     $$("path.e").forEach((p) => {
       const cs = p.dataset.cs.split(" "), hot = (selC && cs.includes(selC.id)) || (selN && (p.dataset.a === selN || p.dataset.b === selN));
       if (selN && hot) { linked.add(p.dataset.a); linked.add(p.dataset.b); }
-      p.classList.toggle("off", !cs.some((id) => prOn(CON[id]))); p.classList.toggle("hot", !!hot && !walkC); p.classList.toggle("flow", !!walkC && cs.includes(walkC) && !reduced);
+      p.classList.toggle("off", !cs.some((id) => prOn(CON[id]))); p.classList.toggle("hot", !!hot && !(walkC && cs.includes(walkC))); p.classList.toggle("flow", !!walkC && cs.includes(walkC) && !reduced);
       p.setAttribute("marker-end", hot ? "url(#cm-ahh)" : "url(#cm-ah)");
     });
     $$(".cm-pill[data-cmc]").forEach((b) => { const c = CON[b.dataset.cmc]; b.classList.toggle("off", !prOn(c)); b.classList.toggle("sel", !!selC && selC.id === c.id); b.classList.toggle("match", st.matches.has("c:" + c.id)); b.classList.toggle("done", !!S.reviewed[c.id]); });
@@ -505,7 +509,7 @@ const CM = (() => {
     return `<div class="lanes-in" style="width:${W}px;height:${H}px">${lanes.map((l, i) => `<div class="ln-b${i % 2 ? " alt" : ""}" style="top:${i * LH}px;height:${LH}px"></div><div class="ln-h" style="top:${i * LH}px">${esc(l.split("/").pop())}</div>`).join("")}<svg width="${W}" height="${H}" aria-hidden="true"><defs><marker id="cm-lah${fi}" class="lane-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>${edges}</svg>${steps.map(card).join("")}</div>`;
   }
   function lanesHtml(f, fi) {
-    return `<div class="chips"><b style="font-size:14.5px">${esc(f.title)}</b>${f.question ? `<span class="muted" style="font-size:13px">${esc(f.question)}</span>` : ""}<button class="cm-btn sm" type="button" data-cmflow="${fi}">Follow on the map ▸</button></div>
+    return `<div class="chips"><b style="font-size:14.5px">${esc(f.title)}</b>${f.question ? `<span class="muted" style="font-size:13px">${esc(f.question)}</span>` : ""}</div>
       <div class="lanes" data-cmlanes="${fi}" role="group" aria-label="${esc(`${f.title}: ${f.steps.map((s, i) => `${i + 1}. ${plain(s.text)} (${laneOf(s)})`).join("; ")}`)}">${lanesIn(f, fi, 0)}</div>`;
   }
   const fitLanes = () => root && $$("[data-cmlanes]").forEach((el) => { if (el.clientWidth) el.innerHTML = lanesIn(Y.flows[+el.dataset.cmlanes], +el.dataset.cmlanes, el.clientWidth); });   // the steps share the width they're given
@@ -542,7 +546,7 @@ const CM = (() => {
   function overviewHtml() {
     const gaps = ORDER.filter((c) => c.change === "missing" || c.open || c.unproven), first = ORDER.filter((c) => c.tier === 0);
     const rest = Y.rest.filter((r) => S.pr === "all" || r.pr === S.pr);
-    return `<div class="cm-bar"><b>The system</b><span class="sp"></span>${Y.flows.length ? `<button class="cm-btn pri" type="button" data-cmflow="0">Follow the data ▸</button>` : ""}<button class="cm-btn" type="button" data-cmstep="1">First contract →</button></div>
+    return `<div class="cm-bar"><b>The system</b><span class="sp"></span><button class="cm-btn" type="button" data-cmstep="1">First contract →</button></div>
       <div class="ov"><div><h3>${esc(Y.headline)}</h3>${Y.summary ? `<p class="lede" style="margin:8px 0 0;font-size:16px;line-height:1.6;max-width:80ch">${md(Y.summary)}</p>` : ""}</div>
       ${unaskedHtml()}${hasLanes() ? `<div class="sec"><h4>Where the data goes</h4>${Y.flows.map(lanesHtml).join("")}</div>` : Y.flows.length ? `<div class="sec"><h4>Follow the data</h4><div class="flows">${Y.flows.map((f, i) => `<button class="flowb" type="button" data-cmflow="${i}"><b>${esc(f.title)} ▸</b><span>${f.question ? esc(f.question) + " · " : ""}${f.steps.length} steps across ${new Set(f.steps.map((s) => s.contract).filter(Boolean)).size} contracts</span></button>`).join("")}</div></div>` : ""}
       <div class="cm-cols" style="padding:0"><div class="cm-col">${first.length ? `<div class="sec"><h4>Read these first</h4>${clist(first, (c) => `${CHANGE[c.change].toLowerCase()}${flag(c) ? " · " + (flag(c) === "≠" ? "mismatch" : flag(c).toLowerCase()) : ""}`)}</div>` : ""}
@@ -704,24 +708,25 @@ const CM = (() => {
     const nx = d > 0 ? vis.find(([, i]) => i > cur) : [...vis].reverse().find(([, i]) => i < cur);
     if (nx) select("c", nx[0].id);
   }
-  function startWalk(fi, si) {
-    st.steps = Y.flows.flatMap((f, a) => f.steps.map((s, b) => ({ fi: a, si: b, f, s }))); if (!st.steps.length) return;
-    let bar = document.querySelector(".cm-walk");
-    if (!bar) { bar = document.createElement("div"); bar.className = "cm-walk"; bar.innerHTML = `<div class="wt"><b></b><span></span></div><button type="button" data-w="-1" aria-label="Previous step">←</button><button type="button" class="go" data-w="1">Next →</button><button type="button" data-w="0">Exit</button>`; document.body.appendChild(bar);
-      bar.addEventListener("click", (e) => { const b = e.target.closest("[data-w]"); if (!b) return; const w = +b.dataset.w; if (!w) endWalk(); else walkTo(Math.max(0, st.walk + w)); }); }
-    bar.hidden = false; walkTo(Math.max(0, st.steps.findIndex((x) => x.fi === fi && x.si === si)));
+  /* the stepper: every flow's steps in order, always shown under the map; Back and Next move it, the map lights the step */
+  function stepHtml() {
+    const x = st.steps[st.walk]; if (!x) return "";
+    return `<button class="cm-btn sm" type="button" data-cmw="-1" ${st.walk <= 0 ? "disabled" : ""}>← Back</button><div class="wt" aria-live="polite"><b>${esc(x.f.title || "The data's path")} · step ${x.si + 1} of ${x.f.steps.length}</b><span>${md(x.s.text)}</span></div><button class="cm-btn sm pri" type="button" data-cmw="1" ${st.walk >= st.steps.length - 1 ? "disabled" : ""}>Next →</button>`;
+  }
+  const renderStep = () => { const b = $(".cm-step"); if (b) b.innerHTML = stepHtml(); };
+  function startWalk(fi, si) {   // a flow card or a "step N" link moves the stepper there
+    const i = st.steps.findIndex((x) => x.fi === fi && x.si === si); if (i >= 0) walkTo(i);
+    const b = $(".cm-step"); if (b) { const r = b.getBoundingClientRect(); if (r.top < 60 || r.bottom > innerHeight) b.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" }); }
   }
   function walkTo(i) {
-    const x = st.steps[i]; if (!x) return endWalk();
+    const x = st.steps[i]; if (!x) return;
     st.walk = i;
     if (x.s.contract) select("c", x.s.contract, { noScroll: true }); else if (x.s.component) select("n", x.s.component, { noScroll: true }); else select(null, null, { noScroll: true });
-    const bar = document.querySelector(".cm-walk");
-    bar.querySelector("b").textContent = `${x.f.title} · step ${x.si + 1} of ${x.f.steps.length}`; bar.querySelector(".wt span").innerHTML = md(x.s.text);
-    bar.querySelector('[data-w="-1"]').disabled = i === 0; bar.querySelector('[data-w="1"]').textContent = i === st.steps.length - 1 ? "Finish" : "Next →";
-    paint(); const pill = x.s.contract && root.querySelector(`.cm-pill[data-cmc="${CSS.escape(x.s.contract)}"]`);
-    if (pill) { const m = $(".cm-mapwrap").getBoundingClientRect(); if (m.bottom < 80 || m.top > innerHeight - 120) $(".cm-mapwrap").scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" }); pill.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "nearest", inline: "center" }); }
+    renderStep(); paint();
+    const pill = x.s.contract && root.querySelector(`.cm-pill[data-cmc="${CSS.escape(x.s.contract)}"]`);
+    if (pill) pill.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "nearest", inline: "center" });
   }
-  function endWalk() { st.walk = -1; const b = document.querySelector(".cm-walk"); if (b) b.hidden = true; if (root && root.isConnected) paint(); }
+  function endWalk() {}   // the host calls it on leaving the System tab: an inline stepper has nothing to hide
   function search() {
     const q = $(".cm-search input"), res = $(".cm-res"), terms = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     st.matches = new Set(); if (!terms.length) { res.hidden = true; return paint(); }
@@ -736,7 +741,7 @@ const CM = (() => {
   function pick(i) { const h = st.hits[i]; if (!h) return; $(".cm-res").hidden = true; $(".cm-search input").blur(); h.it.go(); }
 
   function onClick(e) {
-    const t = e.target.closest("[data-cmc],[data-cmn],[data-cmhome],[data-cmpr],[data-cmflow],[data-cmflowat],[data-cmstep],[data-cmrev],[data-cmcompose],[data-cmhere],[data-cmsave],[data-cmdel],[data-cmdecide],[data-cmcode],[data-cmcopyp],[data-cmgo],[data-cmhit],[data-cmdec]");
+    const t = e.target.closest("[data-cmc],[data-cmn],[data-cmhome],[data-cmpr],[data-cmflow],[data-cmflowat],[data-cmstep],[data-cmrev],[data-cmcompose],[data-cmhere],[data-cmsave],[data-cmdel],[data-cmdecide],[data-cmcode],[data-cmcopyp],[data-cmgo],[data-cmhit],[data-cmdec],[data-cmw]");
     if (!t || !root.contains(t)) { if (!e.target.closest(".cm-search")) { const r = root.querySelector(".cm-res"); if (r) r.hidden = true; } return; }
     const d = t.dataset;
     if (d.cmhit !== undefined) return pick(+d.cmhit);
@@ -744,6 +749,7 @@ const CM = (() => {
     if (d.cmn) return st.sel && st.sel.t === "n" && st.sel.id === d.cmn ? select(null) : select("n", d.cmn);
     if (t.hasAttribute("data-cmhome")) return select(null);
     if (d.cmpr) { S.pr = S.pr === d.cmpr && d.cmpr !== "all" ? "all" : d.cmpr; save(); return renderAll(false); }
+    if (d.cmw) return walkTo(st.walk + +d.cmw);
     if (d.cmflow !== undefined) return startWalk(+d.cmflow, 0);
     if (d.cmflowat) { const [f, s] = d.cmflowat.split(":").map(Number); return startWalk(f, s); }
     if (d.cmstep) return step(+d.cmstep);
@@ -770,15 +776,15 @@ const CM = (() => {
         else if (e.key === "Enter") { e.preventDefault(); pick(st.cursor); } else if (e.key === "Escape") { res.hidden = true; e.target.blur(); e.stopImmediatePropagation(); } } return; }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase(), stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
-    if (st.walk >= 0 && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { stop(); return walkTo(Math.max(0, st.walk + (e.key === "ArrowRight" ? 1 : -1))); }
+    if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && e.target.closest && e.target.closest(".cm-step")) { stop(); return walkTo(st.walk + (e.key === "ArrowRight" ? 1 : -1)); }
     if (k === "j") { stop(); return step(1); }
     if (k === "k") { stop(); return step(-1); }
     if (k === "r" && st.sel && st.sel.t === "c") { stop(); return root.querySelector("[data-cmrev]").click(); }
     if (k === "c" && st.sel && st.sel.t === "c") { stop(); st.compose = "comment"; st.anchor = null; return renderDetail(); }
-    if (e.key === "Escape") { if (st.walk >= 0) { stop(); endWalk(); } else if (st.compose) { stop(); st.compose = null; renderDetail(); } else if (st.sel) { stop(); select(null); } }
+    if (e.key === "Escape") { if (st.compose) { stop(); st.compose = null; renderDetail(); } else if (st.sel) { stop(); select(null); } }
   }
   let wired = false, pending = null, restored = false;
-  function focus(id) { pending = { t: "c", id }; st.sel = pending; st.compose = null; st.anchor = null; if (st.walk >= 0) endWalk(); if (S) save(); }   // the host opens one contract (an overview link); a draft on another contract never follows it
+  function focus(id) { pending = { t: "c", id }; st.sel = pending; st.compose = null; st.anchor = null; if (S) save(); }   // the host opens one contract (an overview link); a draft on another contract never follows it
   function mount(el, c) {
     C = c; Y = c.system; root = el;
     if (!Y) { el.innerHTML = `<p class="muted">${md((KIT.host.missing) || "This review has no contract map yet: the skill writes `system` into enrich.json.")}</p>`; return; }
@@ -787,6 +793,8 @@ const CM = (() => {
     ORDER = Y.order.map((id) => CON[id]); PRS = Object.fromEntries(C.prs.map((p) => [p.key, p]));
     FINDINGS = Object.fromEntries(C.prs.flatMap((p) => p.findings.map((f) => [f.id, { ...f, pr: p.key }])));
     KEY = "system:" + C.session;
+    st.steps = Y.flows.flatMap((f, a) => f.steps.map((s, b) => ({ fi: a, si: b, f, s })));   // the stepper keeps its step across redraws
+    if (!(st.walk >= 0 && st.walk < st.steps.length)) st.walk = st.steps.length ? 0 : -1;
     if (!S) S = Object.assign({ pr: "all", reviewed: {}, notes: [], decisions: {}, sel: null }, store.get(KEY, {}));
     if (!restored) { restored = true; if (!C.prs.some((p) => p.key === S.pr)) S.pr = "all";   // Your review may have set S up first: restore once, here
       const has = (t, id) => Object.hasOwn(t === "c" ? CON : COMP, id);   // never an inherited name like "constructor"
@@ -795,10 +803,11 @@ const CM = (() => {
     if (pending && Object.hasOwn(CON, pending.id)) { st.sel = pending; save(); }   // a link opened before System was ever drawn: kept for the next visit
     pending = null;
     el.innerHTML = `<div class="cm"><div class="cm-top"><div class="cm-hl"><h2>${esc(Y.headline)}</h2></div>
-        <div class="cm-ctl"><div class="cm-seg" role="radiogroup" aria-label="Show the contracts of"></div><div class="cm-search"><input type="search" autocomplete="off" placeholder="Search contracts, code, parts…" aria-label="Search the contracts"><div class="cm-res" hidden></div></div>${Y.flows.length ? `<button class="cm-btn pri" type="button" data-cmflow="0">Follow the data ▸</button>` : ""}</div></div>
+        <div class="cm-ctl"><div class="cm-seg" role="radiogroup" aria-label="Show the contracts of"></div><div class="cm-search"><input type="search" autocomplete="off" placeholder="Search contracts, code, parts…" aria-label="Search the contracts"><div class="cm-res" hidden></div></div></div></div>
       <div class="cm-rail"></div>
       <div class="cm-mapwrap"><div class="cm-vp"><div class="cm-sizer"><div class="cm-board"></div></div></div>
         <div class="cm-legend">${["added", "changed", "removed", "missing", "unchanged"].filter((ch) => Y.counts[ch]).map((ch) => `<span class="ch-${ch}"><i class="${ch === "missing" ? "d" : ""}"></i>${CHANGE[ch]}${ch === "missing" ? ": no PR builds it" : ""}</span>`).join("")}<span><span class="rk high">HIGH RISK</span> a part's riskiest contract</span>${partsPresent().map((p) => `<span class="pl">${PICON(p)}${PART[p][0]}</span>`).join("")}<span class="h">click a contract or a part · J/K next contract · C comment · R reviewed · Esc back</span></div></div>
+      ${st.steps.length ? `<div class="cm-step" role="group" aria-label="The data's path, step by step">${stepHtml()}</div>` : ""}
       <div class="cm-body"><nav class="cm-list" aria-label="Contracts"></nav><section class="cm-detail" aria-live="polite"></section></div></div>`;
     el.querySelector(".cm-search input").addEventListener("input", search);
     if (!wired) { wired = true; document.addEventListener("click", onClick); document.addEventListener("keydown", onKey, true);
