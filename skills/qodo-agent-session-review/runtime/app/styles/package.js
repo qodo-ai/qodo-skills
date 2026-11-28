@@ -1153,13 +1153,13 @@ function pkCells(p) {   // one PR's merge, findings, CI and size, each a word wi
   const v = LIVE[p.key] || {}, m = v.merge_state, ch = p.checks || [], st = (c) => String(c.state || c.conclusion || "").toUpperCase();
   const bad = ch.filter((c) => CI_BAD.includes(st(c))).length, wait = ch.filter((c) => !CI_BAD.includes(st(c)) && !CI_OK.includes(st(c))).length, open = p.findings.filter(isOpen).length;
   const passed = ch.filter((c) => st(c) === "SUCCESS").length, skipped = ch.length - bad - wait - passed;   // neutral and skipped checks are not passes
-  const br = !!globalThis.isBr?.(p), nr = br && !globalThis.brReviewed?.(p), merge = br ? ["bad", "Not a PR yet"] : prState(p) === "merged" ? ["ok", "Merged"] : m === "DIRTY" ? ["bad", "Conflicts"] : m === "BEHIND" ? ["warn", "Behind its base"] : m === "BLOCKED" ? ["warn", "Blocked"] : m === "CLEAN" || m === "UNSTABLE" || m === "HAS_HOOKS" ? ["ok", "Ready"] : ["", "Unknown"];
+  const br = !!globalThis.isBr?.(p), nr = br && !globalThis.brReviewed?.(p), merge = br ? ["local", "Local only"] : prState(p) === "merged" ? ["ok", "Merged"] : m === "DIRTY" ? ["bad", "Conflicts"] : m === "BEHIND" ? ["warn", "Behind its base"] : m === "BLOCKED" ? ["warn", "Blocked"] : m === "CLEAN" || m === "UNSTABLE" || m === "HAS_HOOKS" ? ["ok", "Ready"] : ["", "Unknown"];
   const ciUnknown = !br && productCiUnknown([p]);
-  const ci = br ? ["bad", "Not a PR yet"] : ciUnknown ? ["", "Unknown"] : !ch.length ? ["", "No checks"] : bad ? ["bad", `${bad} of ${ch.length} failing`] : wait ? ["warn", `${wait} of ${ch.length} running`]
+  const ci = br ? ["local", "Local only"] : ciUnknown ? ["", "Unknown"] : !ch.length ? ["", "No checks"] : bad ? ["bad", `${bad} of ${ch.length} failing`] : wait ? ["warn", `${wait} of ${ch.length} running`]
     : !passed ? ["", `${skipped} skipped`] : skipped ? ["ok", `${passed} passed, ${skipped} skipped`] : ["ok", `${passed}/${ch.length} passed`];
   return { br, nr, merge, ci, ciUnknown, qualityUnknown:productEvidenceUnknown([p]), open, bad, wait, passed, checks: ch.length, add: p.add || 0, del: p.del || 0 };
 }
-const pkDot = ([tone, t]) => `<span class="pkd${tone ? " " + tone : ""}">${esc(t)}</span>`;
+const pkDot = ([tone, t]) => tone === "local" && globalThis.brChip?.() || `<span class="pkd${tone ? " " + tone : ""}">${esc(t)}</span>`;
 const pkNum = (a, d) => `<span class="pkln" title="${a.toLocaleString()} added, ${d.toLocaleString()} removed"><svg class="pkt-hi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v14"/><path d="M5 10h14"/><path d="M5 21h14"/></svg>${(a + d).toLocaleString()}</span>`;   // the ± of the Lines header
 function pkTable(groups) {   // a repo per row, opening to a row per PR in merge order
   const ic = (d) => `<svg class="pkt-hi" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`, th = (i, t, cls = "") => `<th${cls ? ` class="${cls}"` : ""}><span>${ic(i)}${t}</span></th>`;   // the first and last columns carry an icon
@@ -1167,9 +1167,9 @@ function pkTable(groups) {   // a repo per row, opening to a row per PR in merge
   const body = groups.map((g) => { const cs = g.ps.map(pkCells), key = "pkt:" + g.repo, open = !!S.open[key];
     const conf = cs.filter((c) => c.merge[1] === "Conflicts").length, ready = cs.filter((c) => c.merge[0] === "ok").length;
     const fail = cs.filter((c) => c.bad).length, run = cs.filter((c) => c.wait).length, found = cs.reduce((a, c) => a + c.open, 0), [a, d] = pkgLines(g.ps);
-    const merge = cs.every((c) => c.br) ? ["bad", "Not a PR yet"] : conf ? ["bad", `${conf} conflict${conf === 1 ? "" : "s"}`] : ready === cs.length ? ["ok", "All ready"] : ["warn", `${ready} of ${cs.length} ready`];
+    const merge = cs.every((c) => c.br) ? ["local", "Local only"] : conf ? ["bad", `${conf} conflict${conf === 1 ? "" : "s"}`] : ready === cs.length ? ["ok", "All ready"] : ["warn", `${ready} of ${cs.length} ready`];
     const okN = cs.filter((c) => c.ci[0] === "ok").length;
-    const ci = cs.every((c) => c.br) ? ["bad", "Not a PR yet"] : cs.some((c) => c.ciUnknown) ? ["", "Unknown"] : fail ? ["bad", `${fail} failing`] : run ? ["warn", `${run} running`] : okN === cs.length ? ["ok", "Passed"] : okN ? ["", `${okN} of ${cs.length} passed`] : ["", cs.every((c) => !c.checks) ? "No checks" : "No passing checks"];   // skipped-only or missing checks are not passes
+    const ci = cs.every((c) => c.br) ? ["local", "Local only"] : cs.some((c) => c.ciUnknown) ? ["", "Unknown"] : fail ? ["bad", `${fail} failing`] : run ? ["warn", `${run} running`] : okN === cs.length ? ["ok", "Passed"] : okN ? ["", `${okN} of ${cs.length} passed`] : ["", cs.every((c) => !c.checks) ? "No checks" : "No passing checks"];   // skipped-only or missing checks are not passes
     const sub = [globalThis.scopeCount?.(g.ps) || pl(g.ps.length, "PR"), g.stacks ? pl(g.stacks, "stack") : ""].filter(Boolean).join(" · ");
     const repoRow = `<tr class="pkt-r" data-pktog="${esc(key)}" aria-expanded="${open}" tabindex="0"><td><div class="pkt-n"><span class="pkt-cv" aria-hidden="true"></span>${g.href ? `<a class="pkgh" href="${esc(g.href)}" target="_blank" rel="noopener" title="Open ${esc(g.repo)} on GitHub" aria-label="Open ${esc(g.repo)} on GitHub">${GHICON}</a>` : `<span class="pkgh">${GHICON}</span>`}<span><b>${esc(g.repo)}</b><em>${esc(sub)}</em></span></div></td>
       <td>${pkDot(merge)}</td><td>${found ? pkDot(["warn", String(found)]) : cs.some((c) => c.nr) ? pkDot(["bad", "Not reviewed yet"]) : cs.some((c) => c.qualityUnknown) ? pkDot(['','Unknown']) : '<span class="pkd">None</span>'}</td><td>${pkDot(ci)}</td><td>${pkNum(a, d)}</td></tr>`;
