@@ -1436,7 +1436,7 @@ function viewMenu() {   // Page view: how a page's widgets open, one mode at a t
   const opt = (k) => `<button class="hopt${VMODE === k ? " on" : ""}" role="menuitemradio" aria-checked="${VMODE === k}" data-vmode="${k}" title="${esc(VMDESC[k][1])}"><i class="hrad" aria-hidden="true"></i><b>${VMDESC[k][0]}</b></button>`;
   return `<p class="vw-h">Page view preferences</p><div class="hlay vw-lay"><button class="hsrow" data-hsub aria-haspopup="menu" aria-expanded="false"><span>Widgets open</span><b class="vw-cur">${VMDESC[VMODE][0]}</b><i class="hchev" aria-hidden="true">›</i></button><div class="hsub" role="menu" aria-label="How widgets open">${VMODES.map(opt).join("")}</div></div>`   // the mode as a sub-menu
     + `<div class="vw-sep"></div><button class="hsrow htg vw-r" role="menuitemcheckbox" aria-checked="${WIDE}" data-wide><span><b>Wide widgets</b><em>Widgets use more of the window's width</em></span><i class="hsw" aria-hidden="true"></i></button>`
-    + `<button class="hsrow htg vw-r" role="menuitemcheckbox" aria-checked="${FIT}" data-fit><span><b>Fit height to content</b><em>An open widget grows to show all of its content instead of scrolling inside its own box</em></span><i class="hsw" aria-hidden="true"></i></button>`;
+    + `<button class="hsrow htg vw-r" role="menuitemcheckbox" aria-checked="${FIT}" data-fit><span><b>Fit height to content</b><em>An open widget grows to show all of its content instead of scrolling inside its own box</em></span><i class="hsw" aria-hidden="true"></i></button>` + wdPrefRow();
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest && e.target.closest("[data-vw]"), m = document.querySelector(".vw-m");
@@ -3360,7 +3360,7 @@ const navSet = (xs) => { LAYOUT.pages = xs.filter((x) => x.widgets); LAYOUT.divi
 let LAYOUT = cleanLayout(store.get(LKEY, null)) || LDEF(), EDIT = false, LD = null;   // LD: the open dialog (the gallery or the page form)
 const has = (w) => Object.hasOwn(BLOCKS, w);   // Execution paths and Finding review exist only when the session holds their files
 function layoutRecipe() {   // every page and every widget on it, whether or not this review has data for it: an empty widget says so
-  return { ...RISKR, id: "package-layout", tabs: LAYOUT.pages.map((p) => ({ id: p.id, label: p.label, icon: p.icon, dividers: (LAYOUT.dividers || []).filter((d) => d.at === p.id).map((d) => d.label), blocks: p.widgets.slice() })) };
+  return { ...RISKR, id: "package-layout", tabs: wdHide(LAYOUT.pages.map((p) => ({ id: p.id, label: p.label, icon: p.icon, dividers: (LAYOUT.dividers || []).filter((d) => d.at === p.id).map((d) => d.label), blocks: p.widgets.slice() }))) };
 }
 const WEMPTY = { builder: "No execution paths were written for this review. Ask the coding agent for one.",
   codechg: "No code changes tree was written for this review. Ask the coding agent for one.",

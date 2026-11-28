@@ -38,7 +38,7 @@ const wdLow = (l) => (/^[A-Z]{2}|^Qodo/.test(l) ? l : l.charAt(0).toLowerCase() 
 const wdLabels = (rs) => { const ls = [...new Set(rs.map((r) => wdLow(wdF(r.field).label)))]; return ls.length > 2 ? `${ls.slice(0, 2).join(", ")} and ${ls.length - 2} more` : ls.join(" and "); };
 function wdReason(b) {   // the most important reason a widget's data isn't complete, in one phrase: {text, act?}; null when it is
   const w = WD && WD.widgets && WD.widgets[b]; if (!w || w.state === "valid") return null;
-  const bad = wdRows(b).filter((r) => r.state !== "valid" && (!r.optional || r.need)); if (!bad.length) return null;
+  const bad = wdRows(b).filter((r) => r.state !== "valid" && r.state !== "none" && (!r.optional || r.need)); if (!bad.length) return null;   // none: nothing exists to collect, not an error
   const errs = (r) => wdFails(r.attempts).concat(wdFails((r.fallback_of || {}).attempts)).map((a) => String(a.error || ""));
   const hit = (re) => bad.filter((r) => errs(r).some((e) => re.test(e)));
   const local = bad.filter((r) => wdBranch(r.pr) && /^pr\.(findings|triage)$/.test(r.field));
@@ -102,3 +102,20 @@ document.addEventListener("click", (e) => { const t = e.target.closest ? e.targe
   if (m && !m.hidden && !t.closest(".wdn")) { m.hidden = true; bell.querySelector(".wdn-b").setAttribute("aria-expanded", "false"); }
 });
 document.addEventListener("keydown", (e) => { const m = document.querySelector(".wdn-m:not([hidden])"); if (m && e.key === "Escape") { m.hidden = true; e.stopPropagation(); } }, true);
+/* Hide widgets with nothing to show: every field's state is "none" (none exist, e.g. no product assets, no CI for a
+   branch without a PR), never a failed read. Off in Edit, so every page stays editable. */
+const WDHKEY = "cockpit:hide-empty";
+const wdIsDef = () => JSON.stringify(LAYOUT.pages.map((p) => [p.id, p.widgets])) === JSON.stringify(LDEF().pages.map((p) => [p.id, p.widgets]));
+const wdHideOn = () => { const v = store.get(WDHKEY, null); return typeof v === "boolean" ? v : wdIsDef(); };   // no choice yet: on for the default layout, off for your own
+const wdNoneByDef = (b) => { const rs = ((WD && WD.widgets && WD.widgets[b]) || {}).fields || []; return rs.length > 0 && rs.every((r) => r.state === "none"); };
+function wdHide(tabs) {   // the layout's pages without those widgets; a page left empty goes, its dividers move to the next page
+  if (EDIT || !WD || !wdHideOn()) return tabs;
+  let carry = []; const out = [];
+  tabs.forEach((t) => { const blocks = t.blocks.filter((b) => !wdNoneByDef(b));
+    if (!blocks.length) { carry = carry.concat(t.dividers || []); return; }
+    out.push({ ...t, blocks, dividers: carry.concat(t.dividers || []) }); carry = []; });
+  return out.length ? out : tabs;
+}
+const wdPrefRow = () => `<button class="hsrow htg vw-r" role="menuitemcheckbox" aria-checked="${wdHideOn()}" data-wdhide><span><b>Hide widgets with nothing to show</b><em>Widgets whose data doesn't exist for this package, like product assets when there are none. A widget whose data failed to load always shows.</em></span><i class="hsw" aria-hidden="true"></i></button>`;
+document.addEventListener("click", (e) => { const t = e.target.closest && e.target.closest("[data-wdhide]"); if (!t) return;
+  store.set(WDHKEY, !wdHideOn()); t.setAttribute("aria-checked", String(wdHideOn())); RECIPE = layoutRecipe(); render(); });
