@@ -113,6 +113,11 @@
             "--stop"
           ],
           "timeout": 15
+        },
+        {
+          "event": "UserPromptSubmit",
+          "script": "scripts/offer_hook.py",
+          "timeout": 15
         }
       ],
       "compatibilityAliases": {}

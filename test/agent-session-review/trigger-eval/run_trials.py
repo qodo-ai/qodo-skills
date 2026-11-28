@@ -122,6 +122,7 @@ def hook_settings(mode):
     hooks = {'PostToolUse': [{'matcher': 'Bash', 'hooks': [{'type': 'command', 'command': command, 'timeout': 15}]}]}
     if mode == 'stop':
         hooks['Stop'] = [{'hooks': [{'type': 'command', 'command': f'{command} --stop', 'timeout': 15}]}]
+    hooks['UserPromptSubmit'] = [{'hooks': [{'type': 'command', 'command': command, 'timeout': 15}]}]
     return {'hooks': hooks}
 
 

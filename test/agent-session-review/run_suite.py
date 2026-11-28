@@ -44,6 +44,7 @@ GIT_CASES = (
     'tests.test_offer_hook.OfferHookTests.test_when_the_pr_only_changes_docs_then_nothing_is_added',
     'tests.test_offer_hook.OfferHookTests.test_when_a_script_pushes_to_an_open_pr_then_the_offer_context_is_added_once',
     'tests.test_offer_hook.OfferHookTests.test_when_a_new_docs_branch_is_pushed_and_its_pr_opened_then_nothing_is_added',
+    'tests.test_offer_hook.OfferHookTests.test_when_the_push_happened_before_the_turn_began_then_nothing_is_added',
 )
 
 

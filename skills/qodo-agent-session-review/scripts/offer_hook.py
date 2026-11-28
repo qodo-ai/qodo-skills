@@ -4,8 +4,8 @@
 PostToolUse (Bash) works from what the command did, not its wording, so wrapper scripts count:
 - a PR URL in the output that GitHub reports as open and created in the last few minutes is a PR
   just opened (a direct `gh pr create` needs no lookup);
-- the branch's upstream moving to HEAD by a push in the last few minutes is a push, and counts
-  when the branch has an open GitHub PR.
+- the branch's upstream moving to HEAD by a push in the last few minutes, and after the turn began
+  (UserPromptSubmit), is a push, and counts when the branch has an open GitHub PR.
 It records each PR or pushed head once per session and adds context asking for one closing
 question. Docs-only and whitespace-only changes are skipped. Stop (with --stop): if that question
 never appeared, block the stop once. Loop-safe like qodo-flow's hooks: a stop that a hook already
@@ -121,15 +121,15 @@ def opened_prs(command, text, cwd, state):
     return found
 
 
-def pushed_pr(cwd, printed):
-    """The open PR for this checkout's branch, when a push just moved its upstream to HEAD."""
+def pushed_pr(cwd, printed, since):
+    """The open PR for this checkout's branch, when a push since `since` moved its upstream to HEAD."""
     upstream = run(['git', 'rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}'], cwd)
     if not upstream: return None
     log = run(['git', 'log', '-g', '-n', '2', '--date=unix', '--format=%H %gd %gs', f'refs/remotes/{upstream}'], cwd).splitlines()
     head = run(['git', 'rev-parse', 'HEAD'], cwd)
     latest = log[0].split(' ', 2) if log else []
     when = re.search(r'@\{(\d+)\}', latest[1]) if len(latest) == 3 else None
-    if not when or latest[0] != head or not latest[2].startswith('update by push') or time.time() - int(when.group(1)) > RECENT:
+    if not when or latest[0] != head or not latest[2].startswith('update by push') or int(when.group(1)) < since:
         return None
     if len(log) > 1: before = log[1].split(' ', 1)[0]
     else:  # a new branch: compare with where it left the default branch
@@ -151,7 +151,8 @@ def detect(hook, state):
     cwd = hook.get('cwd') or None
     if not could_write(command): return []
     found = opened_prs(command, text, cwd, state) if PR_URL.search(text) else []
-    pushed = pushed_pr(cwd, PR_URL.findall(text)) if cwd else None  # a PR in the output is the open check's call
+    since = max(time.time() - RECENT, state.get('turn_start', 0) - 1)  # not a push made before this turn
+    pushed = pushed_pr(cwd, PR_URL.findall(text), since) if cwd else None  # a PR in the output is the open check's call
     return found + ([pushed] if pushed else [])
 
 
@@ -184,7 +185,9 @@ def main():
     hook = json.load(sys.stdin)
     event = hook.get('hook_event_name')
     path, state = load(hook.get('session_id'))
-    if event == 'PostToolUse':
+    if event == 'UserPromptSubmit':
+        state['turn_start'] = time.time(); path.write_text(json.dumps(state))
+    elif event == 'PostToolUse':
         old = len(state['old'])
         fresh = [(key, what) for key, what in detect(hook, state) if key not in state['seen']]
         if fresh or len(state['old']) != old:

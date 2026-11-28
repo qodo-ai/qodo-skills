@@ -53,6 +53,7 @@ test('When adapters are generated, then only the Claude Code and Codex review pl
     assert.equal(hooks.PostToolUse[0].matcher, 'Bash', host);
     assert.match(hooks.PostToolUse[0].hooks[0].command, /^if \[ -f "\$\{PLUGIN_ROOT:-\$CLAUDE_PLUGIN_ROOT\}\/skills\/qodo-agent-session-review\/scripts\/offer_hook\.py" \]; then .* \|\| :; fi$/);
     assert.match(hooks.Stop[0].hooks[0].command, /offer_hook\.py" --stop \|\| :; fi$/);
+    assert.match(hooks.UserPromptSubmit[0].hooks[0].command, /offer_hook\.py" \|\| :; fi$/);
     assert.ok(existsSync(join(generated, host, script)), `${host} ships ${script}`);
   }
   const codex = JSON.parse(readFileSync(join(generated, 'codex-packages/qodo-agent-session-review/.codex-plugin/plugin.json'), 'utf8'));

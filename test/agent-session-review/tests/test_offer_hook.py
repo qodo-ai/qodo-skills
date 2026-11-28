@@ -141,6 +141,16 @@ class OfferHookTests(unittest.TestCase):
         self.assertIsNone(self.fire(self.bash('./later.sh', '', session='s9', cwd=str(work)),
                                     FAKE_GH_BRANCH_PR='https://github.com/o/r/pull/1'))
 
+    def test_when_the_push_happened_before_the_turn_began_then_nothing_is_added(self):
+        work, git = self.repo()
+        (work / 'app.py').write_text('print(1)\n'); git('add', '-A'); git('commit', '-q', '-m', 'code'); git('push', '-q')
+        time.sleep(1.1)  # the reflog keeps whole seconds
+        url = {'FAKE_GH_BRANCH_PR': 'https://github.com/o/r/pull/7'}
+        self.fire({'hook_event_name': 'UserPromptSubmit', 'session_id': 'later', 'prompt': 'run the tests'})
+        self.assertIsNone(self.fire(self.bash('node --test', '', session='later', cwd=str(work)), **url))
+        (work / 'app.py').write_text('print(2)\n'); git('add', '-A'); git('commit', '-q', '-m', 'more'); git('push', '-q')
+        self.assertIsNotNone(self.fire(self.bash('./ship.sh', '', session='later', cwd=str(work)), **url))
+
     def test_when_the_turn_ends_without_the_offer_then_the_stop_is_blocked_once(self):
         self.fire(self.opened())
         self.assertEqual(self.fire(self.stop(), '--stop')['decision'], 'block')
