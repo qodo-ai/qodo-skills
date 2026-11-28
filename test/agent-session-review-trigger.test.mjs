@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -51,9 +51,9 @@ test('When adapters are generated, then only the Claude Code and Codex review pl
   for (const host of ['packages/qodo-agent-session-review', 'codex-packages/qodo-agent-session-review']) {
     const { hooks } = JSON.parse(readFileSync(join(generated, host, 'hooks/hooks.json'), 'utf8'));
     assert.equal(hooks.PostToolUse[0].matcher, 'Bash', host);
-    assert.match(hooks.PostToolUse[0].hooks[0].command, /^if \[ -f "\$\{PLUGIN_ROOT:-\$CLAUDE_PLUGIN_ROOT\}\/skills\/qodo-agent-session-review\/scripts\/offer_hook\.py" \]; then .* \|\| :; fi$/);
-    assert.match(hooks.Stop[0].hooks[0].command, /offer_hook\.py" --stop \|\| :; fi$/);
-    assert.match(hooks.UserPromptSubmit[0].hooks[0].command, /offer_hook\.py" \|\| :; fi$/);
+    assert.match(hooks.PostToolUse[0].hooks[0].command, /^if \[ -f "\$\{PLUGIN_ROOT:-\$CLAUDE_PLUGIN_ROOT\}\/skills\/qodo-agent-session-review\/scripts\/offer_hook\.py" \]; then .* \|\| :; break; fi; done; fi$/);
+    assert.match(hooks.Stop[0].hooks[0].command, /offer_hook\.py" --stop \|\| :; break; fi; done; fi$/);
+    assert.match(hooks.UserPromptSubmit[0].hooks[0].command, /offer_hook\.py" \|\| :; break; fi; done; fi$/);
     assert.ok(existsSync(join(generated, host, script)), `${host} ships ${script}`);
   }
   const codex = JSON.parse(readFileSync(join(generated, 'codex-packages/qodo-agent-session-review/.codex-plugin/plugin.json'), 'utf8'));
@@ -65,3 +65,21 @@ test('When adapters are generated, then only the Claude Code and Codex review pl
   assert.throws(() => pluginHooksFile({ name: 'x', skills: ['qodo-agent-session-review'],
     hooks: [{ event: 'Stop', skill: 'qodo-agent-session-review', script: 'scripts/missing.py' }] }, root), /missing/);
 });
+
+test('When only python (not python3) is a working Python 3, then the generated hook still runs', (t) => {
+  if (process.platform === 'win32') return t.skip('the POSIX shell launcher is exercised on Linux and macOS; Windows hosts run it through Git Bash');
+  const home = mkdtempSync(join(tmpdir(), 'asr-python-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const real = execFileSync('python3', ['-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' }).trim();
+  const bin = join(home, '.local', 'bin'), plugin = join(home, 'plugin'), script = join(plugin, 'skills/x/scripts/hook.py');
+  mkdirSync(bin, { recursive: true }); mkdirSync(dirname(script), { recursive: true });
+  writeFileSync(join(bin, 'python3'), '#!/bin/sh\nexit 9009\n', { mode: 0o755 }); // like the Windows Store alias
+  writeFileSync(join(bin, 'python'), `#!/bin/sh\nexec "${real}" "$@"\n`, { mode: 0o755 });
+  writeFileSync(script, 'import sys\nprint("ran", sys.stdin.read().strip(), *sys.argv[1:])\n');
+  const { hooks } = JSON.parse(pluginHooksFile({ name: 'x', displayName: 'X', skills: ['x'],
+    hooks: [{ event: 'Stop', script: 'scripts/hook.py', args: ['--stop'] }] }, plugin));
+  const out = execFileSync('sh', ['-c', hooks.Stop[0].hooks[0].command], { encoding: 'utf8', input: 'event',
+    env: { ...process.env, HOME: home, CLAUDE_PLUGIN_ROOT: plugin, PLUGIN_ROOT: '' } });
+  assert.equal(out.trim(), 'ran event --stop');
+});
+
