@@ -97,6 +97,44 @@ def _words(s: str | None) -> int:
     return len(re.findall(r"\S+", s or ""))
 
 
+HSOURCES = ("prompt", "context")   # a human decision came from the coding session's prompt, or from a linked ticket, PRD, spec or doc
+
+
+def _human_decision(x, where: str, files: dict, warn: list[str]) -> dict:
+    """A flow decision's optional checks: `source` {kind: prompt|context, title?, url?, ref?}, `implemented` true|false
+    (false needs `implemented_why`) and `ev`, the changed lines that carry it out ({pr?, path, side, from, to})."""
+    from .decisions import _ev
+    x = dict(x) if isinstance(x, dict) else {}
+    src = x.get("source")
+    if src is not None:
+        if not isinstance(src, dict) or src.get("kind") not in HSOURCES:
+            warn.append(f"{where}: source is {{kind: prompt|context, title?, url?, ref?}}")
+            x.pop("source", None)
+        else:
+            s = {"kind": src["kind"], **{k: str(src[k]).strip()[:240] for k in ("title", "url", "ref") if src.get(k)}}
+            if s.get("url") and not re.match(r"https?://", s["url"]):
+                warn.append(f"{where}: source url must be http(s)")
+                s.pop("url")
+            if s["kind"] == "context" and not (s.get("title") or s.get("url")):
+                warn.append(f"{where}: a context source names its title or url")
+            x["source"] = s
+    if "implemented" in x and not isinstance(x["implemented"], bool):
+        warn.append(f"{where}: implemented is true or false")
+        x.pop("implemented")
+    if x.get("implemented") is False and not str(x.get("implemented_why") or "").strip():
+        warn.append(f"{where}: implemented false needs implemented_why: what the code does instead")
+    if "ev" in x:
+        ok = []
+        for e in x["ev"] if isinstance(x["ev"], list) else []:
+            keys = [e["pr"]] if isinstance(e, dict) and e.get("pr") in files else [k for k, fs in files.items() if isinstance(e, dict) and e.get("path") in fs]
+            if not keys:
+                warn.append(f"{where}: ev path {e.get('path') if isinstance(e, dict) else repr(e)} is not in the changed files")
+                continue
+            ok += [{**g, "pr": keys[0]} for g in _ev(files[keys[0]], keys[0], [e], where, warn, False)]
+        x["ev"] = ok
+    return x
+
+
 def normalize(beats: list[dict], *, where: str, prs: dict[str, dict], sdir: Path) -> tuple[list[dict], list[str]]:
     """Return (clean beats, warnings). Unknown kinds are dropped; soft limits only warn."""
     out, warn = [], []
@@ -256,6 +294,8 @@ def normalize(beats: list[dict], *, where: str, prs: dict[str, dict], sdir: Path
                 if not (x.get("decision") and x.get("why")):
                     warn.append(f"{tag}: decision {j + 1} needs decision and why (and instead: the road not taken)")
                 warn += plain_layer(f"{tag} decision {j + 1}", f"{x.get('decision', '')} {x.get('instead', '')} {x.get('why', '')}", repos)
+            if decs:
+                b["decisions"] = [_human_decision(x, f"{tag}: decision {j + 1}", files, warn) for j, x in enumerate(decs)]
             for j, c in enumerate(b.get("contracts") or []):
                 if not (c.get("contract") and c.get("change") and c.get("affects")):
                     warn.append(f"{tag}: contract {j + 1} needs contract, change and affects (all, new, or who)")
