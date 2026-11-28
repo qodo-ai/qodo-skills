@@ -43,11 +43,13 @@ const wdLow = (l) => (/^[A-Z]{2}|^Qodo/.test(l) ? l : l.charAt(0).toLowerCase() 
 const wdLabels = (rs) => { const ls = [...new Set(rs.map((r) => wdLow(wdF(r.field).label)))]; return ls.length > 2 ? `${ls.slice(0, 2).join(", ")} and ${ls.length - 2} more` : ls.join(" and "); };
 function wdReason(b) {   // the most important reason a widget's data isn't complete, in one phrase: {text, act?}; null when it is
   const w = WD && WD.widgets && WD.widgets[b]; if (!w || w.state === "valid") return null;
-  const bad = wdRows(b).filter((r) => r.state !== "valid" && r.state !== "none" && (!r.optional || r.need)); if (!bad.length) return null;   // none: nothing exists to collect, not an error
+  const bad = wdRows(b).filter((r) => r.state !== "valid" && r.state !== "none" && r.state !== "awaiting_local" && (!r.optional || r.need)); if (!bad.length) return null;   // none: nothing exists to collect; awaiting_local: a branch's empty state (scope.js); neither is an error
   const errs = (r) => wdFails(r.attempts).concat(wdFails((r.fallback_of || {}).attempts)).map((a) => String(a.error || ""));
   const hit = (re) => bad.filter((r) => errs(r).some((e) => re.test(e)));
   const local = bad.filter((r) => wdBranch(r.pr) && /^pr\.(findings|triage)$/.test(r.field));
-  if (local.length) return { text: "no local Qodo review has run on these branches yet", act: "local" };   // the one with an action
+  const failed = local.filter((r) => (r.attempts || []).some((a) => a.via === "local" && !a.ok));   // ran and failed: the error, its reason and the action to run it again
+  if (failed.length) { const q = wdTried(failed[0].attempts); return { text: `the local Qodo review failed${q ? ` (${q})` : ""}`, act: "local" }; }
+  if (local.some((r) => !((C.prs || []).find((p) => p.key === r.pr) || {}).local_review)) return { text: "no local Qodo review has run on these branches yet", act: "local" };   // the one with an action
   let rs = hit(/MT-AUTH-|CLI authentication|not_logged_in|token_expired/i); if (rs.length) return { text: "Qodo isn't signed in on this machine" };
   rs = hit(/permission limited|\b40[13]\b|forbidden|denied/i); if (rs.length) return { text: `Qodo doesn't have permission to read the ${wdLabels(rs)}` };
   rs = hit(/rate.?limit|budget exhausted|time ran out/i); if (rs.length) return { text: `the read limit ran out before the ${wdLabels(rs)}` };

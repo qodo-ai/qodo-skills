@@ -39,6 +39,7 @@ GIT_CASES = (
     'tests.test_branch_scope.BranchScopeTests.test_when_a_branch_is_shown_then_the_page_gets_its_branch_fields_and_parts',
     'tests.test_branch_scope.BranchScopeTests.test_when_the_reviewer_runs_local_reviews_then_the_page_only_says_they_are_queued_for_the_agent',
     'tests.test_branch_scope.BranchScopeTests.test_when_a_local_review_fails_then_its_reason_is_kept_for_the_page',
+    'tests.test_branch_scope.BranchScopeTests.test_when_a_branch_has_no_local_review_then_finding_review_is_an_empty_state_not_an_error',
     'tests.test_branch_scope.BranchScopeTests.test_when_triage_files_are_named_for_a_branch_then_gaps_the_check_and_walkthrough_agree',
 )
 
