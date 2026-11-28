@@ -28,7 +28,8 @@ const WDWHY = [   // a recorded error in words, keeping its code: [pattern, word
 function wdPlain(a) {   // one failed step's reason: words first, the code after
   const e = String(a.error || "failed").replace(/^[\w.-]+\/[\w.-]+:\s*/, "").replace(/;\s*(no retry or fallback|not retried)[^]*$/i, "").trim();
   for (const [re, w, c] of WDWHY) { const m = re.exec(e); if (m) return `${typeof w === "function" ? w(a) : w} (${c(m, e)})`; }
-  return e;
+  const code = /\b([A-Z][A-Z0-9]+(?:-[A-Z0-9]+)+|[a-z0-9]+(?:_[a-z0-9]+)+)\b/.exec(e);   // never the raw message: words, and its code when it has one
+  return `an unexpected error${code ? ` (${code[1]})` : ""}`;
 }
 const wdFails = (as, q) => (as || []).filter((a) => !a.ok && (q === undefined || WDQ.includes(a.via) === q));
 const wdTried = (as) => wdFails(as).map((a) => `${wdVia(a.via)}: ${wdPlain(a)}`).join("; ");
@@ -49,7 +50,7 @@ function wdReason(b) {   // the most important reason a widget's data isn't comp
   rs = hit(/permission limited|\b40[13]\b|forbidden|denied/i); if (rs.length) return { text: `Qodo doesn't have permission to read the ${wdLabels(rs)}` };
   rs = hit(/rate.?limit|budget exhausted|time ran out/i); if (rs.length) return { text: `the read limit ran out before the ${wdLabels(rs)}` };
   rs = hit(/not_applicable/i); if (rs.length && rs.every((r) => wdBranch(r.pr))) return { text: `local branches have no pull request yet, so there are no ${wdLabels(rs)} to read` };
-  rs = bad.filter((r) => r.state === "unavailable"); if (rs.length) { const q = wdQodo(rs[0].attempts) || wdTried(rs[0].attempts); return { text: `the agent couldn't fetch the ${wdLabels(rs)} from Qodo${q ? ` (${q})` : ""}` }; }
+  rs = bad.filter((r) => r.state === "unavailable"); if (rs.length) { const q = (wdQodo(rs[0].attempts) || wdTried(rs[0].attempts)).split("; ")[0]; return { text: `the agent couldn't fetch the ${wdLabels(rs)} from Qodo${q ? ` (${q})` : ""}` }; }
   rs = bad.filter((r) => r.state === "unrecorded" || (r.fallback_of && r.fallback_of.state === "unrecorded")); if (rs.length) return { text: `this package was collected before the ${wdLabels(rs)} ${new Set(rs.map((r) => r.field)).size > 1 ? "were" : "was"} recorded` };   // the verb counts the names, not the PRs
   return { text: `the coding agent hasn't written the ${wdLabels(bad)} yet` };
 }
@@ -62,7 +63,7 @@ function wdNote(b) {   // a hidden mark for wdDecorate: the reason shows on hove
   return wdReason(b) ? `<i class="wd-mark" hidden data-wd="${esc(b)}"></i>` : "";
 }
 const wdTipHtml = (b, r) => `<span class="tipw wd-tipw" tabindex="0" aria-describedby="wdt-${esc(b)}">${WDWARN}<span class="htip wd-htip" role="tooltip" id="wdt-${esc(b)}">`
-  + `Not all data could be collected because ${esc(r.text)}.${r.act && WDACT[r.act] ? `<span class="wd-hint">${WDDONE[r.act] ? "Queued for the agent, will run on its next turn." : `${esc(WDACT[r.act].label)} is in the data warnings, beside Refresh.`}</span>` : ""}</span></span>`;
+  + `Not all data could be collected because ${esc(r.text)}.</span></span>`;   // one line, clamped with an ellipsis
 function wdSrc(b) {   // a value a later step supplied: "Commit statuses via GitHub", and why Qodo couldn't supply it
   const seen = new Set(), why = new Set(); wdRows(b).forEach((r) => { const F = wdF(r.field), first = (F.fill || [])[0];
     if (r.state !== "valid" || !r.supplied_by || !first || !first.via || r.supplied_by === first.via || r.supplied_by === "local_git") return;   // local Git is a branch's own source
@@ -74,7 +75,7 @@ function wdSrc(b) {   // a value a later step supplied: "Commit statuses via Git
 const WDBELL = '<svg class="sico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>';
 const wdList = () => WD ? LAYOUT.pages.flatMap((p) => p.widgets.filter((b, i, a) => a.indexOf(b) === i).map((b) => [b, p, wdReason(b)])).filter((x, i, a) => x[2] && a.findIndex((y) => y[0] === x[0]) === i) : [];   // one per widget, on the first page that holds it
 function wdBellHtml() {
-  const L = wdList(), rows = L.map(([b, p, r]) => `<a class="hsrow wdn-r" role="menuitem" href="#blk-${esc(b)}" data-wdgo="${esc(b)}" data-wdpg="${esc(p.id)}">${WDWARN}<span><b>${esc(wname(b, p))}</b><em>Not all data could be collected because ${esc(r.text)}.</em></span></a>`).join("");
+  const L = wdList(), rows = L.map(([b, p, r]) => `<a class="hsrow wdn-r" role="menuitem" href="#blk-${esc(b)}" data-wdgo="${esc(b)}" data-wdpg="${esc(p.id)}">${WDWARN}<span><b>${esc(wname(b, p))}</b><em title="${esc(r.text)}">${esc(r.text.charAt(0).toUpperCase() + r.text.slice(1))}</em></span></a>`).join("");
   const acts = [...new Set(L.map((x) => x[2].act).filter(Boolean))].map(wdActHtml).filter(Boolean).join("");
   return `<button type="button" class="hbtn wdn-b" aria-haspopup="menu" aria-expanded="false" aria-label="Data warnings: ${L.length}" title="Data warnings">${WDBELL}${L.length ? `<i class="wdn-c">${L.length}</i>` : ""}</button>`
     + `<div class="sh-m wdn-m" role="menu" aria-label="Data warnings" hidden><p class="vw-h">Data warnings</p>${rows || `<p class="wdn-none">All widget data was collected.</p>`}${acts ? `<div class="wdn-a">${acts}</div>` : ""}</div>`;
@@ -83,7 +84,7 @@ let wdT = 0;
 function wdDecorate() {   // after any redraw: the bell beside Refresh, and the icon on each incomplete widget's title
   wdT = 0; if (!WD) return;
   const rf = document.querySelector(".hact .rfw"); let bell = document.getElementById("wdn");
-  if (rf && (!bell || bell.nextElementSibling !== rf)) { if (bell) bell.remove(); bell = document.createElement("div"); bell.id = "wdn"; bell.className = "vw wdn"; rf.before(bell); }
+  if (rf && (!bell || bell.previousElementSibling !== rf)) { if (bell) bell.remove(); bell = document.createElement("div"); bell.id = "wdn"; bell.className = "vw wdn"; rf.after(bell); }   // the header's last item, after Refresh
   if (bell) { const m = bell.querySelector(".wdn-m"), open = !!m && !m.hidden, h = wdBellHtml();   // the list follows the PR filter; an open list stays open
     if (bell.dataset.h !== h) { bell.dataset.h = h; bell.innerHTML = h; if (open) { bell.querySelector(".wdn-m").hidden = false; bell.querySelector(".wdn-b").setAttribute("aria-expanded", "true"); } } }
   document.querySelectorAll(".wd-mark[data-wd]").forEach((n) => { const box = n.closest(".rpart, .rd-w, .wfm-c, .wtabs-w"), h = box && box.querySelector("h2"), r = wdReason(n.dataset.wd);
