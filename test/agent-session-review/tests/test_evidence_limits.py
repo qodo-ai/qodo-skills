@@ -97,25 +97,13 @@ class EvidenceLimitsTests(unittest.TestCase):
         self.assertFalse(local_access.redeem_invite(ask(old)))   # expired
         self.assertFalse(local_access.redeem_invite(ask('')))
 
-    def test_other_styles_keep_an_evidence_limits_block(self):
-        from cockpit.styles import limits_block
-        html = limits_block({'prs': [{'key': 'o/a#1', 'recorded': True, 'sections': [{'name': 'files', 'status': 'partial', 'complete': False}], 'files_list_complete': False,
-                                      'files_missing': 0, 'files': 3, 'files_open': ['a.py'], 'files_unrecorded': 0, 'overlaps': [], 'qodo_error': ''},
-                                     {'key': 'o/b#2', 'recorded': False}]})
-        self.assertIn('<summary', html); self.assertIn('Fetch requests', html)
-        self.assertIn('<span title="files: partial">files</span> wasn\'t read in full.', html)   # the raw section and status in a tooltip
-        self.assertIn('The full patch was confirmed for 2 of 3 changed files.', html); self.assertNotIn('changed-file list', html)   # the list gap folds into the files section
-        self.assertIn('collected before reads recorded whether they were complete', html)
-        old = limits_block({'prs': [{'key': 'o/c#3', 'recorded': False, 'overlaps': ['o/d#4 touches a.py'], 'qodo_error': 'findings read timed out'}]})
-        self.assertIn('Use Refresh to read it again.</li><li>Couldn\'t read overlapping work: o/d#4 touches a.py</li><li>Couldn\'t read Qodo\'s findings: findings read timed out</li>', old)   # failures still show without records
+    def test_a_read_failure_warns_in_the_work_package_dialog(self):
         source = (util.ROOT / 'app/styles/evidence.js').read_text()
         self.assertIn('none of its reads can be confirmed complete.</p>${fails}', source)   # and in the Work Package dialog
         stubs = "const KIT={host:{limits:{prs:[{key:'o/c#3',recorded:false,sections:[],overlaps:[],qodo_error:'timed out'}]}}},esc=String,strip=String,pl=(n,w)=>n+' '+w+(n===1?'':'s');"
         out = subprocess.run(['node', '-e', SCRIPT], input=json.dumps({'code': stubs + source.split('document.addEventListener')[0] + 'result=[evState(EVL.prs[0]),evSummary()[0]];'}), capture_output=True, text=True)
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertEqual(json.loads(out.stdout), [['warn', 'Not recorded · 1 read warning'], 'warn'])   # a read failure warns even without records
-        styles = (util.ROOT / 'cockpit/styles.py').read_text()
-        self.assertIn("if '{{PACKAGE_SCRIPT}}' not in (STYLES_DIR / meta['template']).read_text():", styles)   # Work Package shows them in its refresh details instead
 
     def test_saving_a_setting_keeps_keys_from_a_newer_runtime(self):
         import tempfile

@@ -3,7 +3,6 @@ import base64
 import copy
 import json
 import os
-from html.parser import HTMLParser
 from pathlib import Path
 import re
 import tempfile
@@ -205,25 +204,6 @@ class ProductQualityContractTests(unittest.TestCase):
             scores[severity] = max(b['score'] for b in plan['blocks'])
         self.assertGreaterEqual(scores['critical'], scores['high'])
 
-    def test_guided_screenshot_urls_cannot_create_html_attributes(self):
-        source = (util.ROOT / 'app/styles/guided.html').read_text()
-        renderer = source[source.index('function screenProduct()'):source.index('function codeBehind(')]
-        kit = (util.ROOT / 'app/styles/kit.js').read_text()
-        escape = next(line.strip() for line in kit.splitlines() if line.strip().startswith('const esc ='))
-        url = 'https://example.test/image"onerror="marker()'
-        html = self.scope.node(escape + '\nconst md=esc,codeBehind=()=>[];\n' + renderer + ';result=screenProduct();',
-                               {'MEDIA': [{'src': url, 'title': 'Evidence', 'caption': ''}], 'S': {'shot': 0}})
-        images = []
-        class ParseImages(HTMLParser):
-            def handle_starttag(self, tag, attrs):
-                if tag == 'img':
-                    images.append(dict(attrs))
-        ParseImages().feed(html)
-        self.assertEqual(len(images), 2)
-        for image in images:
-            self.assertEqual(set(image), {'src', 'alt'})
-            self.assertEqual(image['src'], url)
-
     def test_full_app_export_embeds_only_referenced_contained_media_and_supports_nested_video(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -253,25 +233,12 @@ class ProductQualityContractTests(unittest.TestCase):
             (sd / 'review-data.json').write_text(json.dumps(data))
             with mock.patch.object(export, 'session_config', return_value=cfg):
                 out = export.export(sd, root / 'shared.html', style='cockpit')
-                written = []
-                export.export(sd, root / 'all-styles.html', style='package', with_styles=True, written=written)
-            app_copy = next(path for path in written if path.name.endswith('-cockpit.html'))
             html = out.read_text()
-            copied = json.loads(re.search(r'window\.__COCKPIT__ = (.*?);</script>', app_copy.read_text(), re.S).group(1))
-            self.assertEqual(set(copied['media']), {'shots/after.png', 'shots/before.png', 'clip.mp4'})
             payload = json.loads(re.search(r'window\.__COCKPIT__ = (.*?);</script>', html, re.S).group(1))
             self.assertEqual(set(payload['media']), {'shots/after.png', 'shots/before.png', 'clip.mp4'})
             self.assertEqual(base64.b64decode(payload['media']['shots/after.png'].split(',', 1)[1]), b'image-content')
             self.assertEqual(base64.b64decode(payload['media']['clip.mp4'].split(',', 1)[1]), b'video-content')
             self.assertEqual(base64.b64decode(payload['media']['shots/before.png'].split(',', 1)[1]), b'before-content')
-            onepage = next(path for path in written if path.name.endswith('-onepage.html')).read_text()
-            story = json.loads(re.search(r'<script[^>]*class="case-data"[^>]*>(.*?)</script>', onepage, re.S).group(1))
-            self.assertEqual({m['file'] for m in story['media']}, {'shots/after.png', 'shots/before.png', 'clip.mp4',
-                                                                  'https://example.test/remote.png'})
-            for name in ('shots/after.png', 'shots/before.png', 'clip.mp4'):
-                media = next(m for m in story['media'] if m['file'] == name)
-                self.assertEqual(media['src'], payload['media'][name])
             for secret in (b'PRIVATE-UNREFERENCED', b'PRIVATE-OUTSIDE'):
                 self.assertNotIn(base64.b64encode(secret).decode(), html)
                 self.assertNotIn(secret.decode(), html)
-                self.assertNotIn(base64.b64encode(secret).decode(), onepage)

@@ -9,7 +9,6 @@ finish   distill a session into memory (same as the app's Finish button)
 plan     print the review plan (must read / skim / skip with reasons); --json for other tools
 refresh  re-collect a session's PRs (new commits, comments), keep notes, re-apply its enrich.json
 export   write one self-contained HTML file of a session to share (no server needed)
-styles   list the review styles (--style for review, serve and export)
 dream    consolidate memory
 validate check OKF conformance
 """
@@ -23,10 +22,10 @@ import os
 import secrets
 import sys
 
-from .styles import STYLES, names as style_names
+from .styles import cli_style
 from .util import SESSIONS, load_config, mem_path, memory_on, write_json
 
-STYLE_HELP = "how the review reads: " + ", ".join(style_names()) + " (default: package)"
+STYLE_HELP = "kept for old commands: the review always opens Work Package (an old style's name says so)"
 
 
 def _session_dir(name: str | None):
@@ -44,14 +43,6 @@ def _session_dir(name: str | None):
     if not (d / "review-data.json").exists():
         sys.exit(f"Session {name} not found.")
     return d
-
-
-def _warn_missing(sdir, style):
-    from .styles import missing_content, require, saved_style
-    from .util import session_config
-    msg = missing_content(require(style or saved_style(session_config(sdir))), json.loads((sdir / "review-data.json").read_text()))
-    if msg:
-        print("note:", msg, file=sys.stderr)
 
 
 def _target(spec: str, path: str | None, line: int | None) -> dict:
@@ -73,7 +64,7 @@ def main(argv=None):
     r.add_argument("--no-open", action="store_true"); r.add_argument("--collect-only", action="store_true")
     r.add_argument("--new", action="store_true", help="collect a separate work package even when a saved one shares these PRs")
     r.add_argument("--into", metavar="SESSION", help="change that saved package's scope to exactly these PRs (adding and removing PRs) and refresh it")
-    r.add_argument("--style", choices=style_names(), help=STYLE_HELP)
+    r.add_argument("--style", help=STYLE_HELP)
     r.add_argument("--local", action="append", metavar="CHECKOUT", help="Pre-PR: review this checkout's feature branch against its base (repeatable, one per repo)")
     r.add_argument("--branch", help="with one --local: the branch (default: the one checked out)")
     r.add_argument("--base", help="with one --local: the base to compare with (default: origin's default branch)")
@@ -81,7 +72,7 @@ def main(argv=None):
     sub.add_parser("packages", help="the saved work packages as JSON (id, title, PRs, created), newest first")
     g = sub.add_parser("gaps", help="the default layout's widgets that are still empty, and what fills each one"); g.add_argument("--session"); g.add_argument("--json", action="store_true")
     s = sub.add_parser("serve"); s.add_argument("--session"); s.add_argument("--port", type=int); s.add_argument("--no-open", action="store_true")
-    s.add_argument("--style", choices=style_names(), help=STYLE_HELP)
+    s.add_argument("--style", help=STYLE_HELP)
     s.add_argument("--invite", action="store_true", help="print a one-time sign-in link for the agent's integrated browser instead of opening the default browser")
 
     e = sub.add_parser("enrich"); e.add_argument("file"); e.add_argument("--session")
@@ -109,8 +100,7 @@ def main(argv=None):
     x = sub.add_parser("export"); x.add_argument("--session"); x.add_argument("--out")
     x.add_argument("--title", help="page name, e.g. 'Repo Access Filtering Review'")
     x.add_argument("--fragment", action="store_true", help="no html/head/body skeleton (for Claude Artifacts)")
-    x.add_argument("--style", choices=style_names(), help=STYLE_HELP)
-    x.add_argument("--with-styles", action="store_true", help="also write every other ready style next to it, linked from the style switcher")
+    x.add_argument("--style", help=STYLE_HELP)
     wk = sub.add_parser("walkthrough", help="the Work Package's Execution paths, Code changes and Finding review pages: check builder.json and triage pages, copy them into the session")
     wk.add_argument("--session"); wk.add_argument("--builder", help="builder.json (files, parts and flows)")
     wk.add_argument("--triage-dir", help="a folder of triage-<n>.html, triage-<n>.json and findings-<n>.json")
@@ -122,9 +112,9 @@ def main(argv=None):
     la.add_argument("--dir", help="the author's checkout, for its repo, branch and commit (default: here, unless here is Agent Session Review)")
     la.add_argument("--repo"); la.add_argument("--branch"); la.add_argument("--commit")
     lsub.add_parser("list", help="the local reviews kept, newest last")
-    sub.add_parser("dream"); sub.add_parser("validate"); sub.add_parser("styles"); sub.add_parser("memory")
+    sub.add_parser("dream"); sub.add_parser("validate"); sub.add_parser("memory")
     sub.add_parser("home", help="where your reviews, memory and config live")
-    st = sub.add_parser("style", help="your own review styles: recipes Focus draws, and the requests readers typed")
+    st = sub.add_parser("style", help="your own review styles: saved recipes, and the requests readers typed")
     ssub = st.add_subparsers(dest="scmd", required=True)
     ssub.add_parser("list", help="saved recipes")
     sr = ssub.add_parser("requests", help="what readers asked for in Describe it"); sr.add_argument("--all", action="store_true")
@@ -196,7 +186,7 @@ def main(argv=None):
             sys.exit("Give PR refs, --local <checkout> for a local branch, or --demo.")
         print(f"Collected session {session} -> {sdir / 'review-data.json'}")
         if not a.collect_only:
-            serve(sdir, a.port, not a.no_open, a.style)
+            serve(sdir, a.port, not a.no_open, cli_style(a.style))
     elif a.cmd == "gaps":
         from .gaps import gaps, unavailable
         sd = _session_dir(a.session)
@@ -216,8 +206,7 @@ def main(argv=None):
     elif a.cmd == "serve":
         from .server import serve
         sdir = _session_dir(a.session)
-        _warn_missing(sdir, a.style)
-        serve(sdir, a.port, not a.no_open and not a.invite, a.style, invite=a.invite)
+        serve(sdir, a.port, not a.no_open and not a.invite, cli_style(a.style), invite=a.invite)
     elif a.cmd == "style":
         from . import recipes as R
         if a.scmd == "list":
@@ -235,9 +224,6 @@ def main(argv=None):
             except ValueError as e:
                 sys.exit(f"style: {e}")
             print(json.dumps({"saved": clean, "notes": notes}, indent=2))
-    elif a.cmd == "styles":
-        for k, v in STYLES.items():
-            print(f"{k:9} {'ready  ' if v['ready'] else 'planned'}  {v['what']}")
     elif a.cmd == "enrich":
         from .enrich import enrich
         from .util import HOME
@@ -307,13 +293,8 @@ def main(argv=None):
     elif a.cmd == "export":
         from .export import export
         sdir = _session_dir(a.session)
-        _warn_missing(sdir, a.style)
-        more = []
-        out = export(sdir, Path(a.out) if a.out else None, fragment=a.fragment, title=a.title, style=a.style,
-                     with_styles=a.with_styles, written=more)
+        out = export(sdir, Path(a.out) if a.out else None, fragment=a.fragment, title=a.title, style=cli_style(a.style))
         print(f"Shared snapshot: {out} ({out.stat().st_size // 1024} KB)")
-        for f in more:
-            print(f"  with: {f} ({f.stat().st_size // 1024} KB)")
     elif a.cmd == "walkthrough":
         from .walkthrough import attach, check_files
         sdir = _session_dir(a.session)

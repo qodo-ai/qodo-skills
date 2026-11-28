@@ -20,7 +20,7 @@ class BriefTodayTests(unittest.TestCase):
         return json.loads(result.stdout)
 
     def test_today_is_its_own_part_in_every_style(self):
-        for name in ('package.js', 'focus.html'):
+        for name in ('package.js',):
             with self.subTest(style=name):
                 src = (util.ROOT / 'app/styles' / name).read_text()
                 code = f"const BRIEF={{paragraphs:{PARAS}}};" + cut(src, 'const BKIND = ', 'const CLAUDE_RAYS' if name == 'package.js' else 'function heroHtml') + 'result=briefParts();'
@@ -29,7 +29,7 @@ class BriefTodayTests(unittest.TestCase):
                 self.assertIn('["today", "Today"]', src)   # and the hero has a Today tab
 
     def test_a_canonical_label_wins_over_its_brackets(self):
-        for name in ('package.js', 'focus.html'):
+        for name in ('package.js',):
             with self.subTest(style=name):
                 src = (util.ROOT / 'app/styles' / name).read_text()
                 code = cut(src, 'const BKIND = ', 'function briefParts')
@@ -37,7 +37,7 @@ class BriefTodayTests(unittest.TestCase):
                 self.assertEqual(kinds, ['why', 'how', 'today', 'today', 'what'])
 
     def test_the_flow_brief_shows_today_in_every_style(self):
-        for name in ('package.js', 'focus.html'):
+        for name in ('package.js',):
             with self.subTest(style=name):
                 src = (util.ROOT / 'app/styles' / name).read_text()
                 merged = src[src.index('function heroMerged()'):]

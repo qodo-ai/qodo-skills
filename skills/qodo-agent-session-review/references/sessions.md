@@ -5,8 +5,7 @@ against `<session-review> <command> --help` for the bundled snapshot.
 
 | Action | Command |
 |---|---|
-| List styles | `<session-review> styles` |
-| Resume browser | `<session-review> serve --session <id> [--style package]` |
+| Resume browser | `<session-review> serve --session <id>` |
 | Save a reviewer note | `<session-review> note --session <id> --pr owner/repo#12 'text'` |
 | Save a local mark | `<session-review> mark --session <id> --pr owner/repo#12 '👍'` |
 | Refresh source, retaining local events | `<session-review> refresh --session <id>` |

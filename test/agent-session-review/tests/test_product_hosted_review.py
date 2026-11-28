@@ -220,7 +220,7 @@ class ProductHostedReviewTests(unittest.TestCase):
                 public=view.view_data(sd)
                 self.assertEqual(public['impact'][0]['risk'],'unknown')
                 self.assertEqual(public['risk']['level'],'unknown')
-                for relative in ('app/styles/package.js','app/styles/focus.html'):
+                for relative in ('app/styles/package.js',):
                     source=(util.ROOT/relative).read_text()
                     def function(name):
                         start=source.index('function '+name+'(')

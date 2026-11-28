@@ -1,5 +1,5 @@
-"""Your own review styles: a recipe says which of Focus's blocks to show, in which tabs (or on one page), how
-dense, in which accent, and what opens first. Focus draws any recipe, so a style needs no code of its own.
+"""Your own review styles: a recipe says which blocks to show, in which tabs (or on one page), how dense, in which
+accent, and what opens first. The Work Package page's "Create your style" (#create) draws any recipe.
 
 Recipes live in the data home (`<home>/my-styles/<id>.json`), never in the code, so an update keeps them. A
 request is what a reader typed in the page's "Describe it" box while the page was served: Claude Code turns it
@@ -15,7 +15,7 @@ from .util import HOME, now_iso
 DIR = HOME / "my-styles"
 REQUESTS = DIR / "requests"
 
-# Focus's blocks, the parts a recipe arranges. Kept in step with BLOCKS in app/styles/focus.html.
+# the blocks a recipe arranges (BLOCKS in app/styles/package.js draws them)
 BLOCKS = {
     "brief": "The title and the brief: One line, Why, What, How",
     "flow": "How it works: plain answers, then one request followed hop by hop with what each hop carries",
@@ -38,7 +38,7 @@ BLOCKS = {
 LABELS = {"brief": "Brief", "flow": "How it works", "plan": "Reading plan", "risk": "Merge Risk", "impact": "Merge danger", "starts": "Start here", "scope": "Scope", "contracts": "Contracts",
           "other": "Other work", "prs": "Pull requests", "stories": "Stories", "arch": "Architecture", "changes": "Changes",
           "findings": "Quality", "walk": "Review walkthrough", "review": "Your review", "system": "System"}   # a tab with no name takes its first block's
-# Work Package's own blocks (app/styles/package.html): a recipe may name them; Focus skips what it can't draw
+# Work Package's own blocks (app/styles/package.html): a recipe may name them too
 PACKAGE_BLOCKS = {"verdict": "Verdict: the bottom line, whether the package is ready to merge, and what still blocks it",
                   "prstable": "Package table: a row per repo that opens to a row per PR, with merge, open findings, CI and lines",
                   "assets": "Product assets: links to the feature's PRD, tickets, overview deck and prototype",
@@ -71,7 +71,7 @@ def slug(name: str) -> str:
 
 
 def validate(recipe) -> tuple[dict, list[str]]:
-    """The recipe as Focus will draw it, and what had to change. Raises ValueError when nothing usable is left."""
+    """The recipe as the page will draw it, and what had to change. Raises ValueError when nothing usable is left."""
     if not isinstance(recipe, dict):
         raise ValueError("a recipe is a JSON object")
     notes: list[str] = []
