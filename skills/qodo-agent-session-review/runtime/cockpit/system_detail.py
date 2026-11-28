@@ -8,18 +8,21 @@ boundary may name the Agent decision behind it (`agent_decision: "<pr key>|<deci
 decision's status, so an unplanned one or a deviation stands out as a change nobody asked for.
 
 All fields are optional: a package written before them renders as it did.
-  contract.data: {fields: [{field, column, ref}], queries: [{op, target, text, runs, ref}], cache: [{where, key?, ttl?,
+  contract.data: {fields: [{field, column, ref}], queries: [{op, target, text, runs, part?, ref}], cache: [{where, key?, ttl?,
                   invalidated?, ref}], unknown: [{what, why}]}
-  flows[].steps[]: + pr?, ref?, moves?, cost?
-  costs: [{id, title, kind, count, per?, cached?, contracts?, refs, why?, agent_decision?}]
+  components[]: + part?
+  flows[].steps[]: + pr?, ref?, moves?, cost?, part?
+  costs: [{id, title, kind, count, per?, cached?, part?, contracts?, refs, why?, agent_decision?}]
   boundaries: [{id, name, rule, holds, parts?, contracts?, refs, why?, agent_decision?}]
   unknown: [{what, why}]
-An absent list is "not checked"; an empty one is "checked, none found".
+An absent list is "not checked"; an empty one is "checked, none found". `part` is the kind of part the page draws an
+icon for (PARTS); without it the page infers one only where the data is certain, and otherwise draws a neutral icon.
 """
 from __future__ import annotations
 
 import re
 
+PARTS = ("ui", "endpoint", "service", "queue", "table", "cache", "external", "job", "package")
 OPS = ("read", "write", "call")
 RUNS = ("once", "per request", "per item", "per page", "per event", "startup", "background")
 COST_KINDS = ("n_plus_one", "fan_out", "repeated_read", "chain", "unbounded", "sync_call")
@@ -43,6 +46,16 @@ def _unknown(raw, where: str, warn: list) -> list[dict]:
         else:
             warn.append(f"{where}.unknown[{i}]: needs what and why")
     return out[:12]
+
+
+def _part(x: dict, where: str, warn: list) -> dict:
+    """`{part}` when the entry names one of PARTS; nothing otherwise, so the page never shows a guessed kind as given."""
+    if not x.get("part"):
+        return {}
+    if x["part"] in PARTS:
+        return {"part": x["part"]}
+    warn.append(f"{where}: part is one of {', '.join(PARTS)}; drawn as not given")
+    return {}
 
 
 def _decision(v, prs: dict, where: str, warn: list) -> str | None:
@@ -99,7 +112,7 @@ class Norm:
             if x.get("runs") and x["runs"] not in RUNS:
                 warn.append(f"{w}: runs is one of {', '.join(RUNS)}")
             return {"op": x["op"] if x.get("op") in OPS else "read", "target": _s(x["target"], 160), "text": _s(x.get("text"), 600),
-                    **({"runs": x["runs"]} if x.get("runs") in RUNS else {})}
+                    **({"runs": x["runs"]} if x.get("runs") in RUNS else {}), **_part(x, w, warn)}
 
         def cache(x, w):
             if not x.get("where"):
@@ -129,6 +142,7 @@ class Norm:
                     out["pr"] = r["pr"]
         if s.get("moves"):
             out["moves"] = _s(s["moves"], 300)
+        out.update(_part(s, where, warn))
         if s.get("cost"):
             if _id(s["cost"]) in cost_ids:
                 out["cost"] = _id(s["cost"])
@@ -157,7 +171,7 @@ class Norm:
             out.append({"id": cid, "title": _s(c["title"], 200), "kind": c["kind"] if c.get("kind") in COST_KINDS else "chain",
                         "count": _s(c.get("count"), 200), "refs": refs, "contracts": [_id(x) for x in c.get("contracts") or [] if _id(x) in contracts],
                         **({"per": _s(c["per"], 80)} if c.get("per") else {}), **({"why": _s(c["why"], 600)} if c.get("why") else {}),
-                        **({"cached": c["cached"]} if isinstance(c.get("cached"), bool) else {}),
+                        **({"cached": c["cached"]} if isinstance(c.get("cached"), bool) else {}), **_part(c, f"{where}.{cid}", warn),
                         **({"agent_decision": d} if (d := _decision(c.get("agent_decision"), self.prs, f"{where}.{cid}", warn)) else {})})
         return out[:20]
 
@@ -184,10 +198,18 @@ class Norm:
         return out[:20]
 
 
-def normalize(raw: dict, prs: dict, ref, budget, comps: set, cons: list, raw_cons: list, warn: list) -> dict:
-    """The new parts of `system`, added to the checked contracts in place; returns the package-level keys."""
+def normalize(raw: dict, prs: dict, ref, budget, comps: list, cons: list, raw_cons: list, warn: list) -> dict:
+    """The new parts of `system`, added to the checked components and contracts in place; returns the package-level keys."""
+    from .system import COMPONENT_KINDS
     n = Norm(prs, ref, budget)
     known = {c["id"] for c in cons}
+    raw_comps = {_s(c.get("id"), 60): c for c in raw.get("components") or [] if isinstance(c, dict)}
+    for c in comps:
+        rc = raw_comps.get(c["id"]) or {}
+        c.update(_part(rc, f"system.components.{c['id']}", warn))
+        if "part" not in c and rc.get("kind") not in COMPONENT_KINDS:   # its kind was read as service: the page mustn't draw that as given
+            c["part"] = "unknown"
+    comps = {c["id"] for c in comps}
     by_id = {_id(c.get("id")): c for c in raw_cons if isinstance(c, dict) and c.get("id")}
     for c in cons:
         rc = by_id.get(c["id"]) or {}

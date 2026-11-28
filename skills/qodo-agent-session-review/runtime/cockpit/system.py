@@ -313,7 +313,7 @@ def _normalize(raw, data: dict, fetch: bool = True) -> tuple[dict | None, list[s
             warn.append(f"system.{c['id']}.depends: unknown contracts {', '.join(bad)}")
         c["depends"] = [d for d in c["depends"] if d in known]
     from .system_detail import Norm, normalize as normalize_detail   # fields, queries, cache, costs, boundaries, unknowns
-    extra = normalize_detail(raw, prs, _ref, budget, ids, cons, raw.get("contracts") or [], warn)
+    extra = normalize_detail(raw, prs, _ref, budget, comps, cons, raw.get("contracts") or [], warn)
     steps_of, cost_ids = Norm(prs, _ref, budget), {c["id"] for c in extra.get("costs") or []}
     flows = []
     for i, f in enumerate(raw.get("flows") or [], 1):

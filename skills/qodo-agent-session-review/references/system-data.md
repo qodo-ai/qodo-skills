@@ -74,6 +74,21 @@ Agent decision (the PR's `decisions`) that made the change. The page reads that 
 a link to the decision. So write the decision first, with its changed-line evidence, then link it
 here. Never mark an item unasked by hand.
 
+## Part icons
+
+The page draws one fixed icon for each kind of part, everywhere it draws one: map nodes, lane steps,
+cost rows, the components named by boundaries, and the per-contract table. Its legend lists only
+the kinds the package uses. Set `part` on components, flow steps, queries and costs to one of `ui`,
+`endpoint`, `service`, `queue`, `table`, `cache`, `external`, `job` or `package`.
+
+Without `part`, the page infers the kind only where the data is certain:
+- a component's `kind`;
+- a step's component or contract;
+- a cost's first contract;
+- a `table.column` field.
+
+Anything else gets a neutral "kind not given" icon. So set `part` wherever you know it.
+
 ## Couldn't establish
 
 Top-level `system.unknown: [{what, why}]` lists the package-level questions you couldn't answer,
