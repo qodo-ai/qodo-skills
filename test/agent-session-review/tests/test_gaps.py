@@ -39,7 +39,7 @@ class GapsTests(unittest.TestCase):
 
     def test_a_filled_review_has_no_gaps(self):
         prs = [{**p, 'decisions': [{'text': 'x'}], 'layers': [{'title': 'x'}]} for p in PRS]
-        data = {'prs': prs, 'system': {'contracts': [{}]}, 'impact': [{'factors': {'radius': {'level': 'low'}}}],
+        data = {'prs': prs, 'system': {'contracts': [{'data': {'fields': [1]}}], 'flows': [1], 'costs': [1], 'boundaries': [1]}, 'impact': [{'factors': {'radius': {'level': 'low'}}}],
                 'story': [{'kind': 'brief', 'assets': [{'kind': 'prd', 'url': 'https://x'}]},
                           {'kind': 'flow', 'answers': [{'q': 'q', 'a': 'a'}], 'decisions': [{}], 'contracts': [{}]}]}
         with tempfile.TemporaryDirectory() as tmp:
