@@ -25,6 +25,24 @@ class LegacyStylesRemovedTests(unittest.TestCase):
         self.assertIn('sec("Layouts", "Ready-made ways to lay out a review", LGAL)', gal)   # the Marketplace's layouts replace them
         self.assertNotIn("Review styles", gal)
 
+    def test_layouts_named_after_old_styles_are_work_package_layouts(self):
+        import json, subprocess
+        s = (util.ROOT / "app/styles/package.js").read_text()
+        lgal = s[s.index("const LGAL = [") + 13:s.index("];", s.index("const LGAL = [")) + 1]
+        wstart = s.index("{", s.index("const WIDGETS = {"))
+        code = ("const VIEWDEF={},LDEF=()=>({pages:[],dividers:[]});const LGAL=" + lgal + ";const src=require('fs').readFileSync(0,'utf8');"
+                "let d=0,j=0;for(;j<src.length;j++){if(src[j]=='{')d++;else if(src[j]=='}'&&!--d)break;}"
+                "const known=new Set([...src.slice(1,j).matchAll(/^\\s{2}(\\w+):/gm)].map(m=>m[1]));"
+                "process.stdout.write(JSON.stringify(LGAL.slice(1).map(g=>({id:g.id,text:JSON.stringify(g),miss:g.pages.flatMap(p=>p.widgets).filter(w=>!known.has(w))}))))")
+        out = subprocess.run(["node", "-e", code], input=s[wstart:], capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        layouts = {g["id"]: g for g in json.loads(out.stdout)}
+        for name in GONE:
+            if name in layouts:   # a layout of Work Package widgets: every widget exists, and nothing names or links to the old style
+                self.assertEqual(layouts[name]["miss"], [], name)
+                self.assertNotRegex(layouts[name]["text"], r"(?i)\bstyle\b|/s/|\.html", name)
+        self.assertTrue({"focus", "verdict", "guided", "behavior", "console"} <= set(layouts))
+
     def test_a_saved_older_style_opens_work_package(self):
         self.assertEqual(DEFAULT, "package")
         for saved in ({"style": "focus"}, {"style": "cockpit"}, {"style": "Guided"}, {}):
