@@ -84,6 +84,9 @@ class WidgetDataViewTests(unittest.TestCase):
         tip = self.run_js("wdTipHtml('verdict', wdReason('verdict'))", wd=wd, act=True)
         self.assertIn(">No local Qodo review has run on these branches yet.</span>", tip); self.assertNotIn("<button", tip); self.assertNotIn("wd-hint", tip)   # one line, no button: that's in the bell
         queued = self.run_js("(WDDONE.local = true, wdActHtml('local'))", act=True)
+        css = (util.ROOT / "app/styles/package.html").read_text()
+        self.assertIn(".btn .chip.act-st{background:var(--sunk); color:var(--ink); border-color:var(--line-strong)}", css)   # legible in light theme too, on a plain or primary button
+        self.assertEqual(self.run_js("wdPlain({via:'codebase'})"), "an unexpected error")   # nothing recorded at all
         self.assertEqual(queued, '<button type="button" class="btn sm" disabled title="Queued for the agent, will run on its next turn">Run local reviews <span class="chip act-st">Queued</span></button>')   # a chip on the button, as scope.js's; no sentence
         self.assertIn('<button type="button" class="btn sm" data-wdact="local">Run local reviews</button>', self.run_js("wdActHtml('local')", act=True))
 
@@ -104,7 +107,9 @@ class WidgetDataViewTests(unittest.TestCase):
     def test_raw_read_errors_read_as_words_with_their_code(self):
         cases = {"codebase/read-review-data: MT-VALIDATION (exit 1)": "Qodo rejected the request (MT-VALIDATION, exit 1)",
                  "codebase/read-review-data: unreadable response (exit 2)": "Qodo returned something the agent couldn't read (exit 2)",
-                 "read unavailable": "Qodo doesn't offer this read for this repository (unavailable)", "something new happened": "an unexpected error", "remote terminal_state=failed: {\"error\":\"a long raw story\"}": "an unexpected error (terminal_state)",
+                 "read unavailable": "Qodo doesn't offer this read for this repository (unavailable)", "Qodo's review isn't complete at the PR's head": "Qodo's review isn't complete at the PR's head",   # a reason recorded in words, as written
+                 "The Qodo CLI here has no saved-risk read.": "the Qodo CLI here has no saved-risk read",
+                 "Traceback (most recent call last): boom": "an unexpected error", "remote terminal_state=failed: {\"error\":\"a long raw story\"}": "an unexpected error (terminal_state)",
                  "review failed: a2a_passthrough_failed: remote terminal_state=failed: {\"error\":\"'o/web' isn't connected to this Qodo workspace, so Qodo has no access": "repository not connected to Qodo (repo_not_connected)",
                  "review failed: repo_not_connected": "repository not connected to Qodo (repo_not_connected)",
                  "review failed: a2a_passthrough_failed: remote terminal_state=failed: {\"error\":\"'o/web-room' isn't con\u2026": "repository not connected to Qodo (repo_not_connected)",   # cut at 120 characters: the specific cause still wins
