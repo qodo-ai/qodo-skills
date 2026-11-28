@@ -28,7 +28,9 @@ const WDWHY = [   // a recorded error in words, keeping its code: [pattern, word
 function wdPlain(a) {   // one failed step's reason: words first, the code after
   const e = String(a.error || "failed").replace(/^[\w.-]+\/[\w.-]+:\s*/, "").replace(/;\s*(no retry or fallback|not retried)[^]*$/i, "").trim();
   for (const [re, w, c] of WDWHY) { const m = re.exec(e); if (m) return `${typeof w === "function" ? w(a) : w} (${c(m, e)})`; }
-  const code = /\b([A-Z][A-Z0-9]+(?:-[A-Z0-9]+)+|[a-z0-9]+(?:_[a-z0-9]+)+)\b/.exec(e);   // never the raw message: words, and its code when it has one
+  const said = e.replace(/\s+/g, " ").replace(/[.\s]+$/, "");   // a reason recorded in words ("Qodo's review isn't complete at the PR's head"): as written
+  if (a.error && said.length <= 140 && !/[{}\[\]"<>=\\]|Traceback|terminal_state|\bat \S+:\d+/.test(said)) return wdLow(said);
+  const code = /\b([A-Z][A-Z0-9]+(?:-[A-Z0-9]+)+|[a-z0-9]+(?:_[a-z0-9]+)+)\b/.exec(e);   // never a raw dump: words, and its code when it has one
   return `an unexpected error${code ? ` (${code[1]})` : ""}`;
 }
 const wdFails = (as, q) => (as || []).filter((a) => !a.ok && (q === undefined || WDQ.includes(a.via) === q));
