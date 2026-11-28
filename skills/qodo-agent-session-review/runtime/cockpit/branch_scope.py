@@ -188,6 +188,13 @@ def _identity(repo: str | None, host: str | None) -> dict | None:
         return None
 
 
+def _same_repo(identity: dict, path: str, host: str | None) -> bool:
+    """A saved identity still describes the checkout's remote (Azure's /_git/ aside)."""
+    norm = lambda s: re.sub(r"/_git/", "/", str(s or "").lower()).strip("/")
+    ih = str(identity.get("provider_host") or "").lower()
+    return norm(identity.get("repo")) == norm(path) and (not ih or not host or ih == host.lower())
+
+
 def collect(spec: dict, identity: dict | None = None, resolve: bool = True) -> dict:
     """One branch entry from {checkout, branch?, base?}."""
     raw = spec.get("checkout") or "."
@@ -208,6 +215,8 @@ def collect(spec: dict, identity: dict | None = None, resolve: bool = True) -> d
         raise BranchError(f"{branch} and {base_ref} share no history")
     if base_sha == head_sha:
         raise BranchError(f"{branch} has no commits of its own on top of {base_ref}")
+    if identity and path and not _same_repo(identity, path, host):
+        identity = None   # the checkout's remote moved: the saved identity is another repository's
     if identity is None and resolve:
         identity = _identity(path, host)
     repo = (identity or {}).get("repo") or path or f"local/{Path(cwd).name}"

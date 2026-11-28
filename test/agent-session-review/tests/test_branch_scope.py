@@ -139,6 +139,19 @@ class BranchScopeTests(unittest.TestCase):
             self.assertEqual(M._branches(old, [], [], False)[3], {'https://github.com/o/r/pull/7': ident})   # the PR read keeps the saved identity
             self.assertEqual(M._branches(old, ['o/r#7'], [], False)[:2], ([], []))   # already in scope as o/r#7: not collected twice, the branch goes
             self.assertEqual(M._branches(old, ['https://github.com/o/r/pull/7'], [], False)[:2], ([], []))
+            self.assertEqual(M._branches(old, ['o/r#7'], [], False)[2:], ({'o/r#7': 'o/r@feat/x'}, {'o/r#7': ident}))   # asked for as o/r#7: it takes the branch's key and identity
+            had = {**old, 'prs': old['prs'] + [{'key': 'o/r#7', 'repo': 'o/r', 'number': 7, 'url': 'https://github.com/o/r/pull/7'}]}
+            self.assertEqual(M._branches(had, ['o/r#7'], [], False)[2], {})   # already in the package: it keeps its own key and notes
+
+    def test_when_the_checkout_remote_moves_then_the_saved_identity_and_key_are_not_reused(self):
+        spec = {'checkout': str(self.repo), 'branch': 'feat/x'}
+        ident = {'repo': 'o/r', 'provider': 'github', 'provider_host': 'github.com'}
+        old = {'collection': {'requested_branches': [spec]}, 'prs': [{**B.collect(spec, identity=ident, resolve=False), 'key': 'o/r@feat/x'}]}
+        git(self.repo, 'remote', 'set-url', 'origin', 'git@github.com:o/other.git')
+        with mock.patch.object(B, '_identity', return_value=None), mock.patch.object(B, 'open_pr', return_value=None):
+            local, _, _, _ = M._branches(old, [], [], False)
+        self.assertEqual((local[0]['key'], local[0]['repo'], local[0].get('identity')), ('o/other@feat/x', 'o/other', None))
+        self.assertTrue(B._same_repo({'repo': 'org/proj/_git/r', 'provider_host': 'dev.azure.com'}, 'org/proj/r', 'dev.azure.com'))
 
     def test_when_a_saved_branch_is_gone_then_refresh_keeps_it_and_says_why(self):
         spec = {'checkout': str(self.repo), 'branch': 'feat/x'}
