@@ -187,7 +187,9 @@ def _local_review(fid: str, pr: dict) -> dict | None:
     if not lr:
         return {'state': 'awaiting_local', 'supplied_by': None, 'attempts': [], 'fill': LOCAL_REVIEW_FILL}
     if lr.get('failed'):
-        why = ': '.join(x for x in (lr['failed'].get('code'), lr['failed'].get('message')) if x) or 'the local review failed'
+        msg = ' '.join(str(lr['failed'].get('message') or '').split('\n', 1)[0].split())   # one line: the message's first
+        msg = msg if len(msg) <= 120 else msg[:119].rstrip() + '…'
+        why = ': '.join(x for x in (lr['failed'].get('code'), msg) if x) or 'the local review failed'
         return {'state': 'unavailable', 'supplied_by': None, 'fill': LOCAL_REVIEW_FILL,
                 'attempts': [{'via': 'local', 'read': 'qodo review --json', 'ok': False, 'error': why}]}
     return {'state': 'valid', 'supplied_by': 'local', 'attempts': []} if fid == 'pr.findings' else None

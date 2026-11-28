@@ -34,7 +34,7 @@ function brTriage() {   // Finding review, for the local branches: an empty stat
   const row = ([p, s, words]) => { const n = (p.findings || []).filter(isOpen).length;
     return `<li class="br-r"><span class="br-ic">${brIcon("sico")}</span><b>${esc(p.repo)}</b><span class="br-b">${esc(p.head)}</span><span class="br-w${s === "failed" ? " bad" : s === "ok" ? "" : " todo"}">${esc(s === "ok" ? `${words}: ${pl(n, "open finding")}` : words)}</span></li>`; };
   const empty = none.length ? `<div class="br-empty">${BRILL}<p class="br-em">No local review yet</p>${none.length < B.length || B.length > 1 ? `<p class="muted br-es">${esc(none.map(([p]) => `${p.repo.split("/").pop()} · ${p.head}`).join(", "))}</p>` : ""}${brAction("Run local review")}</div>` : "";
-  return empty + (rest.length ? `<div class="dcard tblock br-lr"><div class="dbody"><ul class="br-l">${rest.map(row).join("")}</ul>${none.length ? "" : brAction("Run local review")}</div></div>` : "");
+  return empty + (rest.length ? `<div class="dcard tblock br-lr"><div class="dbody"><ul class="br-l">${rest.map(row).join("")}</ul></div></div>` : "");   // to run them again: the notification center's button
 }
 function brVerdict(B) {   // Merge status for local branches: is each ready to become a PR
   if (!B.length) return "";
@@ -50,7 +50,7 @@ function brVerdict(B) {   // Merge status for local branches: is each ready to b
     ${card("Local reviews current", `${B.length - todo.length}<small class="vd-of">of ${B.length}</small>`, todo.length ? s([failed && `${failed} failed`, todo.length > failed && `${todo.length - failed} to run`].filter(Boolean).join(" · ")) : s("at the branch tip", "none"), todo.length ? "block" : "none")}
     ${card("Uncommitted changes", dirty, dirty ? s("left out of this review") : s("none", "none"), "none")}
     ${card("Branches not pushed", unp, unp ? s("local only") : s("all pushed", "none"), "none")}
-    <p class="vd-na"><i class="br-dot" aria-hidden="true"></i>${BRNA}: merge state, CI, conflicts and human reviews apply once a PR is open for ${B.length === 1 ? "this branch" : "these branches"}.</p>${brAction()}</div>`;
+    <p class="vd-na"><i class="br-dot" aria-hidden="true"></i>${BRNA}: merge state, CI, conflicts and human reviews apply once a PR is open for ${B.length === 1 ? "this branch" : "these branches"}.</p></div>`;
 }
 function actRender() { if (typeof render === "function") render(); }
 function actLoad() {   // read the requests; while one is waiting, check again; when one finishes, reload for its results
@@ -71,7 +71,9 @@ function brRunAll() {   // queue a local review of every branch in the package (
 document.addEventListener("click", (e) => {
   const q = e.target.closest && e.target.closest("[data-actall]"); if (!q) return;
   q.disabled = true;
-  brRunAll().catch((err) => { q.disabled = false; q.title = String(err.message || err); });
+  brRunAll().then(() => { if (typeof WDDONE !== "object") return; WDDONE.local = true;   // the notification center's copy says queued too
+    document.querySelectorAll('[data-wdact="local"]').forEach((x) => { x.outerHTML = wdActHtml("local"); }); })
+    .catch((err) => { q.disabled = false; q.title = String(err.message || err); });
 });
 document.head.insertAdjacentHTML("beforeend", `<style>
 .act{margin:10px 0 0}.act-q{margin:10px 0 0;font-weight:600}.act-n{margin:10px 0 0}
