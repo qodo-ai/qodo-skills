@@ -73,13 +73,18 @@ function wdNote(b) {   // a hidden mark for wdDecorate: the reason shows on hove
 }
 const wdTipHtml = (b, r) => `<span class="tipw wd-tipw" tabindex="0" aria-describedby="wdt-${esc(b)}">${WDWARN}<span class="htip wd-htip" role="tooltip" id="wdt-${esc(b)}">`
   + `${esc(r.text.charAt(0).toUpperCase() + r.text.slice(1))}.</span></span>`;   // the reason alone, short, wrapping in small text
-function wdSrc(b) {   // a value a later step supplied: "Commit statuses via GitHub", and why Qodo couldn't supply it
-  const seen = new Set(), why = new Set(); wdRows(b).forEach((r) => { const F = wdF(r.field), first = (F.fill || [])[0];
+function wdSrcChips(b) {   // a value a later step supplied: one chip per source ("GitHub", "Coding agent", "Local" for a branch), why on hover in one line
+  const seen = new Map(); wdRows(b).forEach((r) => { const F = wdF(r.field), first = (F.fill || [])[0];
     if (r.state !== "valid" || !r.supplied_by || !first || !first.via || r.supplied_by === first.via || r.supplied_by === "local_git") return;   // local Git is a branch's own source
-    seen.add(`${F.label} via ${wdVia(r.supplied_by)}`); const q = wdQodo(r.attempts);
-    if (q && !WDQ.includes(r.supplied_by)) why.add(`Couldn't fetch ${F.label} from Qodo: ${q}. Shown from ${wdVia(r.supplied_by)} instead.`); });
-  return seen.size ? `<p class="wd-src" title="Qodo's read fell short, so a later step in the chain supplied these">${[...seen].map(esc).join(" · ")}${[...why].map((w) => `<span class="wd-why">${esc(w)}</span>`).join("")}</p>` : "";
+    const via = wdVia(r.supplied_by), what = wdLow(F.label.replace(/^Qodo /, "")), q = wdQodo(r.attempts), ch = globalThis.brChip;
+    if (wdBranch(r.pr) && (r.fallback_of || {}).state === "none")   // a local branch: Qodo has nothing saved, not a failed read
+      return seen.set("local", ch ? ch("Local", `No PR yet, so Qodo has no ${what} for this branch; this is ${via}'s own assessment.`) : esc(`${F.label} via ${via}`));
+    const tip = q ? `Couldn't fetch the ${what} from Qodo: ${q}; shown from ${via} instead.` : `Qodo's read fell short, so ${via} supplied the ${what}.`;
+    if (!seen.has(via)) seen.set(via, ch ? ch(via.replace(/^the /, "").replace(/^./, (c) => c.toUpperCase()), tip, r.supplied_by === "agent" ? "bot" : "") : `<span title="${esc(tip)}">${esc(`${F.label} via ${via}`)}</span>`); });
+  return [...seen.values()].join(globalThis.brChip ? " " : " · ");
 }
+const wdSrc = (b) => { const c = b === "rsum" ? "" : wdSrcChips(b); return c ? `<p class="wd-src">${c}</p>` : ""; };   // Merge risk carries its chip beside its level, in the header
+
 /* the warning icon on every view's title (page, Reader, full screen) and the notification center beside Refresh */
 const WDALERT = '<svg class="sico" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>';   // Lucide triangle-alert, as on the widgets' titles: it only ever lists errors
 const wdList = () => WD ? LAYOUT.pages.flatMap((p) => p.widgets.filter((b, i, a) => a.indexOf(b) === i).map((b) => [b, p, wdReason(b)])).filter((x, i, a) => x[2] && a.findIndex((y) => y[0] === x[0]) === i) : [];   // one per widget, on the first page that holds it
