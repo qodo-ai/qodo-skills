@@ -53,11 +53,24 @@ class LegacyStylesRemovedTests(unittest.TestCase):
             self.assertNotIn('.get("style"))', code, name)   # nothing reads the saved style directly
 
     def test_an_old_style_flag_says_so_in_one_line_and_opens_work_package(self):
-        for given, said in ((None, ""), ("package", ""), ("Package", ""), ("focus", "The 'focus' review style was removed; opening Work Package.\n")):
+        for given, want, said in ((None, "package", ""), ("package", "package", ""), ("Package", "package", ""), ("cockpit", "cockpit", ""), ("Cockpit", "cockpit", ""),
+                                  ("focus", "package", "The 'focus' review style was removed; opening Work Package.\n")):
             err = io.StringIO()
             with contextlib.redirect_stderr(err):
-                self.assertEqual(cli_style(given), "package")
-            self.assertEqual(err.getvalue(), said)
+                self.assertEqual(cli_style(given), want, given)
+            self.assertEqual(err.getvalue(), said, given)
+
+    def test_the_cli_still_reaches_the_notes_app(self):
+        from cockpit import __main__ as cli
+        err, out = io.StringIO(), util.HOME / "notes.html"
+        with mock.patch.dict("os.environ"), mock.patch.object(cli, "_session_dir", return_value=util.HOME), mock.patch("cockpit.actions.remember_cwd"), \
+                mock.patch("cockpit.server.serve") as serve, mock.patch("cockpit.export.export", return_value=mock.Mock(stat=lambda: mock.Mock(st_size=0))) as export, \
+                contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+            cli.main(["serve", "--style", "cockpit", "--no-open"])
+            cli.main(["export", "--style", "cockpit", "--out", str(out)])
+        self.assertEqual(serve.call_args.args[3], "cockpit")
+        self.assertEqual(export.call_args.kwargs["style"], "cockpit")
+        self.assertEqual(err.getvalue(), "")   # no "removed" line for the notes app
 
     def test_the_cli_accepts_an_old_style_name_without_a_traceback(self):
         from cockpit import __main__ as cli

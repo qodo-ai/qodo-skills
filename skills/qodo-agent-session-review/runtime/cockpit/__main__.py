@@ -26,7 +26,7 @@ import sys
 from .styles import cli_style
 from .util import SESSIONS, load_config, mem_path, memory_on, write_json
 
-STYLE_HELP = "kept for old commands: the review always opens Work Package (an old style's name says so)"
+STYLE_HELP = "package (Work Package, the default) or cockpit (the notes app); an old style's name opens Work Package"
 
 
 def _session_dir(name: str | None):
