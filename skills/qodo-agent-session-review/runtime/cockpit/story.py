@@ -130,7 +130,16 @@ def _human_decision(x, where: str, files: dict, warn: list[str]) -> dict:
             if not keys:
                 warn.append(f"{where}: ev path {e.get('path') if isinstance(e, dict) else repr(e)} is not in the changed files")
                 continue
-            ok += [{**g, "pr": keys[0]} for g in _ev(files[keys[0]], keys[0], [e], where, warn, False)]
+            tries = {k: ([], []) for k in keys}   # each PR that changed the path: (evidence, warnings); only the one whose lines it cites keeps it
+            for k in keys:
+                tries[k][0].extend(_ev(files[k], k, [e], where, tries[k][1], False))
+            hits = [k for k in keys if tries[k][0]]
+            if len(hits) == 1:
+                ok += [{**g, "pr": hits[0]} for g in tries[hits[0]][0]]
+            elif hits:
+                warn.append(f"{where}: ev {e.get('path')} {e.get('from')}-{e.get('to', e.get('from'))} matches changed lines in {', '.join(hits)}; name its pr")
+            else:
+                warn += tries[keys[0]][1]
         x["ev"] = ok
     return x
 
