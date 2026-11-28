@@ -11,7 +11,7 @@ const wdRows = (b) => { const w = WD && WD.widgets && WD.widgets[b]; if (!w) ret
   return rs.concat(rs.flatMap((r) => (r.needs || []).map((n) => ({ ...n, pr: n.pr || r.pr, need: true }))).filter(wdOn)); };   // and the Qodo fields an agent field builds on
 const WDQ = ["codebase", "qodo"];   // Qodo's own steps: the managed read and Qodo's saved results
 const WDWHY = [   // a recorded error in words, keeping its code: [pattern, words, code from the match]
-  [/repo_not_connected|isn't connected to this Qodo workspace/i, "the repository isn't connected to this Qodo workspace", () => "repo_not_connected"],
+  [/repo_not_connected|isn't connected to this Qodo workspace/i, "repository not connected to Qodo", () => "repo_not_connected"],
   [/a2a_passthrough_failed/i, "Qodo's review service failed", () => "a2a_passthrough_failed"],
   [/provider permission limited \((\d+)\)/i, "Qodo's app on the git provider doesn't have permission to read it", (m) => m[1]],
   [/MT-AUTH-(MISSING|EXPIRED|INVALID)/i, "Qodo couldn't sign in; log in to Qodo again", (m) => m[0]],
@@ -63,7 +63,7 @@ function wdNote(b) {   // a hidden mark for wdDecorate: the reason shows on hove
   return wdReason(b) ? `<i class="wd-mark" hidden data-wd="${esc(b)}"></i>` : "";
 }
 const wdTipHtml = (b, r) => `<span class="tipw wd-tipw" tabindex="0" aria-describedby="wdt-${esc(b)}">${WDWARN}<span class="htip wd-htip" role="tooltip" id="wdt-${esc(b)}">`
-  + `Not all data could be collected because ${esc(r.text)}.</span></span>`;   // one line, clamped with an ellipsis
+  + `${esc(r.text.charAt(0).toUpperCase() + r.text.slice(1))}.</span></span>`;   // the reason alone, short, wrapping in small text
 function wdSrc(b) {   // a value a later step supplied: "Commit statuses via GitHub", and why Qodo couldn't supply it
   const seen = new Set(), why = new Set(); wdRows(b).forEach((r) => { const F = wdF(r.field), first = (F.fill || [])[0];
     if (r.state !== "valid" || !r.supplied_by || !first || !first.via || r.supplied_by === first.via || r.supplied_by === "local_git") return;   // local Git is a branch's own source

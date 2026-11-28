@@ -62,7 +62,7 @@ class WidgetDataViewTests(unittest.TestCase):
         self.assertIn("CI checks via GitHub", html)   # a value GitHub supplied keeps its quiet tag
         tip = self.run_js("wdTipHtml('verdict', wdReason('verdict'))")
         self.assertIn('<span class="tipw wd-tipw" tabindex="0" aria-describedby="wdt-verdict">', tip)   # hover, or keyboard focus
-        self.assertIn('<span class="htip wd-htip" role="tooltip" id="wdt-verdict">Not all data could be collected because Qodo doesn\'t have permission to read the commit statuses.</span>', tip)
+        self.assertIn('<span class="htip wd-htip" role="tooltip" id="wdt-verdict">Qodo doesn\'t have permission to read the commit statuses.</span>', tip)
         self.assertNotIn("<button", tip); self.assertNotIn("Refresh", tip)
 
     def test_the_most_important_reason_wins(self):
@@ -82,7 +82,7 @@ class WidgetDataViewTests(unittest.TestCase):
         self.assertEqual(self.run_js("wdReason('prstable').text", wd=wd), "local branches have no pull request yet, so there are no merge readiness and CI checks to read")
         self.assertNotIn("<button", self.run_js("wdTipHtml('verdict', wdReason('verdict'))", wd=wd))
         tip = self.run_js("wdTipHtml('verdict', wdReason('verdict'))", wd=wd, act=True)
-        self.assertEqual(tip.count('Not all data could be collected because'), 1); self.assertNotIn("<button", tip); self.assertNotIn("wd-hint", tip)   # one line, no button: that's in the bell
+        self.assertIn(">No local Qodo review has run on these branches yet.</span>", tip); self.assertNotIn("<button", tip); self.assertNotIn("wd-hint", tip)   # one line, no button: that's in the bell
         queued = self.run_js("(WDDONE.local = true, wdActHtml('local'))", act=True)
         self.assertEqual(queued, '<button type="button" class="btn sm" disabled title="Queued for the agent, will run on its next turn">Run local reviews <span class="chip act-st">Queued</span></button>')   # a chip on the button, as scope.js's; no sentence
         self.assertIn('<button type="button" class="btn sm" data-wdact="local">Run local reviews</button>', self.run_js("wdActHtml('local')", act=True))
@@ -105,8 +105,8 @@ class WidgetDataViewTests(unittest.TestCase):
         cases = {"codebase/read-review-data: MT-VALIDATION (exit 1)": "Qodo rejected the request (MT-VALIDATION, exit 1)",
                  "codebase/read-review-data: unreadable response (exit 2)": "Qodo returned something the agent couldn't read (exit 2)",
                  "read unavailable": "Qodo doesn't offer this read for this repository (unavailable)", "something new happened": "an unexpected error", "remote terminal_state=failed: {\"error\":\"a long raw story\"}": "an unexpected error (terminal_state)",
-                 "review failed: a2a_passthrough_failed: remote terminal_state=failed: {\"error\":\"'o/web' isn't connected to this Qodo workspace, so Qodo has no access": "the repository isn't connected to this Qodo workspace (repo_not_connected)",
-                 "review failed: repo_not_connected": "the repository isn't connected to this Qodo workspace (repo_not_connected)",
+                 "review failed: a2a_passthrough_failed: remote terminal_state=failed: {\"error\":\"'o/web' isn't connected to this Qodo workspace, so Qodo has no access": "repository not connected to Qodo (repo_not_connected)",
+                 "review failed: repo_not_connected": "repository not connected to Qodo (repo_not_connected)",
                  "review failed: a2a_passthrough_failed: remote terminal_state=failed": "Qodo's review service failed (a2a_passthrough_failed)"}
         out = self.run_js("[" + ",".join(f"wdPlain({{via:'codebase',error:{json.dumps(e)}}})" for e in cases) + "]")
         self.assertEqual(out, list(cases.values()))
@@ -116,6 +116,9 @@ class WidgetDataViewTests(unittest.TestCase):
         self.assertEqual(self.run_js("[wdNote('verdict'), wdSrc('verdict'), wBody('verdict')]", wd={}), ["", "", "<p>verdict content</p>"])
 
     def test_the_page_decorates_titles_and_puts_the_bell_beside_refresh(self):
+        css0 = (util.ROOT / "app/styles/package.html").read_text()
+        self.assertIn(".wd-htip{left:0; right:auto; width:max-content; max-width:min(260px, calc(100vw - 48px)); padding:8px 10px; white-space:normal; font-size:12px;", css0)   # wraps, small
+        self.assertNotIn("cursor:help", css0[css0.index(".wd-tipw{"):css0.index(".wd-tipw{") + 200])   # no question-mark pointer
         self.assertIn('rf.after(bell)', self.part)   # the header's last item, after Refresh
         self.assertIn('document.addEventListener("mouseover", (e) => { if (!wdOut(e.target)) wdBell(true); });', self.part)   # opens on hover
         self.assertIn("wdBellT = setTimeout(() => wdBell(false), 300);", self.part)   # closes after the pointer leaves, with a grace to reach the list
