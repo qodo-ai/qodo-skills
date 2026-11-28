@@ -9,6 +9,7 @@ const BRCHIP = `<span class="chip br-chip" title="A local branch: no pull reques
 const BRPC = BRCHIP.match(/<svg[^]*?<\/svg>/)[0];
 const brHost = (ps) => ps.every((p) => isBr(p) && !p.url) ? BRPC.replace('class="sico" viewBox="0 0 24 24" aria-hidden="true"', 'class="sico br-pc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" role="img" aria-label="Local only: not on the remote"') : "";   // Package contents' repo icon for branches never pushed: the computer, not a GitHub link
 const BRBOT = '<svg class="sico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/></svg>';   // Lucide bot
+const brHead = () => prs().some(isBr) ? BRCHIP : "";   // the widget header's chip when the package has a local branch (Merge status, Package contents, Finding review)
 const brChip = (t, tip, ic = "pc") => t ? `<span class="chip br-chip" title="${esc(tip || t)}">${ic === "pc" ? BRPC : ic === "bot" ? BRBOT : ""}${esc(t)}</span>` : BRCHIP;   // the neutral source chip: no args, "Local only" (a local branch, no PR); else a label with its one-line why on hover
 const brIcon = (cls = "") => `<svg${cls ? ` class="${cls}"` : ""} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Local branch"><line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>`;   // Lucide git-branch
 let ACTS = [];   // this package's requests for the coding agent, read from the server (served pages only)
@@ -35,7 +36,7 @@ function brTriage() {   // Finding review, for the local branches: an empty stat
   if (!B.length) return "";
   const st = B.map((p) => [p, ...brLocal(p)]), none = st.filter(([, s]) => s === "none"), rest = st.filter(([, s]) => s !== "none");
   const row = ([p, s, words]) => { const n = (p.findings || []).filter(isOpen).length;
-    return `<li class="br-r"><span class="br-ic">${brIcon("sico")}</span><b>${esc(p.repo)}</b><span class="br-b">${esc(p.head)}</span>${BRCHIP}<span class="br-w${s === "failed" ? " bad" : s === "ok" ? "" : " todo"}">${esc(s === "ok" ? `${words}: ${pl(n, "open finding")}` : words)}</span></li>`; };
+    return `<li class="br-r"><span class="br-ic">${brIcon("sico")}</span><b>${esc(p.repo)}</b><span class="br-b">${esc(p.head)}</span><span class="br-w${s === "failed" ? " bad" : s === "ok" ? "" : " todo"}">${esc(s === "ok" ? `${words}: ${pl(n, "open finding")}` : words)}</span></li>`; };
   const empty = none.length ? `<div class="br-empty">${BRILL}<p class="br-em">No local review yet</p>${none.length < B.length || B.length > 1 ? `<p class="muted br-es">${esc(none.map(([p]) => `${p.repo.split("/").pop()} · ${p.head}`).join(", "))}</p>` : ""}${brAction("Run local review")}</div>` : "";
   return empty + (rest.length ? `<div class="dcard tblock br-lr"><div class="dbody"><ul class="br-l">${rest.map(row).join("")}</ul></div></div>` : "");   // to run them again: the notification center's button
 }
@@ -53,7 +54,7 @@ function brVerdict(B) {   // Merge status for local branches: is each ready to b
     ${card("Local reviews current", `${B.length - todo.length}<small class="vd-of">of ${B.length}</small>`, todo.length ? s([failed && `${failed} failed`, todo.length > failed && `${todo.length - failed} to run`].filter(Boolean).join(" · ")) : s("at the branch tip", "none"), todo.length ? "block" : "none")}
     ${card("Uncommitted changes", dirty, dirty ? s("left out of this review") : s("none", "none"), "none")}
     ${card("Branches not pushed", unp, unp ? s("not on the remote") : s("all pushed", "none"), "none")}
-    <div class="vd-na">${BRCHIP}</div></div>`;
+</div>`;   // "Local only" is in the header (brHead)
 }
 function actRender() { if (typeof render === "function") render(); }
 function actLoad() {   // read the requests; while one is waiting, check again; when one finishes, reload for its results
@@ -87,10 +88,10 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 .br-ill{width:120px;height:84px}.br-ill .i-pg{fill:var(--accent-soft);stroke:var(--line-strong);stroke-width:1.5}.br-ill .i-ln{stroke:var(--faint,var(--muted));stroke-width:3;stroke-linecap:round}
 .br-ill .i-gl{fill:var(--bg);stroke:var(--accent);stroke-width:3}.br-ill .i-hd{stroke:var(--accent);stroke-width:4;stroke-linecap:round}.br-ill .i-pl{stroke:var(--accent);stroke-width:2.5;stroke-linecap:round;opacity:.7}
 .br-w.bad{color:var(--bad,#e5484d)}
-.vd-br .vd-na{grid-column:1/-1;margin:4px 0 0}
+
 .pkst svg[aria-label="Local branch"]{width:16px;height:16px}
 .pkgh svg.br-pc{fill:none;stroke:currentColor}
 </style>`);
 if (typeof WDACT === "object" && KIT.served) WDACT.local = { label: "Run local reviews", run: brRunAll };   // the notification center's action slot: the same queued request
-Object.assign(globalThis, { isBr, scopeCount, brIcon, brChip, brHost, brReviewed, brRunAll, brAction });   // package.js reaches these through globalThis, so its functions also run without this part; brRunAll/brAction for the notification center
+Object.assign(globalThis, { isBr, scopeCount, brIcon, brChip, brHead, brHost, brReviewed, brRunAll, brAction });   // package.js reaches these through globalThis, so its functions also run without this part; brRunAll/brAction for the notification center
 setTimeout(actLoad, 0);

@@ -379,7 +379,7 @@ document.addEventListener("click", (e) => {
 BLOCKS.builder = { label: "Execution paths", what: "How the code runs: each flow from a user action, API call or webhook through the changed code", render: () => bwEmpty(false), prsel: true, secs: () => sBuilder(false), head: () => bwHead(false) };
 BLOCKS.codechg = { label: "Code changes", what: "Every changed file and each method, class or section it touches, with what each one is for", render: () => bwEmpty(true), prsel: true, secs: () => sBuilder(true), head: () => bwHead(true),
   after: () => { const q = document.querySelector(".bw-q"); if (q && BW.refocus) { q.focus(); q.setSelectionRange(BW.caret, BW.caret); BW.refocus = false; } } };
-BLOCKS.triage = { label: "Finding review", what: "Every PR's triaged Qodo findings as one review: the summary, fix estimates, each finding with its code and an action, and one prompt for the agent", render: bTriage, prsel: true, sub: triHeadSub };
+BLOCKS.triage = { label: "Finding review", what: "Every PR's triaged Qodo findings as one review: the summary, fix estimates, each finding with its code and an action, and one prompt for the agent", render: bTriage, prsel: true, sub: () => (globalThis.brHead?.() || "") + triHeadSub() };
 const _counts = counts;
 PCOUNT.builder = ["flow", "flows"]; PCOUNT.codechg = ["changed part", "changed parts"];
 counts = () => {
