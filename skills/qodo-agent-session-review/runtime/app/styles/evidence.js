@@ -83,6 +83,7 @@ document.addEventListener("click", (e) => { const t = e.target.closest ? e.targe
 document.addEventListener("keydown", (e) => { const m = document.getElementById("evm"); if (m && e.key === "Escape") { e.stopPropagation(); m.remove(); } }, true);
 /* Merge Risk's source per PR: Qodo's saved assessment (with its freshness and limitations) or why the review's own scenarios stand in */
 const RKFRESH = { unverified: "the latest saved, not checked against the live PR", historical: "an older saved attempt" };
+const evTag = (k) => String(k).includes("#") ? "#" + String(k).split("#").pop() : String(k).split("@").slice(1).join("@");   // #12, or a local branch's name (between RKFRESH and rkSrc: tests slice that block)
 function rkSrc() {
   const qs = (C.risk && C.risk.qodo) || []; if (!qs.length) return "";
   const row = (q) => { const n = esc(evTag(q.key));
@@ -99,7 +100,6 @@ function vdStale(ps) {
 }
 /* missing or failed widget data, in words (package.js's WEMPTY says what each empty widget needs) */
 const WERR = { system: C.system_error };   // a widget whose data failed to build: the error, shown as its detail
-const evTag = (k) => String(k).includes("#") ? "#" + String(k).split("#").pop() : String(k).split("@").slice(1).join("@");   // #12, or a local branch's name
 function missHtml(m) {   // missing or failed data, in words: what's missing, why, what you can do; the raw detail folded below. m: {what, why?, fix?, items?: [li html], detail?}
   return `<div class="wmiss" role="status"><p><b>${esc(m.what)}</b>${m.why ? ` ${esc(m.why)}` : ""}</p>${m.fix ? `<p class="wmiss-fix">${esc(m.fix)}</p>` : ""}${m.items ? `<ul class="wmiss-l">${m.items.join("")}</ul>` : ""}`
     + `${m.detail ? `<details class="wmiss-d"><summary>Technical details</summary><pre>${esc(String(m.detail))}</pre></details>` : ""}</div>`;
