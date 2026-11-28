@@ -107,6 +107,8 @@ class WidgetDataViewTests(unittest.TestCase):
                  "read unavailable": "Qodo doesn't offer this read for this repository (unavailable)", "something new happened": "an unexpected error", "remote terminal_state=failed: {\"error\":\"a long raw story\"}": "an unexpected error (terminal_state)",
                  "review failed: a2a_passthrough_failed: remote terminal_state=failed: {\"error\":\"'o/web' isn't connected to this Qodo workspace, so Qodo has no access": "repository not connected to Qodo (repo_not_connected)",
                  "review failed: repo_not_connected": "repository not connected to Qodo (repo_not_connected)",
+                 "review failed: a2a_passthrough_failed: remote terminal_state=failed: {\"error\":\"'o/web-room' isn't con\u2026": "repository not connected to Qodo (repo_not_connected)",   # cut at 120 characters: the specific cause still wins
+                 "codebase/x: MT-AUTH-EXPIRED; a2a_passthrough_failed": "Qodo couldn't sign in; log in to Qodo again (MT-AUTH-EXPIRED)",
                  "review failed: a2a_passthrough_failed: remote terminal_state=failed": "Qodo's review service failed (a2a_passthrough_failed)"}
         out = self.run_js("[" + ",".join(f"wdPlain({{via:'codebase',error:{json.dumps(e)}}})" for e in cases) + "]")
         self.assertEqual(out, list(cases.values()))

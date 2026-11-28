@@ -11,8 +11,7 @@ const wdRows = (b) => { const w = WD && WD.widgets && WD.widgets[b]; if (!w) ret
   return rs.concat(rs.flatMap((r) => (r.needs || []).map((n) => ({ ...n, pr: n.pr || r.pr, need: true }))).filter(wdOn)); };   // and the Qodo fields an agent field builds on
 const WDQ = ["codebase", "qodo"];   // Qodo's own steps: the managed read and Qodo's saved results
 const WDWHY = [   // a recorded error in words, keeping its code: [pattern, words, code from the match]
-  [/repo_not_connected|isn't connected to this Qodo workspace/i, "repository not connected to Qodo", () => "repo_not_connected"],
-  [/a2a_passthrough_failed/i, "Qodo's review service failed", () => "a2a_passthrough_failed"],
+  [/repo_not_connected|'[^']+' isn.?t con|isn.?t connected to (this )?Qodo/i, "repository not connected to Qodo", () => "repo_not_connected"],   // inside the wrapped remote message too, even cut short
   [/provider permission limited \((\d+)\)/i, "Qodo's app on the git provider doesn't have permission to read it", (m) => m[1]],
   [/MT-AUTH-(MISSING|EXPIRED|INVALID)/i, "Qodo couldn't sign in; log in to Qodo again", (m) => m[0]],
   [/CLI authentication or permission unavailable/i, "the Qodo CLI isn't signed in or lacks permission", () => "auth"],
@@ -24,7 +23,8 @@ const WDWHY = [   // a recorded error in words, keeping its code: [pattern, word
   [/HTTP (401|403)|\b(401|403)\b/, (a) => a.via === "github" ? "your GitHub login (gh) can't read it" : "Qodo isn't allowed to read it", (m) => m[1] || m[2]],
   [/gh: command not found|gh not found|not logged in|gh auth/i, "the GitHub CLI (gh) isn't installed or signed in", () => "gh"],
   [/^read unavailable$/i, "Qodo doesn't offer this read for this repository", () => "unavailable"],
-  [/^read bounded$/i, "reading stopped at its size limit", () => "bounded"]];
+  [/^read bounded$/i, "reading stopped at its size limit", () => "bounded"],
+  [/a2a_passthrough_failed/i, "Qodo's review service failed", () => "a2a_passthrough_failed"]];   // the generic wrapper last: any specific cause inside it wins
 function wdPlain(a) {   // one failed step's reason: words first, the code after
   const e = String(a.error || "failed").replace(/^[\w.-]+\/[\w.-]+:\s*/, "").replace(/;\s*(no retry or fallback|not retried)[^]*$/i, "").trim();
   for (const [re, w, c] of WDWHY) { const m = re.exec(e); if (m) return `${typeof w === "function" ? w(a) : w} (${c(m, e)})`; }
