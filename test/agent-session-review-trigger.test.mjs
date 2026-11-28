@@ -43,7 +43,7 @@ test('When a plain description contains " #", then YAML drops the rest of it', (
 test('When adapters are generated, then only the Claude Code and Codex review plugins carry the offer hook', (t) => {
   const generated = mkdtempSync(join(tmpdir(), 'asr-hooks-'));
   t.after(() => rmSync(generated, { recursive: true, force: true }));
-  for (const path of ['scripts', 'distribution', 'skills', 'node_modules', 'package.json']) {
+  for (const path of ['scripts', 'distribution', 'skills', 'node_modules', 'package.json', 'LICENSE']) {
     if (existsSync(join(root, path))) cpSync(join(root, path), join(generated, path), { recursive: true });
   }
   execFileSync(process.execPath, [join(generated, 'scripts/sync-adapters.mjs')], { cwd: generated, stdio: 'pipe' });

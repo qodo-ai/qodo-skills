@@ -20,8 +20,9 @@ RUNS = r'(?:^|[;&|(\n]|\$\(|\b(?:then|do|else)\b)\s*(?:\w+=\S*\s+)*'  # where a 
 PR_CREATE = re.compile(RUNS + r'(?:gh\s+pr\s+create|glab\s+mr\s+create|az\s+repos\s+pr\s+create)\b')
 PR_URL = re.compile(r'https?://[^\s"\'<>)]+/(?:pull/\d+|-/merge_requests/\d+|pullrequest/\d+|pull-requests/\d+)')
 GITHUB_PR = re.compile(r'^https://github\.com/[^/]+/[^/]+/pull/\d+$')
-READ_ONLY = re.compile(r'^(?:\w+=\S*\s+)*(?:gh\s+(?:pr\s+(?:view|list|checks|diff|status)|api|search|browse|run|repo\s+view)'
-                       r'|git\s+(?:log|show|status|diff|branch|remote|rev-parse|fetch)|cat|grep|rg|head|tail|less|echo|printf|jq|ls)\b')
+GH_READ = re.compile(r'^(?:gh|glab)\s+(?:pr|mr)\s+(?:view|list|checks|diff|status)\b|^(?:gh|glab)\s+(?:search|browse|repo\s+view|run\s+(?:list|view))\b')
+WRITE_FLAG = re.compile(r'\s(?:-X\s*(?:POST|PUT|PATCH)|--method\s+(?:POST|PUT|PATCH)|-[fFd]\b|--(?:field|raw-field|input|data[\w-]*|form|json)\b)', re.I)
+INTERPRETER = re.compile(r'^(?:bash|sh|zsh|python3?|node|ruby|perl|deno|bun|uv\s+run|npx|npm\s+run|pnpm|yarn|make|just|task)\b')
 ASKED = re.compile(r'session review', re.I)
 DOCS = re.compile(r'(\.(?:md|mdx|rst|txt|adoc)$|^docs?/|(?:^|/)(?:LICENSE|CHANGELOG|AUTHORS)[^/]*$)', re.I)
 RECENT = 300  # seconds: a PR created, or a push made, this long ago still counts as this command's
@@ -58,9 +59,23 @@ def output_text(response):
     return str(response or '')
 
 
-def read_only(command):
-    parts = [p.strip() for p in re.split(r'&&|\|\||[;|\n]', command) if p.strip()]
-    return bool(parts) and all(READ_ONLY.match(p) for p in parts)
+def could_write(command):
+    """True when some part of the command could open or push a PR: a script or program run by path,
+    gh/glab/az other than their reads, git push, or an HTTP client sending a write. Reads such as cat,
+    grep, jq, sed -n, gh pr view or git log can print a fresh PR link without having made it."""
+    for part in re.split(r'&&|\|\||[;|\n]|\$\(|`', command):
+        part = re.sub(r'^(?:\s*(?:\w+=\S*|env|time|command|exec|sudo)\s+)*', '', part.strip().lstrip('('))
+        if not part: continue
+        if re.match(r'^(?:gh|glab|az)\b', part):
+            if GH_READ.match(part) or (re.match(r'^gh\s+api\b', part) and not WRITE_FLAG.search(part)): continue
+            return True
+        if re.match(r'^git\s+(?:-[Cc]\s+\S+\s+)*push\b', part): return True
+        if re.match(r'^(?:curl|http|https|wget|xh)\b', part):
+            if WRITE_FLAG.search(part) or re.match(r'^https?\s+(?:POST|PUT|PATCH)\b', part, re.I): return True
+            continue
+        if re.match(r'^["\']?(?:\.{0,2}/|~/)', part) or re.match(r'^["\']?[\w.-]+\.(?:sh|py|js|mjs|rb|pl)\b', part): return True
+        if INTERPRETER.match(part) and not re.match(r'^\S+\s+(?:-[cme]\b|--version)', part): return True
+    return False
 
 
 def trivial(cwd, base, head):
@@ -128,7 +143,7 @@ def detect(hook, state):
     command = str(tool_input.get('command') or tool_input.get('cmd') or '')
     text = output_text(hook.get('tool_response') or hook.get('tool_output'))
     cwd = hook.get('cwd') or None
-    if read_only(command): return []
+    if not could_write(command): return []
     found = opened_prs(command, text, cwd, state) if PR_URL.search(text) else []
     pushed = pushed_pr(cwd, PR_URL.findall(text)) if cwd else None  # a PR in the output is the open check's call
     return found + ([pushed] if pushed else [])

@@ -86,6 +86,15 @@ class OfferHookTests(unittest.TestCase):
         self.assertIsNone(self.fire(self.bash('gh pr view https://github.com/o/r/pull/1', 'https://github.com/o/r/pull/1',
                                               session='s2'), FAKE_GH_PRS=new))
 
+    def test_when_a_command_only_prints_a_fresh_pr_link_then_nothing_is_added(self):
+        prs = self.prs(r={'state': 'OPEN', 'createdAt': NOW, 'files': [{'path': 'app.py'}]})
+        for session, command in enumerate(('cat ~/.qodo/agent-session-review/offer-hook/s1.json',
+                                           'cd repo && cat notes.md | grep pull', 'jq . state.json',
+                                           'gh pr view https://github.com/o/r/pull/1 --json url')):
+            event = self.bash(command, '{"seen": ["https://github.com/o/r/pull/1"]}', session=f'read{session}')
+            self.assertIsNone(self.fire(event, FAKE_GH_PRS=prs), command)
+        self.assertIsNotNone(self.fire(self.bash('./open-pr.sh', 'https://github.com/o/r/pull/1', session='w'), FAKE_GH_PRS=prs))
+
     def test_when_a_script_opens_a_docs_only_pr_then_nothing_is_added(self):
         prs = self.prs(r={'state': 'OPEN', 'createdAt': NOW, 'files': [{'path': 'README.md'}, {'path': 'docs/a.md'}]})
         self.assertIsNone(self.fire(self.bash('./open-docs-pr.sh', 'https://github.com/o/r/pull/1'), FAKE_GH_PRS=prs))
