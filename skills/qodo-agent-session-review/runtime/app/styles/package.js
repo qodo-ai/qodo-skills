@@ -623,21 +623,31 @@ function dRefs(d) {   // where the human instruction lives: the decision's own l
 function decSub() { const ds = allDecisions().filter((d) => DATTN.includes(d.status)); if (!ds.length) return ""; const R = drec(), n = (s) => ds.filter((d) => d.status === s).length, ok = ds.filter((d) => R.calls[d.pr + "|" + d.id] === "accept").length;
   const c = (tone, t) => chip(tone ? pkDot([tone, t]) : esc(t), "pkn");   // the header's counts as chips, as Package contents has them
   return [n("unplanned") && c("bad", `${n("unplanned")} unplanned`), n("changed") && c("warn", `${n("changed")} deviation${n("changed") === 1 ? "" : "s"}`), c("", `${ok} of ${ds.length} accepted`)].filter(Boolean).join(""); }
-function decRow(d, R) {   // a row per decision, as Package contents has them; a click opens its full text and the answer
-  const uid = d.pr + "|" + d.id, call = R.calls[uid], ok = call === "accept", dir = (R.dirs || {})[uid] || "", open = DOPEN[uid] ?? false, [pl, tone] = DPLAN[d.status], k = dKind(d), refs = dRefs(d);
+function dRowHtml(uid, n, title, cells, body, ok, qa) {   // a decision row, as Package contents has them: a click opens its body. Agent and human decisions share it
+  const open = DOPEN[uid] ?? false, row = `<tr class="pkt-r dtr${ok ? " ok" : ""}" data-dtog="${esc(uid)}"${qa ? ` data-qa="${esc(qa)}"` : ""} aria-expanded="${open}" tabindex="0"><td><div class="pkt-n"><span class="pkt-cv" aria-hidden="true"></span><span class="dnum">${n}</span><b class="dtitle" title="${esc(title)}">${md(title)}</b></div></td>${cells.map((c) => `<td>${c}</td>`).join("")}</tr>`;
+  return open ? `<tbody>${row}<tr class="dtx"><td colspan="${cells.length + 1}"><div class="dbody">${body()}</div></td></tr></tbody>` : `<tbody>${row}</tbody>`;
+}
+const dTab = (heads, rows) => `<div class="tscroll pkt-w"><table class="pkt-tab dtab"><thead><tr>${heads.map((h) => `<th>${h}</th>`).join("")}</tr></thead>${rows}</table></div>`;
+const dAllBtn = (uids) => { const on = uids.some((u) => DOPEN[u]), t = on ? "Collapse all" : "Expand all"; return uids.length ? `<button class="btn sm trall" data-dall="${on ? "close" : "open"}" aria-expanded="${on}" aria-label="${t}" title="${t}">${svg(BARICON[on ? "collapse" : "expand"])}</button>` : ""; };
+function decRow(d, R) {   // a row per decision; a click opens its full text and the answer
+  const uid = d.pr + "|" + d.id, call = R.calls[uid], ok = call === "accept", dir = (R.dirs || {})[uid] || "", [pl, tone] = DPLAN[d.status], k = dKind(d), refs = dRefs(d);
   const said = d.plan ? md(d.plan) : "The human instructions say nothing about this.";
   const rp = /^[^/]+\/([^#]+)#(\d+)$/.exec(String(d.pr || "")), pu = (C.prs.find((x) => x.key === d.pr) || {}).url;   // the repo and the PR number, each in its own column
   const ans = ok ? pkDot(["ok", "Accepted"]) : call === "fix" ? pkDot(["warn", "Revision asked"]) : '<span class="pkd">Open</span>';
-  const row = `<tr class="pkt-r dtr${ok ? " ok" : ""}" data-dtog="${esc(uid)}" data-qa="ad:${esc(uid)}" aria-expanded="${open}" tabindex="0"><td><div class="pkt-n"><span class="pkt-cv" aria-hidden="true"></span><span class="dnum">${d.n}</span><b class="dtitle" title="${esc(d.text)}">${md(d.text)}</b></div></td>
-    <td>${pkDot([{ high: "bad", medium: "warn" }[tone] || "ok", pl])}</td><td><span class="dkind ${k}">${k === "product" ? "Behavior" : "Technical"}</span></td><td><span class="pkd">${esc(rp ? rp[1] : "")}</span></td><td>${rp ? (pu ? `<a class="dpr" href="${esc(pu)}" target="_blank" rel="noopener" title="Open on GitHub">#${esc(rp[2])}</a>` : `#${esc(rp[2])}`) : esc(d.pr)}</td><td>${ans}</td></tr>`;
-  if (!open) return `<tbody>${row}</tbody>`;
-  return `<tbody>${row}<tr class="dtx"><td colspan="6"><div class="dbody"><section class="dsec"><h4>Human instruction</h4><p>${said}</p>${DSRC[d.source] ? `<p class="dfrom">From ${esc(DSRC[d.source])}</p>` : ""}
+  const cells = [pkDot([{ high: "bad", medium: "warn" }[tone] || "ok", pl]), `<span class="dkind ${k}">${k === "product" ? "Behavior" : "Technical"}</span>`, `<span class="pkd">${esc(rp ? rp[1] : "")}</span>`, rp ? (pu ? `<a class="dpr" href="${esc(pu)}" target="_blank" rel="noopener" title="Open on GitHub">#${esc(rp[2])}</a>` : `#${esc(rp[2])}`) : esc(d.pr), ans];
+  return dRowHtml(uid, d.n, d.text, cells, () => `<section class="dsec"><h4>Human instruction</h4><p>${said}</p>${DSRC[d.source] ? `<p class="dfrom">From ${esc(DSRC[d.source])}</p>` : ""}
         ${refs.length ? `<div class="drefs">${refs.map((r) => `<a class="dref" href="${esc(r.url)}" target="_blank" rel="noopener" title="${esc(r.url)}">${esc(r.title || r.url)}</a>`).join("")}</div>` : ""}</section>
       <section class="dsec"><h4>Agent decision</h4>${d.why ? `<p>${md(d.why)}</p>` : ""}${d.pattern ? `<p class="muted">${md(d.pattern)}</p>` : ""}${(d.effects || []).length ? `<p class="gap">Won't fail, behaves differently: ${esc(d.effects.join(", "))}</p>` : ""}${d.notice ? `<p class="dfrom">How we'd notice: ${md(d.notice)}</p>` : ""}</section>
       ${DREV[uid] ? `<div class="drev"><label class="dsec"><h4>New direction</h4><textarea data-drevt="${esc(uid)}" rows="3" placeholder="What should the agent do instead?">${esc(dir)}</textarea></label>
         <div class="drev-b">${call === "fix" ? `<button class="btn" data-drev="${esc(uid)}|withdraw" style="margin-right:auto">Withdraw the revision</button>` : ""}<button class="btn" data-drev="${esc(uid)}|cancel">Cancel</button><button class="btn pri" data-drev="${esc(uid)}|send">Revise decision</button></div></div>`
       : `${call === "fix" && dir ? `<div class="dsec ddir"><h4>Your new direction</h4><p>${esc(dir)}</p></div>` : ""}
-      <div class="dact"><button class="btn pri" data-dcall="${esc(uid)}|accept" aria-pressed="${ok}">${ok ? "✓ Accepted" : "Accept"}</button><button class="btn" data-drev="${esc(uid)}|open" aria-pressed="${call === "fix"}">${call === "fix" ? "Edit the direction" : "Revise decision"}</button></div>`}</div></td></tr></tbody>`;
+      <div class="dact"><button class="btn pri" data-dcall="${esc(uid)}|accept" aria-pressed="${ok}">${ok ? "✓ Accepted" : "Accept"}</button><button class="btn" data-drev="${esc(uid)}|open" aria-pressed="${call === "fix"}">${call === "fix" ? "Edit the direction" : "Revise decision"}</button></div>`}`, ok, "ad:" + uid);
+}
+function bHumanDec() {   // Human decisions: the design decisions behind the change, in Agent decisions' rows; a human decision has what was chosen, over what, and why
+  const ds = behOn() ? FLOW.decisions || [] : []; if (!ds.length) return "";
+  const uid = (i) => "hd|" + i, rows = ds.map((x, i) => dRowHtml(uid(i), i + 1, x.decision, [x.instead ? `<span class="pkd">${md(x.instead)}</span>` : '<span class="pkd">—</span>'],
+    () => `<section class="dsec"><h4>Why</h4><p>${md(x.why || "")}</p></section>${x.instead ? `<section class="dsec"><h4>Chosen over</h4><p>${md(x.instead)}</p></section>` : ""}`)).join("");
+  return `<div class="dfilts">${dAllBtn(ds.map((x, i) => uid(i)))}</div>${dTab(["Decision", "Chosen over"], rows)}`;
 }
 function bDecisions() {   // the decisions review belongs on the overview
   const all = allDecisions(); if (!all.length) return "";
@@ -648,12 +658,12 @@ function bDecisions() {   // the decisions review belongs on the overview
   const plans = [["attention", "Unplanned and deviations", cnt((d) => DATTN.includes(d.status))], ["all", "Any plan state", all.length]].concat(Object.keys(DSHOW).filter((st) => cnt((d) => d.status === st)).map((st) => [st, DSHOW[st], cnt((d) => d.status === st)]));
   const ds = all.filter((d) => (DF.kind === "all" || dKind(d) === DF.kind) && dPlanOn(d));
   const sel = ddrop("plan", "Against the plan", DF.plan, plans);   // the plan filter as a dropdown, to keep the row short
-  return `<div class="dfilts">${seg("kind", "Decision type", kinds)}${sel}${(() => { const on = ds.some((d) => DOPEN[d.pr + "|" + d.id]), t = on ? "Collapse all" : "Expand all"; return ds.length ? `<button class="btn sm trall" data-dall="${on ? "close" : "open"}" aria-expanded="${on}" aria-label="${t}" title="${t}">${svg(BARICON[on ? "collapse" : "expand"])}</button>` : ""; })()}</div>${ds.length ? `<div class="tscroll pkt-w"><table class="pkt-tab dtab"><thead><tr><th>Decision</th><th>Against the plan</th><th>Type</th><th>Repo</th><th>PR</th><th>Answer</th></tr></thead>${ds.map((d) => decRow(d, R)).join("")}</table></div>` : `<p class="muted">No decision matches these filters.</p>`}`;
+  return `<div class="dfilts">${seg("kind", "Decision type", kinds)}${sel}${dAllBtn(ds.map((d) => d.pr + "|" + d.id))}</div>${ds.length ? dTab(["Decision", "Against the plan", "Type", "Repo", "PR", "Answer"], ds.map((d) => decRow(d, R)).join("")) : `<p class="muted">No decision matches these filters.</p>`}`;
 }
 document.addEventListener("keydown", (e) => { const r = e.target.closest && e.target.closest("[data-dtog]"); if (r && (e.key === "Enter" || e.key === " ") && e.target === r) { e.preventDefault(); r.click(); } });
 document.addEventListener("click", (e) => {
   const x = e.target.closest && e.target.closest("[data-dall]");   // the decisions in view, all at once
-  if (x) { document.querySelectorAll("[data-dtog]").forEach((d) => (DOPEN[d.dataset.dtog] = x.dataset.dall === "open")); return keepScroll(() => {}); }
+  if (x) { (x.closest(".sbody, .wfm-b, .rd-w") || document).querySelectorAll("[data-dtog]").forEach((d) => (DOPEN[d.dataset.dtog] = x.dataset.dall === "open")); return keepScroll(() => {}); }
   const tr = e.target.closest && e.target.closest("[data-dtog]");   // a row opens or closes its detail; its links still work
   if (tr && !e.target.closest("a, button")) { DOPEN[tr.dataset.dtog] = !DOPEN[tr.dataset.dtog]; return keepScroll(() => {}); }
   const f = e.target.closest && e.target.closest("[data-dfilt]");
@@ -2041,7 +2051,7 @@ const BLOCKS = {   // kept in step with BLOCKS in cockpit/recipes.py
   bhv: { label: "Primary behaviors", what: "Plain answers to a newcomer's first questions about the change", render: () => behOn() && (FLOW.answers || []).length ? behBody(`<ol class="bdecs">${FLOW.answers.map((a) => `<li><b>${md(a.q)}</b><p>${md(a.a)}</p></li>`).join("")}</ol>`) : "",
     sub: () => behOn() && (FLOW.answers || []).length ? chip(`${FLOW.answers.length} behavior${FLOW.answers.length === 1 ? "" : "s"}`) : "" },
   bdif: { label: "What's different", what: "How this path differs from the usual one, aspect by aspect", render: () => behBody(behPart("dif")?.body), sub: () => behSub("dif") },
-  bdec: { label: "Key decisions", what: "The design decisions behind the change, and what each was chosen over", render: () => behBody(behPart("dec")?.body), sub: () => behSub("dec") },
+  bdec: { label: "Key decisions", what: "The design decisions behind the change, and what each was chosen over", render: bHumanDec, sub: () => behSub("dec") },
   bcon: { label: "Contract changes", what: "The contracts the change alters, and which callers each one reaches", render: () => behBody(behPart("con")?.body), sub: () => behSub("con") },
   bhop: { label: "Hop by hop", what: "One request followed across systems: what each hop carries, returns and does on failure", render: () => { const x = behPart("hop"); return x && x.body ? behBody(`<p class="bhop-t">${x.title}</p>${x.body}`) : ""; }, sub: () => behSub("hop") },
   bwhy: { label: "Why it's being built", what: "The problem the change solves, with its sources", render: () => behOn() ? behBody(behWhy()) : "" },
