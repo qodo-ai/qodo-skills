@@ -177,6 +177,33 @@ const C = { prs: [P, Q] }, prs = () => C.prs;
         for html in out.values():
             self.assertNotIn('Ready to merge', html)
 
+    def test_when_the_agent_supplies_the_risk_then_a_source_chip_says_why_on_hover(self):
+        from cockpit import styles
+        risk = {"label": "Qodo risk assessment", "fill": [{"via": "qodo", "read": "qodo read pr-review-session risk"}], "fallback": "pr.impact"}
+        rows = [{"field": "pr.risk", "pr": "o/r@feat/x", "state": "valid", "supplied_by": "agent", "attempts": [], "fallback_of": {"state": "none", "attempts": []}},
+                {"field": "pr.risk", "pr": "o/r#2", "state": "valid", "supplied_by": "agent", "fallback_of": {"state": "unavailable"},
+                 "attempts": [{"via": "qodo", "ok": False, "error": "CLI authentication or permission unavailable"}]}]
+        wd = {"widgets": {"rsum": {"state": "valid", "fields": rows}}, "fields": {"pr.risk": risk}}
+        part = (styles.STYLES_DIR / 'widgetdata.js').read_text()
+        part = part.split("/* the warning icon on every view's title")[0]
+        stub = f"""
+const document = {{ addEventListener() {{}}, head: {{ insertAdjacentHTML() {{}} }} }}, location = {{}}, setTimeout = () => {{}}, fetch = () => Promise.reject();
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'), pl = (n, w) => `${{n}} ${{w}}s`, isOpen = () => true, vrBlocks = () => true, VDICON = {{}};
+const KIT = {{ served: false, host: {{ widget_data: {json.dumps(wd)} }} }}, C = {{ prs: [{{ key: 'o/r@feat/x' }}, {{ key: 'o/r#2', number: 2 }}] }}, prs = () => C.prs, prOn = () => true;
+"""
+        code = stub + part + (styles.STYLES_DIR / 'scope.js').read_text() + 'console.log(JSON.stringify([wdSrcChips("rsum"), wdSrc("rsum")]));'
+        done = subprocess.run(['node', '-e', code], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        chips, body = json.loads(done.stdout)
+        self.assertEqual(body, '')   # Merge risk carries it in the header, beside its level, not in the body
+        self.assertIn('title="No PR yet, so Qodo has no risk assessment for this branch; this is the coding agent&#39;s own assessment."', chips.replace("'", '&#39;'))
+        self.assertIn('>Local</span>', chips)
+        self.assertIn('title="Couldn&#39;t fetch the risk assessment from Qodo: the Qodo CLI isn&#39;t signed in or lacks permission (auth); shown from the coding agent instead."', chips.replace("'", '&#39;'))
+        self.assertIn('>Coding agent</span>', chips)
+        self.assertEqual(chips.count('class="chip br-chip"'), 2)   # the Local only chip's look, one per source
+        self.assertNotIn('via the coding agent', chips)
+        self.assertIn('wdSrcChips("rsum")', (styles.STYLES_DIR / 'package.js').read_text())
+
     def test_when_a_branch_has_no_local_review_then_finding_review_is_an_empty_state_not_an_error(self):
         from cockpit import widget_schema
         e = {**B.collect({'checkout': str(self.repo)}, resolve=False), 'findings': [], 'local_review': None}
