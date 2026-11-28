@@ -225,7 +225,14 @@ def main(argv=None):
         f = Path(a.file)
         if not f.exists() and (HOME / f).exists():   # sessions/<id>/enrich.json, written in the data home
             f = HOME / f
-        print(json.dumps(enrich(_session_dir(a.session), json.load(open(f))), indent=2))
+        try:
+            payload = json.load(open(f))
+        except ValueError as e:
+            sys.exit(f"enrich: {f} is not valid JSON ({e}); nothing was saved")
+        try:
+            print(json.dumps(enrich(_session_dir(a.session), payload), indent=2))
+        except ValueError as e:   # a rejected section (decisions, rollback, agent findings): its message, not a traceback
+            sys.exit(f"enrich: {e}")
     elif a.cmd == "reviewers":
         from .reviewers import suggest, basis
         from .session_writer import session_writer
