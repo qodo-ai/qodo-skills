@@ -84,13 +84,13 @@ class ActionsHookTests(unittest.TestCase):
         self.repo = self.home / 'repo'
         (self.repo / 'src').mkdir(parents=True)
 
-    def queue(self, rid='a1', status='open', cwds=None):
+    def queue(self, rid='a1', status='open', cwds=None, pkg='s1'):
         (self.home / 'actions' / f'{rid}.json').write_text(json.dumps(
-            {'id': rid, 'type': 'local-review', 'session': 's1', 'status': status, 'cwds': cwds or [str(self.repo)],
+            {'id': rid, 'type': 'local-review', 'session': pkg, 'status': status, 'cwds': cwds or [str(self.repo)],
              'target': {'repo': 'o/r', 'branch': 'feat/x'}}))
 
-    def stop(self, cwd=None, session='c1', active=False, **env):
-        event = {'hook_event_name': 'Stop', 'session_id': session, 'cwd': str(cwd or self.repo), 'stop_hook_active': active}
+    def stop(self, cwd=None, session='c1', active=False, event=None, **env):
+        event = event or {'hook_event_name': 'Stop', 'session_id': session, 'cwd': str(cwd or self.repo), 'stop_hook_active': active}
         done = subprocess.run([sys.executable, '-B', str(HOOK)], input=json.dumps(event), capture_output=True, text=True,
                               env={**os.environ, 'QODO_AGENT_SESSION_REVIEW_HOME': str(self.home), **env})
         self.assertEqual(done.returncode, 0, done.stderr)
@@ -104,6 +104,29 @@ class ActionsHookTests(unittest.TestCase):
         self.assertIn('a1 (run a local Qodo review of o/r@feat/x)', out['reason'])
         self.assertEqual(self.stop(), {'continue': True})   # shown to this session already
         self.assertEqual(self.stop(session='c2')['decision'], 'block')   # another session in the folder sees it once
+
+    def ran(self, command, output='', session='c1'):   # PostToolUse (Bash): says nothing, binds the package it opened
+        self.assertIsNone(self.stop(event={'hook_event_name': 'PostToolUse', 'session_id': session, 'cwd': str(self.home),
+                                           'tool_name': 'Bash', 'tool_input': {'command': command}, 'tool_response': {'stdout': output}}))
+
+    def test_when_a_session_opened_the_package_then_it_gets_the_request_from_any_folder_and_others_dont(self):
+        pkg = '20261128-201007-f5a7'
+        self.queue(pkg=pkg)
+        self.ran(f'python3 -B "/x/scripts/launch.py" serve --session {pkg} --no-open', session='c1')
+        self.assertEqual(self.stop(session='c2'), {'continue': True})   # the same folder, another session: not its package
+        out = self.stop(cwd=self.home, session='c1')   # the parent folder: still its own package's request
+        self.assertEqual(out['decision'], 'block')
+        self.assertIn('a1 (', out['reason'])
+
+    def test_when_a_wrapped_command_reports_the_package_then_it_is_bound_to_that_session(self):
+        pkg = '20261128-201007-f5a7'
+        self.queue(pkg=pkg)
+        self.ran('$SR review --local .', output=f'Collected session {pkg} -> /h/sessions/{pkg}/review-data.json', session='c3')
+        self.ran('cat notes.md', output='20261128-000000-0000', session='c4')   # not the runtime: no binding
+        self.assertEqual(self.stop(session='c1'), {'continue': True})
+        self.assertEqual(self.stop(cwd=self.home / 'elsewhere', session='c3')['decision'], 'block')
+        bound = json.loads((self.home / 'actions-hook' / 'bindings.json').read_text())
+        self.assertEqual({k: v['agent'] for k, v in bound.items()}, {pkg: 'c3'})
 
     def test_when_nothing_waits_here_then_the_turn_ends(self):
         self.queue(cwds=[str(self.home / 'elsewhere')])
