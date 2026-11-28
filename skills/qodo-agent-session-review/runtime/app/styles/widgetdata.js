@@ -49,7 +49,10 @@ function wdReason(b) {   // the most important reason a widget's data isn't comp
   const hit = (re) => bad.filter((r) => errs(r).some((e) => re.test(e)));
   const local = bad.filter((r) => wdBranch(r.pr) && /^pr\.(findings|triage)$/.test(r.field));
   const failed = local.filter((r) => (r.attempts || []).some((a) => a.via === "local" && !a.ok));   // ran and failed: the error, its reason and the action to run it again
-  if (failed.length) { const q = wdTried(failed[0].attempts); return { text: `the local Qodo review failed${q ? ` (${q})` : ""}`, act: "local" }; }
+  if (failed.length) {   // one line: which branches (or how many), and their reasons in words
+    const ks = [...new Set(failed.map((r) => r.pr))], q = [...new Set(failed.flatMap((r) => wdFails(r.attempts).map(wdPlain)))].join("; ");
+    const who = ks.length === 1 ? `the local Qodo review of ${String(ks[0]).split("/").pop().replace("@", " · ")}` : `${ks.length} local Qodo reviews`;
+    return { text: `${who} failed${q ? `: ${q}` : ""}`, act: "local" }; }
   if (local.some((r) => !((C.prs || []).find((p) => p.key === r.pr) || {}).local_review)) return { text: "no local Qodo review has run on these branches yet", act: "local" };   // the one with an action
   let rs = hit(/MT-AUTH-(MISSING|EXPIRED|INVALID)|CLI authentication|not_logged_in|token_expired/i); if (rs.length) return { text: "Qodo isn't signed in on this machine" };
   rs = hit(/permission limited|\b40[13]\b|forbidden|denied/i); if (rs.length) return { text: `Qodo doesn't have permission to read the ${wdLabels(rs)}` };   // MT-AUTH-FORBIDDEN: signed in, without access

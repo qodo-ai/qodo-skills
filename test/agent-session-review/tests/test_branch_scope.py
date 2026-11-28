@@ -147,8 +147,7 @@ const C = { prs: [P, Q] }, prs = () => C.prs;
         self.assertIn('No local review yet', out['none'])
         self.assertIn('class="br-ill"', out['none'])   # the empty state's illustration
         self.assertIn('>Run local review<', out['none'])
-        self.assertEqual(out['none'].count('data-actall'), 2)   # one action, in Finding review and Merge status; nothing per branch
-        self.assertIn('Run local reviews', out['none'])
+        self.assertEqual(out['none'].count('data-actall'), 1)   # one button, in Finding review's empty state; the bell has the other
         self.assertIn('>Review failed<', out['none'])   # a short status; the reason is on the title icon's hover
         self.assertIn('1 failed · 1 to run', out['none'])
         for html in out.values():
@@ -173,6 +172,9 @@ const C = { prs: [P, Q] }, prs = () => C.prs;
         res = widget_schema.validate({'prs': [e]}, self.root)
         self.assertEqual(res['widgets']['triage']['state'], 'unavailable')   # a review that ran and failed is the error
         self.assertIn('repo_not_connected', res['widgets']['triage']['fields'][0]['attempts'][0]['error'])
+        e['local_review']['failed']['message'] = 'Repository is not connected.\n' + 'x' * 400
+        why = widget_schema.validate({'prs': [e]}, self.root)['widgets']['triage']['fields'][0]['attempts'][0]['error']
+        self.assertEqual(why, 'repo_not_connected: Repository is not connected.')   # one line: the message's first, never the rest
         js = (Path(widget_schema.__file__).parents[1] / 'app' / 'styles' / 'widgetdata.js').read_text()
         self.assertIn('r.state !== "awaiting_local"', js)
 
