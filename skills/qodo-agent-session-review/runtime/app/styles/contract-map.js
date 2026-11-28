@@ -55,6 +55,8 @@ const CM = (() => {
 .cm .e.ch-missing{stroke-dasharray:6 5}
 .cm .e.hot{stroke:var(--accent);stroke-width:2.8}
 .cm .e.off{opacity:.15}
+.cm .dl{fill:none;stroke:var(--line-strong,var(--faint));stroke-width:1.5;stroke-dasharray:5 5}
+.cm .cm-legend i.dl{border:0;border-top:1.5px dashed var(--line-strong,var(--faint));background:none;height:0;vertical-align:3px}
 .cm .e.flow{stroke:var(--accent);stroke-width:2.8;stroke-dasharray:6 10;animation:cmflow .9s linear infinite}
 @keyframes cmflow{to{stroke-dashoffset:-32}}
 .cm .cm-ah path{fill:var(--line-strong,var(--faint))} .cm .cm-ahh path{fill:var(--accent)}
@@ -264,6 +266,7 @@ const CM = (() => {
     const ids = Y.components.map((c) => c.id), idx = Object.fromEntries(ids.map((id, i) => [id, i]));
     const all = [];
     Y.contracts.forEach((c) => c.from && c.to.forEach((t) => { if (t !== c.from && idx[t] !== undefined && idx[c.from] !== undefined) all.push([c.from, t]); }));
+    dataLinks().forEach((l) => all.push([l.a, l.b]));   // after the contracts, so a cycle breaks on a data link first
     const out = Object.fromEntries(ids.map((id) => [id, []]));
     all.forEach(([a, b]) => out[a].push(b));
     const state = {}, back = new Set();
@@ -332,6 +335,9 @@ const CM = (() => {
     const svg = svgEl("svg", { width: W, height: H, "aria-hidden": "true" }), defs = svgEl("defs", {});
     for (const id of ["cm-ah", "cm-ahh"]) { const m = svgEl("marker", { id, class: id, viewBox: "0 0 10 10", refX: "9", refY: "5", markerWidth: "7", markerHeight: "7", orient: "auto-start-reverse" }); m.appendChild(svgEl("path", { d: "M0,0 L10,5 L0,10 z" })); defs.appendChild(m); }
     svg.appendChild(defs); board.insertBefore(svg, board.firstChild);
+    for (const l of dataLinks()) { const a = pos[l.a], b = pos[l.b]; if (!a || !b) continue;   // dashed: the data moves here, but no contract names it
+      const r = route(a, b); if (r.low) H = Math.max(H, r.low + 60);
+      const p = svgEl("path", { d: r.d, class: "dl", "marker-end": "url(#cm-ah)", "data-a": l.a, "data-b": l.b }); p.appendChild(svgEl("title", {})).textContent = l.why; svg.appendChild(p); }
     let loose = 0;
     const labels = [], drawn = new Set();   // a contract with several targets is labelled once, on its first arrow
     for (const g of groups.values()) {
@@ -469,12 +475,23 @@ const CM = (() => {
   const compPart = (n) => (n && (n.part || COMP_PART[n.kind])) || "unknown";
   const conPart = (c) => (c && CON_PART[c.kind]) || "unknown";
   const stepPart = (s) => s.part || (s.component && COMP[s.component] ? compPart(COMP[s.component]) : s.contract ? conPart(CON[s.contract]) : "unknown");
-  const fieldPart = (x) => /^[A-Za-z_]\w*\.[A-Za-z_]\w*$/.test(x.column) ? "table" : "unknown";   // a plain table.column, nothing looser
+  const fieldPart = (x) => { const head = (/^[A-Za-z_]\w*/.exec(x.column) || [""])[0];   // a column that starts with a part's id is stored in that part
+    return COMP[head] ? compPart(COMP[head]) : /^[A-Za-z_]\w*\.[A-Za-z_]\w*$/.test(x.column) ? "table" : "unknown"; };   // else a plain table.column, nothing looser
   const costPart = (k) => k.part || (k.contracts.length ? conPart(CON[k.contracts[0]]) : "unknown");
-  function partsPresent() {   // the legend: only the kinds this package draws
-    const ps = [...Y.components.map(compPart), ...(hasLanes() ? Y.flows.flatMap((f) => f.steps.map(stepPart)) : []), ...(Y.costs || []).map(costPart),
-      ...Y.contracts.flatMap((c) => c.data ? [...(c.data.fields || []).map(fieldPart), ...(c.data.queries || []).map((q) => q.part || "unknown"), ...((c.data.cache || []).length ? ["cache"] : [])] : [])];
+  function partsPresent() {   // the legend under the map: only the kinds the map and the overview draw
+    const ps = [...Y.components.map(compPart), ...(hasLanes() ? Y.flows.flatMap((f) => f.steps.map(stepPart)) : []), ...(Y.costs || []).map(costPart)];
     return Object.keys(PART).filter((p) => ps.includes(p));
+  }
+  /* the data's path between parts that no contract joins: consecutive flow steps on two parts, and a contract's queries that read or write a part */
+  const bare = (s) => String(s || "").replace(/\(.*?\)/g, "").trim().toLowerCase();
+  function dataLinks() {
+    const has = new Set(Y.contracts.flatMap((c) => c.from ? c.to.map((t) => `${c.from}>${t}`) : [])), out = new Map();
+    const add = (a, b, why) => { if (a && b && a !== b && COMP[a] && COMP[b] && !has.has(`${a}>${b}`) && !out.has(`${a}>${b}`)) out.set(`${a}>${b}`, { a, b, why }); };
+    const where = (s) => s.component || (s.contract && CON[s.contract] ? CON[s.contract].from : null);
+    Y.flows.forEach((f) => f.steps.slice(1).forEach((s, i) => add(where(f.steps[i]), where(s), `${f.title}: ${plain(f.steps[i].text)} → ${plain(s.text)}`)));
+    Y.contracts.forEach((c) => ((c.data || {}).queries || []).forEach((q) => { const p = Y.components.find((n) => bare(n.name) === bare(q.target) || n.id === q.target);
+      if (p && c.from) q.op === "read" ? add(p.id, c.from, `${plain(c.name)} reads ${q.target}`) : add(c.from, p.id, `${plain(c.name)} ${q.op === "write" ? "writes" : "calls"} ${q.target}`); }));
+    return [...out.values()];
   }
   const muted = (t) => `<p class="muted" style="margin:0;font-size:14px">${t}</p>`;
   const notChecked = (what) => muted(`Not checked: the agent didn't write ${what}.`);
@@ -806,7 +823,7 @@ const CM = (() => {
         <div class="cm-ctl"><div class="cm-seg" role="radiogroup" aria-label="Show the contracts of"></div><div class="cm-search"><input type="search" autocomplete="off" placeholder="Search contracts, code, parts…" aria-label="Search the contracts"><div class="cm-res" hidden></div></div></div></div>
       <div class="cm-rail"></div>
       <div class="cm-mapwrap"><div class="cm-vp"><div class="cm-sizer"><div class="cm-board"></div></div></div>
-        <div class="cm-legend">${["added", "changed", "removed", "missing", "unchanged"].filter((ch) => Y.counts[ch]).map((ch) => `<span class="ch-${ch}"><i class="${ch === "missing" ? "d" : ""}"></i>${CHANGE[ch]}${ch === "missing" ? ": no PR builds it" : ""}</span>`).join("")}<span><span class="rk high">HIGH RISK</span> a part's riskiest contract</span>${partsPresent().map((p) => `<span class="pl">${PICON(p)}${PART[p][0]}</span>`).join("")}<span class="h">click a contract or a part · J/K next contract · C comment · R reviewed · Esc back</span></div></div>
+        <div class="cm-legend">${["added", "changed", "removed", "missing", "unchanged"].filter((ch) => Y.counts[ch]).map((ch) => `<span class="ch-${ch}"><i class="${ch === "missing" ? "d" : ""}"></i>${CHANGE[ch]}${ch === "missing" ? ": no PR builds it" : ""}</span>`).join("")}<span><span class="rk high">HIGH RISK</span> a part's riskiest contract</span>${dataLinks().length ? `<span><i class="dl"></i>data path, no contract</span>` : ""}${partsPresent().map((p) => `<span class="pl">${PICON(p)}${PART[p][0]}</span>`).join("")}<span class="h">click a contract or a part · J/K next contract · C comment · R reviewed · Esc back</span></div></div>
       ${st.steps.length ? `<div class="cm-step" role="group" aria-label="The data's path, step by step">${stepHtml()}</div>` : ""}
       <div class="cm-body"><nav class="cm-list" aria-label="Contracts"></nav><section class="cm-detail" aria-live="polite"></section></div></div>`;
     el.querySelector(".cm-search input").addEventListener("input", search);
