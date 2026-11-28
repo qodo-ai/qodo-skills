@@ -55,12 +55,15 @@ class WidgetDataViewTests(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stderr)
         return json.loads(out.stdout)
 
-    def test_a_widget_says_in_one_line_why_its_data_is_incomplete(self):
+    def test_the_reason_is_on_the_title_icon_never_in_the_body(self):
         html = self.run_js("wBody('verdict')")
-        self.assertIn("<p>Not all data could be collected because Qodo doesn't have permission to read the commit statuses.</p>", html)
-        self.assertNotIn("<li>", html); self.assertNotIn("Technical details", html); self.assertNotIn("Refresh", html)   # no breakdown, no per-type hints
-        self.assertLess(html.index("wd-one"), html.index("verdict content"))   # above the widget, which still shows
+        self.assertTrue(html.startswith('<i class="wd-mark" hidden data-wd="verdict"></i>'))   # only a hidden mark for the title's icon
+        self.assertNotIn("Not all data", html); self.assertNotIn("wmiss", html); self.assertIn("verdict content", html)
         self.assertIn("CI checks via GitHub", html)   # a value GitHub supplied keeps its quiet tag
+        tip = self.run_js("wdTipHtml('verdict', wdReason('verdict'))")
+        self.assertIn('<span class="tipw wd-tipw" tabindex="0" aria-describedby="wdt-verdict">', tip)   # hover, or keyboard focus
+        self.assertIn('<span class="htip wd-htip" role="tooltip" id="wdt-verdict">Not all data could be collected because Qodo doesn\'t have permission to read the commit statuses.</span>', tip)
+        self.assertNotIn("<button", tip); self.assertNotIn("Refresh", tip)
 
     def test_the_most_important_reason_wins(self):
         wd = {"widgets": {"x": {"state": "unavailable", "fields": [
@@ -77,12 +80,11 @@ class WidgetDataViewTests(unittest.TestCase):
         wd = {"widgets": BRANCH, "fields": FIELDS}
         self.assertEqual(self.run_js("wdReason('verdict')", wd=wd), {"text": "no local Qodo review has run on these branches yet", "act": "local"})
         self.assertEqual(self.run_js("wdReason('prstable').text", wd=wd), "local branches have no pull request yet, so there are no merge readiness and CI checks to read")
-        self.assertNotIn("<button", self.run_js("wdNote('verdict')", wd=wd))   # an empty slot shows no button
-        html = self.run_js("wdNote('verdict')", wd=wd, act=True)
-        self.assertIn('<button type="button" class="btn sm" data-wdact="local">Run local reviews</button>', html)
-        self.assertEqual(html.count("<button"), 1)
-        done = self.run_js("(WDDONE.local = true, wdNote('verdict'))", wd=wd, act=True)
-        self.assertIn('<span class="wd-queued">Queued for the agent, will run on its next turn</span>', done); self.assertNotIn("<button", done)
+        self.assertNotIn("wd-hint", self.run_js("wdTipHtml('verdict', wdReason('verdict'))", wd=wd))   # an empty slot: no pointer to a button
+        tip = self.run_js("wdTipHtml('verdict', wdReason('verdict'))", wd=wd, act=True)
+        self.assertIn('<span class="wd-hint">Run local reviews is in the data warnings, beside Refresh.</span>', tip); self.assertNotIn("<button", tip)   # the button lives in the bell
+        self.assertIn('<span class="wd-hint">Queued for the agent, will run on its next turn.</span>', self.run_js("(WDDONE.local = true, wdTipHtml('verdict', wdReason('verdict')))", wd=wd, act=True))
+        self.assertIn('<button type="button" class="btn sm" data-wdact="local">Run local reviews</button>', self.run_js("wdActHtml('local')", act=True))
 
     def test_the_notification_center_lists_one_short_error_per_widget(self):
         wd = {"widgets": BRANCH, "fields": FIELDS}
@@ -101,7 +103,10 @@ class WidgetDataViewTests(unittest.TestCase):
     def test_raw_read_errors_read_as_words_with_their_code(self):
         cases = {"codebase/read-review-data: MT-VALIDATION (exit 1)": "Qodo rejected the request (MT-VALIDATION, exit 1)",
                  "codebase/read-review-data: unreadable response (exit 2)": "Qodo returned something the agent couldn't read (exit 2)",
-                 "read unavailable": "Qodo doesn't offer this read for this repository (unavailable)", "something new": "something new"}
+                 "read unavailable": "Qodo doesn't offer this read for this repository (unavailable)", "something new": "something new",
+                 "review failed: a2a_passthrough_failed: remote terminal_state=failed: {\"error\":\"'o/web' isn't connected to this Qodo workspace, so Qodo has no access": "the repository isn't connected to this Qodo workspace (repo_not_connected)",
+                 "review failed: repo_not_connected": "the repository isn't connected to this Qodo workspace (repo_not_connected)",
+                 "review failed: a2a_passthrough_failed: remote terminal_state=failed": "Qodo's review service failed (a2a_passthrough_failed)"}
         out = self.run_js("[" + ",".join(f"wdPlain({{via:'codebase',error:{json.dumps(e)}}})" for e in cases) + "]")
         self.assertEqual(out, list(cases.values()))
         self.assertNotIn("litegit", self.part.lower())
@@ -112,6 +117,7 @@ class WidgetDataViewTests(unittest.TestCase):
     def test_the_page_decorates_titles_and_puts_the_bell_beside_refresh(self):
         self.assertIn('rf.before(bell)', self.part)   # beside Refresh
         self.assertIn('box.querySelector("h2")', self.part)   # the warning icon on the title of the page, Reader or full-screen view
+        self.assertIn('if (t.closest(".wd-tipw")) return e.preventDefault();', self.part)   # a click on the icon never folds the widget
         self.assertIn("new MutationObserver(", self.part)   # after every redraw
         self.assertIn("x.dataset.toc = b;", self.part)   # a jump goes the way the nav's sub-menu does: unfold, scroll
         styles = (util.ROOT / "cockpit/styles.py").read_text()

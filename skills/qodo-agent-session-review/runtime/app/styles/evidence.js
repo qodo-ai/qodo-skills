@@ -105,7 +105,7 @@ function missHtml(m) {   // missing or failed data, in words: what's missing, wh
 }
 const wEmpty = (b) => WERR[b] ? missHtml({ what: `${wname(b)} couldn't be built from this review's data.`, fix: "Use Refresh to try again; if it happens again, report it with the details below.", detail: WERR[b] })
   : `<p class="wempty">${esc(WEMPTY[b] || `${wname(b)} has nothing to show for this review yet.`)}</p>`;   // a widget with no data keeps its place and says why
-const wBody = (b) => { const h = has(b) && widgetHtml(b), n = wdNote(b); return n && wdNone(b) ? n : h ? wdSrc(b) + n + h : n || wEmpty(b); };   // every view of a widget (page, Reader, full screen): its data's state (widgetdata.js), then the widget or why it's empty
+const wBody = (b) => { const h = has(b) && widgetHtml(b); return wdNote(b) + (h ? wdSrc(b) + h : wEmpty(b)); };   // every view of a widget (page, Reader, full screen): the widget, or why it's empty; its data warning is on the title icon (widgetdata.js)
 function gapHtml() {   // PRs asked for that aren't in the review: above every page, in its flow, so the header and nav never cover it
   const g = KIT.host.collection_gap; if (!g) return "";
   return missHtml({ what: `${g.collected} of ${g.requested} requested PRs are in this review.`, why: g.why, fix: `${g.omitted.length ? `Missing: ${g.omitted.map(shortPr).join(", ")}. ` : ""}${g.fix}` });
