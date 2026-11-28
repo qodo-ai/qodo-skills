@@ -184,7 +184,36 @@ class SystemRenderTests(RenderBase, unittest.TestCase):
         html = self.run_js(y, "lanesHtml(Y.flows[0],0)")
         self.assertEqual(html.count('class="ln-h"'), 2)   # o/cli and o/api
         self.assertEqual(html.count('class="stp'), 3); self.assertEqual(html.count('lane-e cost'), 1)
-        self.assertIn("carries roots", html); self.assertIn("Fan-out", html); self.assertIn('data-cmflow="0"', html)
+        self.assertIn("carries roots", html); self.assertIn("Fan-out", html); self.assertNotIn("data-cmflow", html)   # the stepper under the map walks it
+
+
+class StepperTests(unittest.TestCase):
+    """The data's path, one step at a time: flat Back and Next inside the widget, never a floating bar or a button to open it."""
+    SRC = (util.ROOT / 'app/styles/contract-map.js').read_text()
+
+    def step(self, walk):
+        fn = self.SRC[self.SRC.index("  function stepHtml() {"):self.SRC.index("  const renderStep = ")]
+        flows = [{"title": "Leave", "steps": [{"text": "a"}, {"text": "b <i>"}]}, {"title": "Join", "steps": [{"text": "c"}]}]
+        code = ("const esc=(s)=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;'),md=esc;"
+                f"const Y={{flows:{json.dumps(flows)}}};const st={{walk:{walk},steps:Y.flows.flatMap((f,a)=>f.steps.map((s,b)=>({{fi:a,si:b,f,s}})))}};" + fn + "result=stepHtml();")
+        r = subprocess.run(['node', '-e', SCRIPT], input=json.dumps({'code': code}), capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    def test_back_and_next_walk_every_flow_in_order(self):
+        first, mid, last = self.step(0), self.step(1), self.step(2)
+        self.assertIn('data-cmw="-1" disabled', first); self.assertIn("Leave · step 1 of 2", first)
+        self.assertIn("Leave · step 2 of 2", mid); self.assertIn("b &lt;i&gt;", mid); self.assertNotIn("disabled", mid)
+        self.assertIn("Join · step 1 of 1", last); self.assertIn('data-cmw="1" disabled', last)
+
+    def test_it_sits_in_the_widget_and_nothing_opens_or_floats_it(self):
+        self.assertNotIn("Follow the data ▸", self.SRC); self.assertNotIn("Follow on the map", self.SRC)
+        sheet = self.SRC[self.SRC.index("const SHEET = `"):self.SRC.index("const CHANGE = ")]
+        self.assertNotIn("cm-walk", self.SRC); self.assertNotIn("position:fixed", sheet)
+        self.assertIn('<div class="cm-step" role="group"', self.SRC)   # mounted under the map, in the widget's own layout
+
+    def test_nothing_sticks_in_reader_or_full_screen(self):
+        self.assertIn(".rd-w .cm .cm-bar,#wfm .cm .cm-bar,.rd-w .cm .cm-list,#wfm .cm .cm-list{position:static;max-height:none}", self.SRC)
 
 
 class PartIconTests(RenderBase, unittest.TestCase):
