@@ -32,7 +32,7 @@ class HumanDecisionsTests(unittest.TestCase):
 
     def test_human_decisions_use_the_agent_decisions_rows_with_source_and_implemented(self):
         html = self.run_js("bHumanDec()")
-        self.assertIn('<table class="pkt-tab dtab"><thead><tr><th>Decision</th><th>Source</th><th>Implemented</th><th>Chosen over</th></tr></thead>', html)
+        self.assertIn('<table class="pkt-tab dtab hdtab"><thead><tr><th>Decision</th><th>Source</th><th>Implemented</th><th>Chosen over</th></tr></thead>', html)
         self.assertIn('<tr class="pkt-r dtr" data-dtog="hd|0" aria-expanded="false" tabindex="0"><td><div class="pkt-n"><span class="pkt-cv" aria-hidden="true"></span><span class="dnum">1</span>', html)
         self.assertIn('<a class="dkind hsrc ctx" href="https://linear.app/x/GIT-2140" target="_blank" rel="noopener"', html)   # the linked source, named and linked
         self.assertIn('<span class="dkind hsrc">Prompt</span>', html)
@@ -47,6 +47,11 @@ class HumanDecisionsTests(unittest.TestCase):
         html = self.run_js("bHumanDec()")
         self.assertIn('<button class="pv" data-hfilt="src:prompt" aria-pressed="false">Prompt<span class="dfn">1</span></button>', html)
         self.assertIn('data-hfilt="impl:no" aria-pressed="false">Not as decided<span class="dfn">1</span>', html)
+        self.assertIn('data-hfilt="src:none" aria-pressed="false">No source<span class="dfn">1</span>', html)   # every row has a chip to filter by
+        self.assertEqual(self.run_js("bHumanDec()", hf={"src": "none", "impl": "all"}).count('class="pkt-r dtr'), 1)
+        self.assertIn('<table class="pkt-tab dtab hdtab">', html)   # titles wrap instead of being cut
+        css = (util.ROOT / "app/styles/package.html").read_text()
+        self.assertIn(".dtab.hdtab .dtitle{white-space:normal; overflow:visible; text-overflow:clip}", css)
         only = self.run_js("bHumanDec()", hf={"src": "all", "impl": "no"})
         self.assertEqual(only.count('class="pkt-r dtr'), 1); self.assertIn('data-dtog="hd|1"', only)   # numbers kept through a filter
         self.assertIn("No decision matches these filters.", self.run_js("bHumanDec()", hf={"src": "prompt", "impl": "yes"}))

@@ -15,12 +15,12 @@ function bHumanDec() {   // what was chosen, over what, and why; its source and 
   const uid = (i) => "hd|" + i, cnt = (f) => all.filter(f).length, items = all.map((x, i) => [x, i]);
   const ds = items.filter(([x]) => (HF.src === "all" || hSrc(x) === HF.src) && (HF.impl === "all" || hImpl(x) === HF.impl));
   const seg = (key, label, opts) => `<div class="pviews" role="group" aria-label="${label}">${opts.filter((o) => o[0] === "all" || o[2]).map(([v, t, n]) => `<button class="pv" data-hfilt="${key}:${v}" aria-pressed="${HF[key] === v}">${esc(t)}<span class="dfn">${n}</span></button>`).join("")}</div>`;
-  const srcF = seg("src", "Instruction source", [["all", "All", all.length], ["prompt", "Prompt", cnt((x) => hSrc(x) === "prompt")], ["context", "Linked source", cnt((x) => hSrc(x) === "context")]]);
+  const srcF = seg("src", "Instruction source", [["all", "All", all.length], ["prompt", "Prompt", cnt((x) => hSrc(x) === "prompt")], ["context", "Linked source", cnt((x) => hSrc(x) === "context")], ["none", "No source", cnt((x) => hSrc(x) === "none")]]);
   const implF = seg("impl", "Implemented", [["all", "All", all.length], ["yes", "Implemented", cnt((x) => hImpl(x) === "yes")], ["no", "Not as decided", cnt((x) => hImpl(x) === "no")], ["open", "Not checked", cnt((x) => hImpl(x) === "open")]]);
   const rows = ds.map(([x, i]) => dRowHtml(uid(i), i + 1, x.decision, [hSrcCell(x), HIMPL[hImpl(x)][0] ? pkDot(HIMPL[hImpl(x)]) : `<span class="pkd">${HIMPL.open[1]}</span>`, x.instead ? `<span class="pkd">${md(x.instead)}</span>` : '<span class="pkd">—</span>'],
     () => `<section class="dsec"><h4>Why</h4><p>${md(x.why || "")}</p></section>${x.instead ? `<section class="dsec"><h4>Chosen over</h4><p>${md(x.instead)}</p></section>` : ""}`
       + (hImpl(x) !== "open" || (x.ev || []).length ? `<section class="dsec"><h4>Implemented</h4>${hImpl(x) === "no" ? `<p>${md(x.implemented_why || "")}</p>` : ""}${(x.ev || []).length ? `<p class="dfrom">${hEv(x)}</p>` : ""}</section>` : ""))).join("");
-  return `<div class="dfilts">${srcF}${implF}${dAllBtn(ds.map(([, i]) => uid(i)))}</div>${ds.length ? dTab(["Decision", "Source", "Implemented", "Chosen over"], rows) : `<p class="muted">No decision matches these filters.</p>`}`;
+  return `<div class="dfilts">${srcF}${implF}${dAllBtn(ds.map(([, i]) => uid(i)))}</div>${ds.length ? dTab(["Decision", "Source", "Implemented", "Chosen over"], rows).replace('class="pkt-tab dtab"', 'class="pkt-tab dtab hdtab"') : `<p class="muted">No decision matches these filters.</p>`}`;
 }
 document.addEventListener("click", (e) => { const f = e.target.closest && e.target.closest("[data-hfilt]"); if (!f) return;
   const [k, v] = f.dataset.hfilt.split(":"); HF[k] = v; store.set(HFKEY, HF); keepScroll(() => {}); });
