@@ -56,8 +56,10 @@ def require(style: str | None) -> str:
 
 
 def cli_style(style: str | None) -> str:
-    """--style from the command line: Work Package, the only review page. An old style's name says so in one line and opens it."""
-    if style and style.lower() != DEFAULT:
+    """--style from the command line: Work Package, or the notes app (cockpit). An old style's name says so in one line and opens Work Package."""
+    if style and style.lower() in STYLES:
+        return style.lower()
+    if style:
         import sys
         print(f"The {style!r} review style was removed; opening Work Package.", file=sys.stderr)
     return DEFAULT
