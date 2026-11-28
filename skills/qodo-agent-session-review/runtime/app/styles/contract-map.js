@@ -730,7 +730,10 @@ const CM = (() => {
     const x = st.steps[st.walk]; if (!x) return "";
     return `<button class="cm-btn sm" type="button" data-cmw="-1" ${st.walk <= 0 ? "disabled" : ""}>← Back</button><div class="wt" aria-live="polite"><b>${esc(x.f.title || "The data's path")} · step ${x.si + 1} of ${x.f.steps.length}</b><span>${md(x.s.text)}</span></div><button class="cm-btn sm pri" type="button" data-cmw="1" ${st.walk >= st.steps.length - 1 ? "disabled" : ""}>Next →</button>`;
   }
-  const renderStep = () => { const b = $(".cm-step"); if (b) b.innerHTML = stepHtml(); };
+  const renderStep = () => { const b = $(".cm-step"); if (!b) return;   // keyboard focus stays on the same control, or the one still enabled at either end
+    const a = document.activeElement, was = a && b.contains(a) ? a.dataset.cmw : null;
+    b.innerHTML = stepHtml();
+    if (was) { const t = b.querySelector(`[data-cmw="${was}"]:not([disabled])`) || b.querySelector("[data-cmw]:not([disabled])"); if (t) t.focus({ preventScroll: true }); } };
   function startWalk(fi, si) {   // a flow card or a "step N" link moves the stepper there
     const i = st.steps.findIndex((x) => x.fi === fi && x.si === si); if (i >= 0) walkTo(i);
     const b = $(".cm-step"); if (b) { const r = b.getBoundingClientRect(); if (r.top < 60 || r.bottom > innerHeight) b.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" }); }

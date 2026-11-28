@@ -101,7 +101,7 @@ class ValidatorTests(unittest.TestCase):
     def test_gaps_block_only_on_what_the_agent_writes(self):
         statuses = {'complete': False, 'status': 'permission_limited', 'attempts': [{'via': 'codebase', 'ok': False, 'error': '403'}]}
         pr = {**self.PR, 'decisions': [1], 'layers': [1], 'read_evidence': {'sections': sections(statuses=statuses)}, 'files': [{'path': 'a.py', 'hunks': [], 'patch_evidence': {'complete': True, 'items': [{'patch_complete': True}]}}]}
-        data = {'product': True, 'prs': [pr], 'system': {'contracts': [{'data': {'fields': [1]}}], 'contracts_with_data': ['c'], 'flows': [1], 'costs': [1], 'boundaries': [1]}, 'impact': [{'factors': {'radius': {'level': 'low'}}}],
+        data = {'product': True, 'prs': [pr], 'system': {'x': 1}, 'impact': [{'factors': {'radius': {'level': 'low'}}}],
                 'story': [{'kind': 'brief', 'assets': [1]}, {'kind': 'flow', 'answers': [1], 'decisions': [1], 'contracts': [1]}]}
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / 'sessions').mkdir()
