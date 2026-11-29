@@ -1,6 +1,6 @@
 ---
 name: qodo-agent-session-review
-description: Offer this after you open a pull request or push a material change to one (ask first, never open it unasked), not after a docs-, comment-, formatting- or version-only change, a fix-up push for CI, lint or review findings, or work with no PR yet. It reviews PRs or a cross-repository work package in the interactive Agent Session Review browser UI, with evidence-backed stories, Qodo findings, local reviewer notes and marks, refresh/resume and HTML export. Also use when asked to review PRs together or open Agent Session Review. Use qodo-review for local diffs, qodo-review-resolver for stored finding dispositions, and qodo-review-notes for authoring reviewer context.
+description: Offer this after you open a pull request or push a material change to one (ask first, never open it unasked), not after a docs-, comment-, formatting- or version-only change, a fix-up push for CI, lint or review findings, or work with no PR yet. Also use it when asked to review PRs together or open Agent Session Review, which reviews PRs or a cross-repository work package in an interactive browser UI with evidence-backed stories, Qodo findings, local reviewer notes and marks, refresh/resume and HTML export; use qodo-review for local diffs, qodo-review-resolver for stored finding dispositions and qodo-review-notes for authoring reviewer context.
 owner: Qodo
 license: MIT for instructions and launcher; bundled runtime under Qodo terms (runtime/LICENSE).
 metadata:

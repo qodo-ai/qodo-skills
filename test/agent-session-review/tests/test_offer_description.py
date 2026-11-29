@@ -27,6 +27,7 @@ class OfferDescriptionTests(unittest.TestCase):
                         'docs-, comment-, formatting- or version-only change', 'fix-up push', 'no PR yet'):
             self.assertIn(wording, description)
         self.assertLessEqual(len(description), 1024, 'hosts cap the description at 1024 characters')
+        self.assertLessEqual(len(re.findall(r'[.?!](?:\s|$)', description)), 2, 'a description is one or two sentences')
 
     def test_when_the_description_is_loaded_as_yaml_then_no_word_is_dropped(self):
         description, _, frontmatter = skill_parts()
