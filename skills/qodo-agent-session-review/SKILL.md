@@ -124,7 +124,9 @@ Only call Qodo review complete with completed status, review_complete=true and m
 HEAD evidence. Use plain prose without branded headings or repeated slogans.
 
 Keep what comes before it short, and end your reply with exactly these two lines, using the work
-package's name and the plain loopback URL (never a sign-in link):
+package's name and the plain loopback URL (never a sign-in link). That URL opens only in a browser
+already signed in; if you opened the review in your integrated browser, say just before them that
+the link works there, and that the page's Open in external browser signs in any other browser:
 
 - Review is ready for <work package name>
 - [Open Agent Session Review](<http://127.0.0.1:PORT/>)
