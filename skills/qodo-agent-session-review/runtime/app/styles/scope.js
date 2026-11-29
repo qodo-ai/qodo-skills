@@ -19,7 +19,10 @@ function brLocal(p) {   // the branch's local Qodo review: [state, words]; ok (a
   return lr.at_head ? ["ok", `Local Qodo review of ${sha(lr.commit)}, the branch tip`]
     : ["stale", `The local Qodo review ran on ${sha(lr.commit) || "an older commit"}; the branch has new commits since`];
 }
-const brReviewed = (p) => !!p.local_review && !p.local_review.failed;   // a local review ran (Package contents' Open findings)
+const brReviewed = (p) => brLocal(p)[0] === "ok";   // a local review of the branch tip (Package contents' Open findings); an older one has none
+const brChips = (p) => { const s = brLocal(p)[0], n = (p.findings || []).filter(isOpen).length;   // a branch card's review state, for Package contents
+  const [t, x] = s === "ok" ? [n ? "warn" : "ok", n ? pl(n, "open finding") : "No open findings"] : s === "failed" ? ["bad", "Review failed"] : s === "stale" ? ["warn", "Local review out of date"] : ["bad", "Not reviewed yet"];
+  return `<span class="pchip ${t}">${esc(x)}</span>`; };
 const brTodo = () => prs().filter((p) => isBr(p) && brLocal(p)[0] !== "ok");
 const sq = (s) => `'${String(s).replace(/'/g, "'\\''")}'`;   // one shell word, whatever the folder is called: quotes, $( ) and backticks stay text
 function brPrompt() {   // what Copy remediation prompt copies: the local Qodo review of each branch that needs one, kept in this package
@@ -89,4 +92,4 @@ svg.br-pc{fill:none!important;stroke:currentColor!important}
 .vd-br>.act{grid-column:1/-1;margin:4px 0 0}
 </style>`);
 if (typeof WDACT === "object") WDACT.local = { label: "Copy remediation prompt", run: brCopy, once: false, when: () => brTodo().length > 0 };   // the notification center's action slot: the same prompt, and it can be copied again
-Object.assign(globalThis, { isBr, scopeCount, brIcon, brChip, brHead, brHost, brReviewed, brCopy, brPrompt, brAction, brNotReady });   // package.js reaches these through globalThis, so its functions also run without this part
+Object.assign(globalThis, { isBr, scopeCount, brIcon, brChip, brHead, brHost, brReviewed, brChips, brCopy, brPrompt, brAction, brNotReady });   // package.js reaches these through globalThis, so its functions also run without this part

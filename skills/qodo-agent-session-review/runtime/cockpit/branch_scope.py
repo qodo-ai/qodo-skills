@@ -62,22 +62,29 @@ def remote_repo(url: str | None) -> tuple[str | None, str | None]:
     if not m:
         return None, None
     path = m["path"].strip("/")
-    if m["host"] == "ssh.dev.azure.com" and path.startswith("v3/"):
+    if m["host"] in AZURE_SSH and path.startswith("v3/"):
         path = path[3:]
     path = re.sub(r"/_git/", "/", path)   # Azure's HTTPS form: org/project/_git/repo is the repository org/project/repo, as qodo names it
     return m["host"].lower(), path
 
 
+AZURE_SSH = ("ssh.dev.azure.com", "vs-ssh.visualstudio.com")   # Azure's SSH hosts: v3/org/project/repo
+
+
 def web_url(host: str | None, repo: str | None, branch: str | None = None) -> str | None:
     if not host or not repo:
         return None
-    if "azure" in host or "visualstudio" in host:   # the web address puts /_git/ back
+    azure = "azure" in host or "visualstudio" in host
+    if azure:   # the web address puts /_git/ back; an SSH remote's repo opens on dev.azure.com
         parts = repo.split("/")
         repo = "/".join(parts[:-1] + ["_git", parts[-1]]) if len(parts) > 2 and "_git" not in parts else repo
+        host = "dev.azure.com" if host in AZURE_SSH else host
     base = f"https://{host}/{repo}"
     if not branch:
         return base
     b = quote(branch, safe="/")
+    if azure:
+        return f"{base}?version=GB{quote(branch, safe='')}"
     if "gitlab" in host:
         return f"{base}/-/tree/{b}"
     if "bitbucket" in host:

@@ -367,7 +367,7 @@ def main(argv=None):
                     first = next((l.strip() for l in text.splitlines() if l.strip()), "")
                     if not first:
                         raise ValueError("empty file: not a `qodo review --json` result")
-                    if "{" in text or not re.search(r"\b(error|failed|not connected|unauthori[sz]ed|forbidden|denied|[a-z]+_[a-z_]+)\b", first, re.I):
+                    if "{" in text or not re.match(r"(?:qodo[\w ]*:\s*)?(?:error|fatal)\b", first, re.I):
                         raise ValueError("not a `qodo review --json` result, nor the error it printed (cut-off JSON, log lines or another file): nothing kept")
                     result = {"error": {"message": first[:300]}}
                 rec = qodo_local.add(result, pr=a.pr, repo=a.repo, branch=a.branch, commit=a.commit, cwd=a.dir or os.getcwd())

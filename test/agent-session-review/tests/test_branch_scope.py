@@ -361,11 +361,15 @@ const KIT = {{ served: false, host: {{ widget_data: {json.dumps(wd)} }} }}, C = 
             e2 = {**B.collect({'checkout': str(self.repo)}, resolve=False)}
             shutil_rm = [p.unlink() for p in store.glob('*.json')]
             qodo_local.add(good, cwd=str(self.repo), commit='0' * 40)   # reviewed an older commit
-            branch_findings(e2, {})
+            self.assertEqual(branch_findings(e2, {}), [])   # an older commit's findings aren't counted as the branch tip's
         stale = widget_schema._local_review('pr.findings', e2)
         self.assertEqual(stale['state'], 'awaiting_local')   # a review of an older commit asks for a new one
         self.assertEqual(B.remote_repo('https://dev.azure.com/org/proj/_git/r'), ('dev.azure.com', 'org/proj/r'))   # as qodo names it
         self.assertEqual(B.web_url('dev.azure.com', 'org/proj/r'), 'https://dev.azure.com/org/proj/_git/r')
+        self.assertEqual(B.remote_repo('git@ssh.dev.azure.com:v3/org/proj/r'), ('ssh.dev.azure.com', 'org/proj/r'))
+        self.assertEqual(B.remote_repo('org@vs-ssh.visualstudio.com:v3/org/proj/r'), ('vs-ssh.visualstudio.com', 'org/proj/r'))
+        self.assertEqual(B.web_url('ssh.dev.azure.com', 'org/proj/r', 'feat/x'), 'https://dev.azure.com/org/proj/_git/r?version=GBfeat%2Fx')   # Azure's branch view, on its web host
+        self.assertEqual(B.web_url('github.com', 'o/r', 'feat/x'), 'https://github.com/o/r/tree/feat/x')
         git(self.repo, 'update-ref', 'refs/remotes/origin/feat/x', e['head_sha'])   # pushed, no upstream configured
         self.assertTrue(B.local_state(str(self.repo), 'feat/x', e['head_sha'], 'main')['pushed'])
         self.assertIsNone(B.pr_relation(e, 'f' * 40))   # a fork's commit isn't this branch's work
@@ -459,7 +463,7 @@ const KIT = {{ served: false, host: {{ widget_data: {json.dumps(wd)} }} }}, C = 
             f = self.root / 'in.txt'; f.write_text(text)
             return subprocess.run([os.sys.executable, '-B', '-m', 'cockpit', 'local', 'add', str(f), '--dir', str(self.repo), '--commit', 'c'],
                                   capture_output=True, text=True, env=env, cwd=str(runtime))
-        for junk in ('{"findings": [{"id": "f1"', 'INFO starting review\n{"findings": []}', 'just some notes'):   # cut-off JSON, log lines, another file
+        for junk in ('{"findings": [{"id": "f1"', 'INFO starting review\n{"findings": []}', 'just some notes', 'Build failed: 3 errors\n'):   # cut-off JSON, log lines, another file, another tool's failure
             done = add(junk)
             self.assertNotEqual(done.returncode, 0, junk)
             self.assertIn('nothing kept', done.stderr)
@@ -476,6 +480,22 @@ const KIT = {{ served: false, host: {{ widget_data: {json.dumps(wd)} }} }}, C = 
         for f, needle in (('kit.js', 'p.number != null ? "#" + p.number'), ('contract-map.js', 'p.number != null ? "#" + p.number'), ('evidence.js', 'p.number != null ? "#" + p.number')):
             self.assertIn(needle, (styles.STYLES_DIR / f).read_text())
         self.assertIn('globalThis.brNotReady?.(B)', js)   # a mixed package isn't ready while a branch isn't
+
+    def test_when_package_contents_shows_a_branch_card_then_it_shows_its_local_review_not_pr_state(self):
+        from cockpit import styles
+        js = (styles.STYLES_DIR / 'package.js').read_text()
+        self.assertIn('br && globalThis.brIcon?.() ||', js[js.index('const card = (p, step)'):])
+        self.assertIn('br && globalThis.brChips?.(p) || prChips(p)', js)   # no "State not checked yet" or "CI: Unknown" on a branch
+        stub = ('globalThis.document = { addEventListener() {}, head: { insertAdjacentHTML() {} } };'
+                'const pl = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`, esc = (s) => s, isOpen = (f) => !f.done, prs = () => [], C = {}, KIT = {};')
+        cases = [{'local_review': {'commit': 'a', 'at_head': True}, 'findings': [{}, {}]}, {'local_review': {'commit': 'a', 'at_head': True}, 'findings': []},
+                 {'local_review': {'commit': 'a', 'at_head': False}}, {'local_review': {'failed': {}}}, {}]
+        code = stub + (styles.STYLES_DIR / 'scope.js').read_text() + f'\nconsole.log(JSON.stringify({json.dumps(cases)}.map((p) => [brChips(p), brReviewed(p)])))'
+        done = subprocess.run(['node', '-e', code], capture_output=True, text=True)
+        got = json.loads(done.stdout or 'null')
+        self.assertEqual(got, [['<span class="pchip warn">2 open findings</span>', True], ['<span class="pchip ok">No open findings</span>', True],
+                               ['<span class="pchip warn">Local review out of date</span>', False], ['<span class="pchip bad">Review failed</span>', False],
+                               ['<span class="pchip bad">Not reviewed yet</span>', False]], done.stderr)
 
     def test_when_two_branches_fail_the_same_way_then_each_keeps_its_own_review(self):
         git(self.repo, 'commit', '-qam', 'more on x'); git(self.repo, 'checkout', '-qb', 'feat/y', 'main')
