@@ -63,7 +63,7 @@ function wdReason(b) {   // the most important reason a widget's data isn't comp
   rs = bad.filter((r) => r.state === "unrecorded" || (r.fallback_of && r.fallback_of.state === "unrecorded")); if (rs.length) return { text: `this package was collected before the ${wdLabels(rs)} ${new Set(rs.map((r) => r.field)).size > 1 ? "were" : "was"} recorded` };   // the verb counts the names, not the PRs
   return { text: `the coding agent hasn't written the ${wdLabels(bad)} yet` };
 }
-/* the error's one action: a slot another part fills, e.g. WDACT.local = { label: "Copy prompt", run: (button) => Promise, once: false } (once: false stays clickable) */
+/* the error's one action: a slot another part fills, e.g. WDACT.local = { label: "Copy remediation prompt", run: (button) => Promise, once: false } (once: false stays clickable) */
 const WDACT = {}, WDDONE = {};
 const wdActHtml = (k) => WDDONE[k] && WDACT[k] ? `<button type="button" class="btn sm" disabled title="Queued for the agent, will run on its next turn">${esc(WDACT[k].label)} <span class="chip act-st">Queued</span></button>`   // a state on the button, as Finding review's (scope.js), never a sentence
   : WDACT[k] ? `<button type="button" class="btn sm" data-wdact="${k}">${esc(WDACT[k].label)}</button>` : "";

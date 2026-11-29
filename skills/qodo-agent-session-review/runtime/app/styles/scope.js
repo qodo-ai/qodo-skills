@@ -22,7 +22,7 @@ function brLocal(p) {   // the branch's local Qodo review: [state, words]; ok (a
 const brReviewed = (p) => !!p.local_review && !p.local_review.failed;   // a local review ran (Package contents' Open findings)
 const brTodo = () => prs().filter((p) => isBr(p) && brLocal(p)[0] !== "ok");
 const sq = (s) => `'${String(s).replace(/'/g, "'\\''")}'`;   // one shell word, whatever the folder is called: quotes, $( ) and backticks stay text
-function brPrompt() {   // what Copy prompt copies: the local Qodo review of each branch that needs one, kept in this package
+function brPrompt() {   // what Copy remediation prompt copies: the local Qodo review of each branch that needs one, kept in this package
   const L = "<session-review>", rows = brTodo().map((p, i) => { const co = sq((p.local || {}).checkout || "<checkout>"), base = String(p.base_sha || p.base || "").replace(/[^\w./-]/g, "");
     const out = `"\${TMPDIR:-/tmp}/asr-local-review-${String(C.session).replace(/[^\w-]/g, "")}-${i + 1}.json"`, head = String(p.head).replace(/`/g, "");   // the result outside the checkout: an untracked file there would be reviewed
     return [`- Branch \`${head}\` in ${co} (base ${base}):`,
@@ -43,7 +43,7 @@ function brCopy(btn) {   // copy the prompt; "Copied" for a moment, or the text 
 }
 function brAction() {   // the one action for the package: copy a prompt that runs the local reviews it still needs
   if (!brTodo().length) return "";
-  return `<div class="act"><button type="button" class="btn pri" data-brcopy title="Copies a prompt for your coding agent: run the local Qodo review of each branch that needs one and keep it in this package">Copy prompt</button></div>`;
+  return `<div class="act"><button type="button" class="btn pri" data-brcopy title="Copies a prompt for your coding agent: run the local Qodo review of each branch that needs one and keep it in this package">Copy remediation prompt</button></div>`;
 }
 const BRILL = `<svg class="br-ill" viewBox="0 0 120 84" aria-hidden="true"><rect x="22" y="10" width="58" height="66" rx="7" class="i-pg"/><path d="M33 26h30M33 37h36M33 48h24" class="i-ln"/>
   <circle cx="76" cy="50" r="15" class="i-gl"/><path d="m87 61 11 11" class="i-hd"/><path d="M70 50h12M76 44v12" class="i-pl"/></svg>`;   // a page under a lens: nothing reviewed yet (theme tokens, light and dark)
@@ -88,5 +88,5 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 svg.br-pc{fill:none!important;stroke:currentColor!important}
 .vd-br>.act{grid-column:1/-1;margin:4px 0 0}
 </style>`);
-if (typeof WDACT === "object") WDACT.local = { label: "Copy prompt", run: brCopy, once: false, when: () => brTodo().length > 0 };   // the notification center's action slot: the same prompt, and it can be copied again
+if (typeof WDACT === "object") WDACT.local = { label: "Copy remediation prompt", run: brCopy, once: false, when: () => brTodo().length > 0 };   // the notification center's action slot: the same prompt, and it can be copied again
 Object.assign(globalThis, { isBr, scopeCount, brIcon, brChip, brHead, brHost, brReviewed, brCopy, brPrompt, brAction, brNotReady });   // package.js reaches these through globalThis, so its functions also run without this part

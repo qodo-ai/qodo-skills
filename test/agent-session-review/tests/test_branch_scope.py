@@ -176,7 +176,7 @@ class BranchScopeTests(unittest.TestCase):
         shown = view._pr_view({**e, 'findings': [], 'attention': {}})
         self.assertEqual((shown['kind'], shown['local']['uncommitted'], shown['head']), ('branch', 1, 'feat/x'))
         js = (styles.STYLES_DIR / 'scope.js').read_text()
-        for name in ('function brVerdict', 'function brTriage', 'function brPrompt', 'Copy prompt'):
+        for name in ('function brVerdict', 'function brTriage', 'function brPrompt', 'Copy remediation prompt'):
             self.assertIn(name, js)
         self.assertIn("('/*@SCOPE@*/', 'scope.js')", Path(styles.__file__).read_text())
 
@@ -202,8 +202,8 @@ const C = { session: '20261129-000000-abcd', prs: [P, Q] }, prs = () => C.prs;
         self.assertIn('No local review yet', html)
         self.assertIn('class="br-ill"', html)   # the empty state's illustration
         self.assertEqual(html.count('data-brcopy'), 2)   # one per widget: Finding review's empty state, and Merge status after a failed review
-        self.assertIn('>Copy prompt</button>', html)   # on an exported page too: nothing is sent anywhere
-        self.assertEqual((slot['label'], slot['once']), ('Copy prompt', False))   # the notification center's slot: the same prompt, copied again at will
+        self.assertIn('>Copy remediation prompt</button>', html)   # on an exported page too: nothing is sent anywhere
+        self.assertEqual((slot['label'], slot['once']), ('Copy remediation prompt', False))   # the notification center's slot: the same prompt, copied again at will
         out2 = '"${TMPDIR:-/tmp}/asr-local-review-20261129-000000-abcd-2.json"'   # outside the checkout: an untracked result would be reviewed
         for need in ('work package 20261129-000000-abcd', "Branch `feat/x` in '/work/r'", "Branch `feat/x` in '/work/s'",
                      "git -C '/work/r' rev-parse --abbrev-ref HEAD", "git -C '/work/r' status --porcelain` prints nothing (no uncommitted or untracked files",
@@ -242,7 +242,7 @@ const C = { session: '20261129-000000-abcd', prs: [P, Q] }, prs = () => C.prs;
         self.assertIn('Object.keys(WDACT).filter((k) => WDACT[k].when && WDACT[k].when())', wd)   # the bell lists an action that applies without a warning
         refused = stub + "const T = { value: '', focus() {}, select() { this.selected = true; } }, box = { querySelector: () => null, appendChild() {} }; globalThis.navigator = { clipboard: { writeText: () => Promise.reject(new Error('denied')) } };"
         refused = refused.replace("const document = { addEventListener() {}, head: { insertAdjacentHTML() {} } }", "const document = { addEventListener() {}, head: { insertAdjacentHTML() {} }, body: null, createElement: () => T }")
-        done = subprocess.run(['node', '-e', refused + js + 'brCopy({ closest: () => box, textContent: "Copy prompt" }).then(() => console.log(JSON.stringify([T.selected, T.value.includes("refresh --session")])));'], capture_output=True, text=True)
+        done = subprocess.run(['node', '-e', refused + js + 'brCopy({ closest: () => box, textContent: "Copy remediation prompt" }).then(() => console.log(JSON.stringify([T.selected, T.value.includes("refresh --session")])));'], capture_output=True, text=True)
         self.assertEqual((done.returncode, json.loads(done.stdout or 'null')), (0, [True, True]), done.stderr)   # the clipboard refused: the prompt is shown selected
         self.assertIn('globalThis.brHost?.(ps) || GHICON, pl(repos, "repo")', (styles.STYLES_DIR / 'package.js').read_text())
         self.assertIn('p.local_review.failed', (styles.STYLES_DIR / 'walkthrough.js').read_text())   # no "0 open findings" after a failed review
