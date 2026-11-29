@@ -61,13 +61,23 @@ def homes():
     """This hook's home, and the homes runtime commands named inline (QODO_AGENT_SESSION_REVIEW_HOME=… launch.py …)."""
     try: more = json.loads((home() / 'actions-hook' / 'homes.json').read_text())
     except (OSError, ValueError): more = []
-    return list(dict.fromkeys([home()] + [Path(h) for h in more if isinstance(h, str) and Path(h).is_dir()]))
+    return list(dict.fromkeys([home()] + [Path(h) for h in more if isinstance(h, str) and '$' not in h and Path(h).is_absolute() and Path(h).is_dir()]))
+
+
+UNSET = object()   # the command set a home this hook can't resolve
 
 
 def home_of(command):
-    """The home a command set inline (its env isn't this hook's); None when it set none."""
+    """The home a command set inline; None when it set none, UNSET when it can't be resolved here. The command's shell
+    variables ($R, $PWD) aren't this hook's, so a value using one is never expanded; only an existing absolute folder counts."""
     m = HOMEVAR.search(command)
-    return Path(os.path.expandvars(m.group(1).strip('"\''))).expanduser() if m else None
+    if not m:
+        return None
+    raw = m.group(1).strip('"\'')
+    if re.search(r'[$`]', raw):
+        return UNSET
+    p = Path(raw).expanduser()
+    return p if p.is_absolute() and p.is_dir() else UNSET
 
 
 def output_text(response):
@@ -83,7 +93,9 @@ def bind(hook):
     said = SAID.findall(output_text(hook.get('tool_response'))) if VERB.search(command) else []   # output counts only from a review/refresh/serve command
     ids = (PKG.findall(command) if RUNTIME.search(command) else NAMED.findall(command) if VERB.search(command) else []) or said[:1]   # the package it named, else the one it reported
     if not ids: return
-    h = home_of(command) or home()
+    h = home_of(command)
+    if h is UNSET: return   # a home only that shell knows: bind nothing, rather than in a folder named after it or in the wrong home
+    h = h or home()
     b, now = bindings(h), time.time()
     b.update({i: {'agent': str(session), 'at': now} for i in dict.fromkeys(ids)})
     b = dict(sorted(b.items(), key=lambda kv: kv[1].get('at', 0))[-500:])

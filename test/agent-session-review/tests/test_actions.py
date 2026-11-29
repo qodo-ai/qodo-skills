@@ -100,9 +100,9 @@ class ActionsHookTests(unittest.TestCase):
             {'id': rid, 'type': 'local-review', 'session': pkg, 'status': status, 'cwds': cwds or [str(self.repo)],
              'target': {'repo': 'o/r', 'branch': 'feat/x'}}))
 
-    def stop(self, cwd=None, session='c1', active=False, event=None, **env):
+    def stop(self, cwd=None, session='c1', active=False, event=None, run_in=None, **env):
         event = event or {'hook_event_name': 'Stop', 'session_id': session, 'cwd': str(cwd or self.repo), 'stop_hook_active': active}
-        done = subprocess.run([sys.executable, '-B', str(HOOK)], input=json.dumps(event), capture_output=True, text=True,
+        done = subprocess.run([sys.executable, '-B', str(HOOK)], input=json.dumps(event), capture_output=True, text=True, cwd=run_in,
                               env={**os.environ, 'QODO_AGENT_SESSION_REVIEW_HOME': str(self.home), **env})
         self.assertEqual(done.returncode, 0, done.stderr)
         return json.loads(done.stdout) if done.stdout.strip() else None
@@ -125,9 +125,22 @@ class ActionsHookTests(unittest.TestCase):
         self.assertNotIn('\\', reason)   # forward slashes on Windows too
         self.assertEqual(self.stop(session='c2')['decision'], 'block')   # another session in the folder sees it once
 
-    def ran(self, command, output='', session='c1'):   # PostToolUse (Bash): says nothing, binds the package it opened
+    def ran(self, command, output='', session='c1', run_in=None):   # PostToolUse (Bash): says nothing, binds the package it opened
         self.assertIsNone(self.stop(event={'hook_event_name': 'PostToolUse', 'session_id': session, 'cwd': str(self.home),
-                                           'tool_name': 'Bash', 'tool_input': {'command': command}, 'tool_response': {'stdout': output}}))
+                                           'tool_name': 'Bash', 'tool_input': {'command': command}, 'tool_response': {'stdout': output}}, run_in=run_in))
+
+    def test_when_a_command_sets_a_home_the_hook_cannot_resolve_then_nothing_is_bound_or_written(self):
+        pkg, work = '20261128-201007-f5a7', self.home / 'work'
+        work.mkdir()
+        for value in ('$R/iso-l6', '"$PWD/iso-l6"', 'iso-l6', '${N}/iso-l6', '`pwd`/iso-l6', str(self.home / 'missing')):   # the shell's variables, relative, or not there
+            self.ran(f'QODO_AGENT_SESSION_REVIEW_HOME={value} python3 -B "/x/scripts/launch.py" serve --session {pkg}', session='c8', run_in=work)
+        self.assertEqual(sorted(p.name for p in work.iterdir()), [])   # no "$R", "iso-l6" or similar folders where the hook ran
+        self.assertEqual(sorted(p.name for p in self.home.iterdir() if p.name not in ('actions', 'repo', 'work', 'actions-hook')), [])
+        hook_dir = self.home / 'actions-hook'
+        self.assertFalse((hook_dir / 'bindings.json').exists())   # not bound in the default home either: the requests live in the other one
+        self.assertFalse((hook_dir / 'homes.json').exists())
+        (hook_dir).mkdir(exist_ok=True); (hook_dir / 'homes.json').write_text(json.dumps(['$R/iso-l6', 'iso-l6']))   # written by an older hook
+        self.assertEqual(self.stop(session='c8'), {'continue': True})   # ignored, and nothing breaks
 
     def test_when_a_session_opened_the_package_then_it_gets_the_request_from_any_folder_and_others_dont(self):
         pkg = '20261128-201007-f5a7'
