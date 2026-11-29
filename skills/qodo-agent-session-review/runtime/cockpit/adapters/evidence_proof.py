@@ -2,6 +2,8 @@
 its +/- line counts when the server leaves completeness unknown."""
 from __future__ import annotations
 
+import re
+
 
 PROVIDER_NAMES = {'github': 'GitHub', 'gitlab': 'GitLab', 'azure_devops': 'Azure DevOps', 'bitbucket': 'Bitbucket',
                   'bitbucket_server': 'Bitbucket Server', 'gerrit': 'Gerrit'}
@@ -37,15 +39,45 @@ def patch_proof(patch, provider_file):
     if total != offset:
         return None
     text = ''.join(x['patch'] for x in sorted(items, key=lambda x: x['offset_bytes']))
-    lines = text.split('\n')
-    start = next((i for i, line in enumerate(lines) if line.startswith('@@')), None)
-    if start is None:
+    counted = hunk_counts(text.split('\n'))
+    if counted != (adds, dels):
         return None
-    plus = sum(1 for line in lines[start:] if line.startswith('+'))
-    minus = sum(1 for line in lines[start:] if line.startswith('-'))
-    if (plus, minus) != (adds, dels):
-        return None
+    plus, minus = counted
     return {'method': 'line_counts', 'additions': plus, 'deletions': minus, 'bytes': total, 'chunks': len(items)}
+
+
+HUNK = re.compile(r'^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@')
+
+
+def hunk_counts(lines):
+    """(+, -) lines of a patch whose every hunk body holds exactly the old/new lines its header declares; None when a
+    hunk is cut short or text sits outside any hunk (a truncated patch can still match the +/- totals)."""
+    plus = minus = 0
+    i = next((n for n, line in enumerate(lines) if line.startswith('@@')), None)
+    if i is None:
+        return None
+    while i < len(lines):
+        m = HUNK.match(lines[i])
+        if not m:
+            return None if any(lines[i:]) else (plus, minus)   # only the trailing newline may follow the last hunk
+        old, new, i = int(m.group(1) or 1), int(m.group(2) or 1), i + 1
+        while old or new:
+            if i >= len(lines):
+                return None
+            line = lines[i]
+            if line.startswith('\\'):
+                i += 1
+                continue
+            kind = line[:1] or ' '
+            if kind == '+' and new: new -= 1; plus += 1
+            elif kind == '-' and old: old -= 1; minus += 1
+            elif kind == ' ' and old and new: old -= 1; new -= 1
+            else:
+                return None
+            i += 1
+        while i < len(lines) and lines[i].startswith('\\'):
+            i += 1
+    return plus, minus
 
 
 def prove_patch(patch, provider_file):

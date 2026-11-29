@@ -101,7 +101,9 @@ def evidence_limits(data: dict) -> dict:
         prs.append({'key': pr.get('key', ''), 'title': pr.get('title', ''), 'recorded': bool(read) or any(f.get('patch_evidence') for f in files),
                     'files_list_complete': listed is True, 'files_missing': max(0, int(pr.get('files_missing') or 0)),
                     'sections': [{'name': k, 'status': str(v.get('status') or ''), 'complete': v.get('complete') is True, 'source': str(v.get('source') or ''),
-                                  **({'capability': True, 'note': str(v.get('note') or '')} if v.get('status') == 'permission_limited' else {})}   # a permission Qodo's access lacks
+                                  **({'capability': True, 'note': str(v.get('note') or '')} if v.get('status') == 'permission_limited' else {}),   # a permission Qodo's access lacks
+                                  'tried': [{'via': str(a.get('via') or ''), 'error': str(a.get('error') or '')} for a in (v.get('attempts') or [])[1:]
+                                            if isinstance(a, dict) and not a.get('ok')]}   # the fallback steps that failed after Qodo's read, each fixable here
                                  for k, v in (read.get('sections') or {}).items()],
                     'files': len(files), 'files_open': [f.get('path', '') for f in files if f.get('patch_evidence') and not done(f)],
                     'files_unrecorded': sum(1 for f in files if not f.get('patch_evidence')),

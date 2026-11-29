@@ -20,6 +20,13 @@ class GitHubReadError(RuntimeError):
     pass
 
 
+class PartialRead(GitHubReadError):
+    """A read that failed part-way: `items` holds what the earlier requests returned."""
+    def __init__(self, message: str, items: list):
+        super().__init__(message)
+        self.items = items
+
+
 def _host_args(identity: dict) -> list[str]:
     return ['--hostname', identity.get('provider_host') or 'github.com']   # always: without it gh follows GH_HOST to another server
 
@@ -44,6 +51,18 @@ def _run(identity: dict, args: list[str]) -> str:
     return p.stdout
 
 
+def logged_in(host: str) -> bool:
+    """gh holds a login stored for exactly this host (a GitHub Enterprise server the user signed in to). Tokens from
+    the environment don't count: they would make any host look like GitHub."""
+    if not shutil.which('gh'):
+        return False
+    try:
+        env = {k: v for k, v in os.environ.items() if k not in TOKEN_ENV}
+        return subprocess.run(['gh', 'auth', 'status', '--hostname', host], capture_output=True, text=True, timeout=TIMEOUT, env=env).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
 def _json(identity: dict, args: list[str]):
     out, dec, pos, pages = _run(identity, args).strip(), json.JSONDecoder(), 0, []
     while pos < len(out):   # --paginate prints one JSON document per page
@@ -66,9 +85,14 @@ def usable(identity: dict, state: dict) -> None:
             state['core'] = (_json(identity, ['rate_limit']) or {}).get('resources', {}).get('core') or {}
         except GitHubReadError as e:
             state['core'] = {'error': str(e)}
-    core = state['core']
-    if core.get('error'):
-        raise GitHubReadError(core['error'])
+    if state['core'].get('error'):
+        raise GitHubReadError(state['core']['error'])
+    _reserve(state)
+
+
+def _reserve(state: dict) -> None:
+    """Raise when the cached balance has dropped below the reserve (no new call: it counts what this operation spent)."""
+    core = state.get('core') or {}
     if isinstance(core.get('remaining'), int) and core['remaining'] < MIN_REMAINING:
         reset = time.strftime('%H:%M', time.localtime(core.get('reset') or 0))
         raise GitHubReadError(f"GitHub API rate limit nearly spent: {core['remaining']} of {core.get('limit')} calls left until {reset}")
@@ -107,13 +131,16 @@ def checks(identity: dict, pr: dict, state: dict) -> list[dict]:
 
 
 def annotations(identity: dict, pr: dict, state: dict, check_rows: list[dict]) -> list[dict]:
+    """Every annotated check run's annotations; a request that fails part-way raises PartialRead with the rows read so far."""
     usable(identity, state)
-    out = []
-    for c in check_rows:
-        if (c.get('output') or {}).get('annotations_count') == 0 or not c.get('id'):
-            continue
-        _spend(state)
-        rows = _json(identity, [f"repos/{identity['repo']}/check-runs/{c['id']}/annotations", '--paginate']) or []
+    out, todo = [], [c for c in check_rows if (c.get('output') or {}).get('annotations_count') != 0 and c.get('id')]
+    for n, c in enumerate(todo):
+        try:
+            _reserve(state)   # rechecked per run: a long list can cross the reserve part-way
+            _spend(state)
+            rows = _json(identity, [f"repos/{identity['repo']}/check-runs/{c['id']}/annotations", '--paginate']) or []
+        except GitHubReadError as e:
+            raise PartialRead(f"{e} (annotations read for {n} of {len(todo)} check runs)", out) from e
         out += [{'check': c.get('name'), 'app': c.get('app'), 'url': c.get('html_url'), 'path': a.get('path'),
                  'line': a.get('start_line'), 'end_line': a.get('end_line'), 'level': a.get('annotation_level'),
                  'title': a.get('title') or '', 'message': a.get('message') or ''} for a in rows]
@@ -176,6 +203,14 @@ def listed(identity: dict, path: str, state: dict) -> list:
     if not isinstance(out, list):
         raise GitHubReadError(f'gh api {path}: expected a list')
     return out
+
+
+def mark_patches(files: list) -> list:
+    """GitHub leaves `patch` out of a large file's entry, so only a file with no changed lines has no patch to read."""
+    for f in files:
+        if isinstance(f, dict):
+            f['patch_available'] = bool(f.get('patch') or f.get('additions') or f.get('deletions'))
+    return files
 
 
 def repository_id(identity: dict, state: dict) -> str:

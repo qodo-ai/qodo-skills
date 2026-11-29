@@ -65,7 +65,8 @@ def qodo_note(pr):
         return "From Qodo's PR comments, not its review of this commit"
     if rv.get('commit') and pr.get('head_sha') and rv['commit'] != pr['head_sha']:
         return f"From Qodo's review of an earlier commit ({rv['commit'][:7]})"
-    if not pr.get('findings') and (pr.get('qodo_source') in (None, 'none') or not rv.get('status')):
+    own = [f for f in pr.get('findings') or [] if isinstance(f, dict) and f.get('source') != 'agent' and not f.get('scanner')]   # a scanner's or the agent's finding isn't Qodo's review
+    if not own and (pr.get('qodo_source') in (None, 'none') or not rv.get('status')):
         return "No Qodo review of this commit"
     return "Qodo's review of this commit isn't complete"
 

@@ -136,7 +136,7 @@ def assess(data: dict, crit: dict | None = None) -> dict:
     rows = data.get("impact") or []
     scenarios = []
     for i, r in enumerate(rows):
-        if r.get("prs") and set(r["prs"]) <= covered:
+        if len(r.get("prs") or []) == 1 and r["prs"][0] in covered:   # a row naming several PRs is a shared hazard no per-PR assessment covers
             continue
         fx = r.get("factors") or {}
         levels = {f: (fx.get(f) or {}).get("level", "unknown") for f in FACTORS}

@@ -20,17 +20,21 @@ LISTS = {'files': ('pulls/{n}/files', 'gh api repos/{repo}/pulls/{number}/files'
          'history': ('pulls/{n}/commits', 'gh api repos/{repo}/pulls/{number}/commits')}
 
 
+OTHER_HOSTS = ('gitlab.com', 'bitbucket.org', 'dev.azure.com', 'ssh.dev.azure.com')   # never GitHub, so gh isn't asked about them
+
+
 def _identity(repo: str, host: str | None) -> dict:
     host = host or 'github.com'
-    provider = 'github' if host == 'github.com' or 'github' in host else None
+    other = host in OTHER_HOSTS or host.endswith('.visualstudio.com')
+    provider = 'github' if host == 'github.com' or (not other and gh.logged_in(host)) else None   # an Enterprise host: only with a gh login for it
     return {'repo': repo, 'provider': provider, 'provider_host': host, 'repository_url': f'https://{host}/{repo}', 'source': 'github', 'host_verified': False}
 
 
 def _section(items, read, reason, error=None) -> dict:
     tried = [{'via': 'codebase', 'read': 'qodo read codebase (repository discovery and change context)', 'ok': False, 'error': reason}]
-    if error is not None:
-        return {'items': [], 'complete': False, 'status': 'unavailable', 'error': error,
-                'attempts': tried + [{'via': 'github', 'read': read, 'ok': False, 'error': error}]}
+    if error is not None:   # items: what a read that failed part-way returned (kept, never counted complete)
+        return {'items': items, 'complete': False, 'status': 'bounded' if items else 'unavailable', 'error': error,
+                **({'source': 'github'} if items else {}), 'attempts': tried + [{'via': 'github', 'read': read, 'ok': False, 'error': error}]}
     return {'items': items, 'complete': True, 'status': 'observed', 'source': 'github',
             'attempts': tried + [{'via': 'github', 'read': read, 'ok': True}]}
 
@@ -80,12 +84,11 @@ def change(client, repo: str, number: int, host: str | None, reason: str, identi
             raise gh.GitHubReadError("Check runs weren't read in full, so their annotations can't be either")
         evidence['annotations'] = _section(gh.annotations(identity, chain_pr, state, evidence['checks']['items']), 'gh api repos/{repo}/check-runs/{id}/annotations', reason)
     except Exception as e:   # noqa: BLE001
-        evidence['annotations'] = _section([], 'gh api repos/{repo}/check-runs/{id}/annotations', reason, str(e))
+        evidence['annotations'] = _section(getattr(e, 'items', []), 'gh api repos/{repo}/check-runs/{id}/annotations', reason, str(e))
     evidence['readiness'] = _section([{'state': str(pr.get('state') or '').upper(), 'native_state': pr.get('mergeable_state'), 'draft': pr.get('draft')}],
                                      'gh api repos/{repo}/pulls/{number}', reason)
     evidence['threads'] = _section([], 'GitHub review threads (GraphQL)', reason, 'Review threads are read only through Qodo')
-    for f in evidence['files']['items']:
-        f['patch_available'] = bool(f.get('patch'))
+    gh.mark_patches(evidence['files']['items'])
     cache = {}
 
     def patch_of(f, path):

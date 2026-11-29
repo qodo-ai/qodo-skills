@@ -7,12 +7,28 @@ its reason when it failed. A chain step never fails collection.
 """
 from __future__ import annotations
 
-SECTION_FIELDS = (('checks', 'pr.checks'), ('statuses', 'pr.statuses'), ('annotations', 'pr.annotations'))
+SECTION_FIELDS = (('files', 'pr.files'), ('comments', None), ('inline_comments', None), ('reviews', 'pr.reviews'),
+                  ('checks', 'pr.checks'), ('statuses', 'pr.statuses'), ('annotations', 'pr.annotations'))
+LISTED = {'files': 'pulls/{n}/files', 'comments': 'issues/{n}/comments', 'inline_comments': 'pulls/{n}/comments', 'reviews': 'pulls/{n}/reviews'}
 
 
-def steps(field: str) -> list[dict]:
+def steps(field: str | None, kind: str = '') -> list[dict]:
+    """A field's declared chain; a section no widget field reads (comments) gets the same two steps."""
     from .widget_schema import load
-    return load()['fields'][field]['fill']
+    if field:
+        return load()['fields'][field]['fill']
+    return [{'via': 'codebase', 'read': f'codebase read-review-data kind={kind}'},
+            {'via': 'github', 'read': f"gh api repos/{{repo}}/{LISTED[kind].replace('{n}', '{number}')}"}]
+
+
+def _github(kind, identity, pr, state, evidence):
+    from .adapters import github_reads
+    if kind in LISTED:
+        rows = github_reads.listed(identity, LISTED[kind].format(n=pr['number']), state)
+        return github_reads.mark_patches(rows) if kind == 'files' else rows
+    if kind == 'annotations':
+        return github_reads.annotations(identity, pr, state, evidence['checks'].get('items') or [])
+    return getattr(github_reads, kind)(identity, pr, state)
 
 
 def _why(section: dict) -> str:
@@ -35,11 +51,12 @@ def _first(section: dict, step: dict) -> dict:
 
 
 def sections(client, identity: dict, pr: dict, evidence: dict) -> None:
-    """Checks, statuses and annotations: complete each through its chain, in place."""
-    from .adapters import github_reads
+    """Files, comments, reviews, checks, statuses and annotations: complete each through its chain, in place."""
     state = _github_state(client)
     for kind, field in SECTION_FIELDS:
-        chain, section = steps(field), evidence[kind]
+        if kind not in evidence:
+            continue
+        chain, section = steps(field, kind), evidence[kind]
         if section.get('status') == 'not_applicable':   # nothing to read here (a branch without a PR), so no fallback either
             continue
         attempts = [_first(section, chain[0])]
@@ -53,10 +70,11 @@ def sections(client, identity: dict, pr: dict, evidence: dict) -> None:
                 attempts.append({'via': 'github', 'read': step.get('read'), 'ok': False, 'error': "Check runs weren't read in full, so their annotations can't be either"})
                 continue
             try:
-                rows = (github_reads.annotations(identity, pr, state, evidence['checks'].get('items') or []) if kind == 'annotations'
-                        else getattr(github_reads, kind)(identity, pr, state))
+                rows = _github(kind, identity, pr, state, evidence)
             except Exception as e:   # noqa: BLE001 - a fallback's failure is a reason to show, never a failed collection
                 attempts.append({'via': 'github', 'read': step.get('read'), 'ok': False, 'error': str(e)})
+                if len(getattr(e, 'items', None) or []) > len(section.get('items') or []):   # failed part-way: keep what it read, still incomplete
+                    section = {'items': e.items, 'complete': False, 'status': 'bounded', 'error': str(e), 'source': 'github'}
                 continue
             attempts.append({'via': 'github', 'read': step.get('read'), 'ok': True})
             section = {'items': rows, 'complete': True, 'status': 'observed', 'source': 'github',

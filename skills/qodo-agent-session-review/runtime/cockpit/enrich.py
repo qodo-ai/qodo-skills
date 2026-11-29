@@ -91,16 +91,20 @@ SHAPE_ERRORS = (AttributeError, TypeError, KeyError, IndexError, ValueError)   #
 
 
 def _guard(section: str, warnings: list, fn, *args, strict: bool = False, **kwargs):
-    """A normalizer's (value, warnings), or None and one warning when the agent wrote the section in the wrong shape
-    (an object where a list goes, a string where an object goes): that section is left as it was, never a traceback.
-    strict: the section is all-or-nothing (product decisions and rollback), so a shape error rejects the whole save."""
+    """A normalizer's (value, warnings), or None and one warning when it couldn't read the agent's section (usually
+    the wrong shape: an object where a list goes): that section is left as it was, never a traceback. The warning
+    names the code line that failed, so input that matches the reference reads as an enrich bug, not the agent's.
+    strict: the section is all-or-nothing (product decisions and rollback), so the error rejects the whole save."""
     try:
         return fn(*args, **kwargs)
     except SHAPE_ERRORS as e:
+        import traceback
+        at = traceback.extract_tb(e.__traceback__)[-1]
+        why = f"{type(e).__name__}: {e}, at {Path(at.filename).name}:{at.lineno}"
         if strict:
-            raise ValueError(f"Invalid {section}; saved review unchanged: {type(e).__name__}: {e}") from e
-        warnings.append(f"{section} not saved: part of it has the wrong shape ({type(e).__name__}: {e}); "
-                        "write it as the skill's reference describes and run enrich again")
+            raise ValueError(f"Invalid {section}; saved review unchanged: {why}") from e
+        warnings.append(f"{section} not saved: enrich couldn't read it ({why}). Check it against the skill's reference and run "
+                        "enrich again; if it already matches, this is a bug in enrich, not your input")
         return None
 
 
@@ -290,8 +294,8 @@ def _enrich(sdir: Path, payload: dict, agent: str, reapply: bool = False) -> dic
         r = _guard("system", warnings, normalize_system, payload["system"], data)
         if r:
             data["system"], w = r; warnings += w
-            if data["system"]:
-                warnings += (_guard("system", warnings, resolve_system, data) or {}).get("warnings", [])
+            if data["system"]:   # reads only the saved session, so a failure here is a real error, never the agent's shape
+                warnings += (resolve_system(data) or {}).get("warnings", [])
     if payload.get("routes") is not None:   # other ways to build this, and why this one (storytelling.md)
         from .routes import normalize as normalize_routes
         r = _guard("routes", warnings, normalize_routes, payload["routes"], set(by_key))
@@ -319,6 +323,8 @@ def _enrich(sdir: Path, payload: dict, agent: str, reapply: bool = False) -> dic
     if payload.get("behavior") is not None:   # after agent findings exist, so `finding` ids resolve
         r = _guard("behavior", warnings, check_behavior, payload["behavior"], data)
         bh, errs, warns = r if r else ({"coverage": {"important_lines": 0, "cited": 0}}, ["behavior: wrong shape"], [])
+        if r and any(w.endswith("left out") for w in warns):   # part of the sketch was dropped: saving it would erase the saved one
+            errs = errs + ["behavior: part of the sketch had the wrong shape and was left out (warnings above), so the saved sketch is kept"]
         warnings += (errs if r else []) + warns
         if payload["behavior"] and r:
             cv = bh["coverage"]

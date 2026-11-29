@@ -47,13 +47,19 @@ def read(client, pr: dict, context: dict) -> None:
     pr['qodo_risk'] = {'state': state(out), 'request': args, 'response': out}
 
 
+FAILED = {'failed', 'error', 'errored', 'cancelled', 'canceled', 'timed_out'}   # terminal run/assessment statuses: never a usable risk
+
+
 def state(out: dict) -> str:
     if out.get('qar_operation_result_truncated'):
         return 'truncated'
-    risk = out.get('risk')
+    risk, run = out.get('risk'), str(_obj(out.get('run')).get('status') or '').lower()
     if not isinstance(risk, dict):
-        return 'pending' if str((out.get('run') or {}).get('status') or '').lower() == 'started' else 'failed'
-    return 'unavailable' if risk.get('status') == 'unavailable' else 'observed'
+        return 'pending' if run == 'started' else 'failed'
+    status = str(risk.get('status') or '').lower()
+    if status == 'unavailable':
+        return 'unavailable'
+    return 'failed' if status in FAILED or run in FAILED else 'observed'   # a failed attempt that kept a risk object stays failed
 
 
 def summary(pr: dict) -> dict | None:

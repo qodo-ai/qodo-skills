@@ -71,7 +71,8 @@ renders as a file-only reference with a warning. It does not prove that absent l
 
 When the Qodo CLI offers `pr-review-session risk`, collection reads Qodo's saved merge risk for each
 PR's head. Where one exists, Merge Risk shows it, with its freshness and limitations, in place of
-your rows for that PR; your `impact` rows still decide every PR without one, so write them anyway.
+your rows that name only that PR; rows naming several PRs (a hazard of how they combine) always stay,
+and your `impact` rows still decide every PR without one, so write them anyway.
 
 Assess feature flags as if the path is enabled. Count unflagged startup/migration/background work.
 Only a demonstrated transaction, isolation or fallback contains the specific failure; a try/except

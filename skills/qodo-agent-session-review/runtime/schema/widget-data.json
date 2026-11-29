@@ -105,7 +105,7 @@
       "rule": {"type": "files_complete"},
       "description": "The PR's full changed-file list",
       "purpose": "Every changed file is in the review, none missing",
-      "fill": [{"via": "codebase", "read": "codebase read-review-data kind=files"}]
+      "fill": [{"via": "codebase", "read": "codebase read-review-data kind=files"}, {"via": "github", "read": "gh api repos/{repo}/pulls/{number}/files"}]
     },
     "pr.patches": {
       "label": "Patches", "per": "pr", "source": "qodo", "file": "review-data.json", "path": "files[*].patch_evidence",
@@ -149,7 +149,7 @@
       "none_when": {"status": ["not_applicable"], "complete_empty": true},
       "description": "Every review submitted on the PR",
       "purpose": "Who approved or asked for changes at this head",
-      "fill": [{"via": "codebase", "read": "codebase read-review-data kind=reviews"}]
+      "fill": [{"via": "codebase", "read": "codebase read-review-data kind=reviews"}, {"via": "github", "read": "gh api repos/{repo}/pulls/{number}/reviews"}]
     },
     "pr.readiness": {
       "label": "Merge readiness", "per": "pr", "source": "qodo", "file": "review-data.json", "path": "read_evidence.sections.readiness",

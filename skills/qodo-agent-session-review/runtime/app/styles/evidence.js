@@ -9,6 +9,7 @@ function evSummary() {   // the package: [tone, headline, a line under it]
   const ps = EVL.prs, none = ps.filter((p) => !p.recorded && !evFails(p)).length, gaps = ps.filter((p) => (p.recorded ? evGaps(p) : evFails(p))).length;
   if (none === ps.length) return ["none", "Not recorded for this package", "It was collected before reads recorded whether they were complete, so none can be confirmed."];
   if (gaps || none) return ["warn", `Gaps on ${gaps + none} of ${pl(ps.length, "PR")}`, "Some reads couldn't be confirmed complete. Unread evidence never counts as a clean review."];
+  if (ps.some((p) => evCaps(p).some((s) => (s.tried || []).some((a) => a.via === "github")))) return ["warn", "Complete except what Qodo's access can't read", "Qodo's app lacks a permission, and the read through your own gh failed too. Each PR shows why; fix that here and refresh to fill the gap."];
   if (ps.some((p) => evCaps(p).length)) return ["warn", "Complete except what Qodo's access can't read", "Some sections need a permission Qodo's app doesn't have, so re-reading won't change them. Unread evidence never counts as a clean review."];
   return ["ok", "Every read complete", "Each PR's sections and patches were read in full."];
 }
@@ -29,13 +30,16 @@ function evLink(url) {   // the browser couldn't be opened: the one-time link it
   els.forEach((el) => { el.outerHTML = authTip(); });
   const i = document.querySelector(".ft-link"); if (i) { i.focus(); i.select(); }
 }
+function evTried(s) {   // the fallback steps that failed after Qodo's read: unlike Qodo's refusal, fixing gh here and refreshing can succeed
+  return (s.tried || []).map((a) => `<p class="muted">Then ${a.via === "github" ? "GitHub (your gh)" : esc(a.via)}: ${esc(a.error || "failed")}${a.via === "github" ? "; fix it here and refresh" : ""}</p>`).join("");
+}
 function evPr(p) {   // one PR in the dialog: folded unless it has gaps
   const [tone, st] = evState(p), secs = p.sections.filter((s) => !s.complete && !s.capability), caps = evCaps(p), sure = p.files - p.files_open.length - p.files_unrecorded;
   const fails = [p.overlaps.length && `<p class="ev-l">Reading overlapping work</p><ul>${p.overlaps.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>`,
     p.qodo_error && `<p class="ev-l">Qodo findings</p><p>${esc(p.qodo_error)}</p>`].filter(Boolean).join("");   // read failures show with or without completeness records
   const body = !p.recorded ? `<p class="muted">No completeness was recorded for this PR, so none of its reads can be confirmed complete.</p>${fails}` : [
-    secs.length && `<p class="ev-l">Sections not read in full</p><ul>${secs.map((s) => `<li><b>${esc(s.name)}</b><span class="muted">${esc(s.status || "unknown")}</span></li>`).join("")}</ul>`,
-    caps.length && `<p class="ev-l">Not readable with Qodo's access</p><ul>${caps.map((s) => `<li><b>${esc(s.name)}</b><span class="muted">${esc(s.note || "the provider refused the read; re-reading won't change this")}</span></li>`).join("")}</ul>`,
+    secs.length && `<p class="ev-l">Sections not read in full</p><ul>${secs.map((s) => `<li><b>${esc(s.name)}</b><span class="muted">${esc(s.status || "unknown")}</span>${evTried(s)}</li>`).join("")}</ul>`,
+    caps.length && `<p class="ev-l">Not readable with Qodo's access</p><ul>${caps.map((s) => `<li><b>${esc(s.name)}</b><span class="muted">${esc(s.note || "the provider refused the read; re-reading won't change this")}</span>${evTried(s)}</li>`).join("")}</ul>`,
     evListGap(p) && `<p class="ev-l">Changed-file list</p><p>Not confirmed complete, so some changed files may be missing.</p>`,
     p.files_missing && `<p class="ev-l">Missing changed files</p><p>${pl(p.files_missing, "changed file")} the PR reports ${p.files_missing === 1 ? "isn't" : "aren't"} in the review.</p>`,
     (p.files_open.length || p.files_unrecorded) && `<p class="ev-l">Patches confirmed complete: ${sure} of ${p.files}</p>${p.files_open.length ? `<ul>${p.files_open.map((f) => `<li><code>${esc(f)}</code></li>`).join("")}</ul>` : ""}${p.files_unrecorded ? `<p class="muted">${pl(p.files_unrecorded, "file")} with no completeness recorded.</p>` : ""}`,
