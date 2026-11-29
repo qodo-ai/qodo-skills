@@ -293,12 +293,16 @@ def live(pr: dict) -> dict:
 LIST_CAP = 100   # open PRs read per repository when looking for a branch's PR
 
 
-def same_lineage(pr: dict, sha: str | None) -> bool:
-    """A PR's head commit is this branch's work: one of the two contains the other (a fork's same-named branch doesn't)."""
+def pr_relation(pr: dict, sha: str | None) -> str | None:
+    """How a PR's head commit stands to this branch's tip: "covers" when it holds every local commit (the PR can take
+    the branch's place), "behind" when the branch has local commits the PR lacks yet, None when it isn't this branch's
+    work (a fork's same-named branch)."""
     co, head = (pr.get("local") or {}).get("checkout"), pr.get("head_sha")
     if not co or not sha or not head:
-        return False
-    return sha == head or _is_ancestor(co, sha, head) or _is_ancestor(co, head, sha)
+        return None
+    if sha == head or _is_ancestor(co, head, sha):
+        return "covers"
+    return "behind" if _is_ancestor(co, sha, head) else None
 
 
 def open_pr(pr: dict) -> dict | None:

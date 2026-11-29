@@ -167,10 +167,12 @@ def _refresh(sdir, old, cfg, refs=None, default_repo=None, branches=None):
         if pr.get('collection_error'):   # neither Qodo nor GitHub could read it: keep the saved snapshot rather than replace it with nothing
             raise ReadError(pr['collection_error'])
         if ref in origin:
-            from .branch_scope import same_lineage
-            if not same_lineage(origin[ref], pr.get('head_sha')):   # a fork's same-named branch, say: the local branch stays as it was
-                local.append(origin[ref]); gone.append(f"{origin[ref]['key']}: {ref} isn't this branch's work; kept as the local branch")
-                skipped.add(ref)
+            from .branch_scope import pr_relation
+            rel = pr_relation(origin[ref], pr.get('head_sha'))
+            if rel != 'covers':   # behind: unpushed local commits stay in the review; None: a fork's same-named branch, say
+                local.append(origin[ref]); skipped.add(ref)
+                gone.append(f"{origin[ref]['key']}: " + (f"has local commits {ref} doesn't have yet; kept as the local branch until they're pushed"
+                                                       if rel == 'behind' else f"{ref} isn't this branch's work; kept as the local branch"))
                 continue
             pr['promoted_from'] = origin[ref]['key']
         pr['key'] = kept_keys.get(ref) or previous.get('key') or pr['key']

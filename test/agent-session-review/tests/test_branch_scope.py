@@ -368,8 +368,8 @@ const KIT = {{ served: false, host: {{ widget_data: {json.dumps(wd)} }} }}, C = 
         self.assertEqual(B.web_url('dev.azure.com', 'org/proj/r'), 'https://dev.azure.com/org/proj/_git/r')
         git(self.repo, 'update-ref', 'refs/remotes/origin/feat/x', e['head_sha'])   # pushed, no upstream configured
         self.assertTrue(B.local_state(str(self.repo), 'feat/x', e['head_sha'], 'main')['pushed'])
-        self.assertFalse(B.same_lineage(e, 'f' * 40))   # a fork's commit isn't this branch's work
-        self.assertTrue(B.same_lineage(e, e['base_sha']))
+        self.assertIsNone(B.pr_relation(e, 'f' * 40))   # a fork's commit isn't this branch's work
+        self.assertEqual((B.pr_relation(e, e['head_sha']), B.pr_relation(e, e['base_sha'])), ('covers', 'behind'))   # behind: local commits the PR lacks
         ident = {'repo': 'o/r', 'provider': 'github'}
         with mock.patch('cockpit.adapters.managed.Client') as client:
             client.return_value.read.return_value = {'pull_requests': [{'number': i, 'head_branch': 'other'} for i in range(B.LIST_CAP)]}
@@ -391,6 +391,27 @@ const KIT = {{ served: false, host: {{ widget_data: {json.dumps(wd)} }} }}, C = 
         with mock.patch.object(qodo_local, 'STORE', store):
             rec = qodo_local.add(dict(good), cwd=str(no_remote), commit='c')
         self.assertEqual(rec['repo'], 'local/bare')   # the name branch collection gives a checkout with no remote
+
+    def test_when_the_branch_gains_commits_after_its_pr_opened_then_refresh_keeps_the_local_branch(self):
+        spec = {'checkout': str(self.repo), 'branch': 'feat/x'}
+        opened = B.collect(spec, resolve=False)['head_sha']   # what the PR has
+        git(self.repo, 'commit', '-qam', 'more, not pushed yet')
+        sdir = self.root / 'sessions' / '20261129-000000-abcd'; sdir.mkdir(parents=True)
+        old = {'collection': {'requested_branches': [spec], 'requested_refs': []}, 'prs': [{**B.collect(spec, resolve=False), 'key': 'o/r@feat/x'}]}
+        (sdir / 'review-data.json').write_text(json.dumps(old))
+        built = []
+        pr7 = {'key': 'o/r#7', 'repo': 'o/r', 'number': 7, 'head_sha': opened, 'url': 'https://github.com/o/r/pull/7'}
+        with mock.patch.object(B, 'open_pr', return_value={'number': 7, 'head_branch': 'feat/x', 'html_url': pr7['url']}), \
+             mock.patch.object(M, 'Client') as client, mock.patch.object(M, 'validate_identities'), \
+             mock.patch('cockpit.collect.build', side_effect=lambda prs, cfg, **k: built.append(prs)):
+            client.return_value.change.return_value = dict(pr7)
+            done = M._refresh(sdir, old, {})
+            self.assertEqual([(p['key'], p.get('kind')) for p in built[0]], [('o/r@feat/x', 'branch')])   # the PR lacks a commit: the branch stays, with its full diff
+            self.assertIn("has local commits", ' '.join(done['warnings']))
+            client.return_value.change.return_value = {**pr7, 'head_sha': B.collect(spec, resolve=False)['head_sha']}   # pushed: the PR holds every commit
+            built.clear(); M._refresh(sdir, old, {})
+            self.assertEqual([p['key'] for p in built[0]], ['o/r@feat/x'])
+            self.assertEqual(built[0][0].get('promoted_from'), 'o/r@feat/x')   # now the PR, under the branch's key
 
     def test_when_the_budget_cuts_prs_short_then_branches_dont_count_as_collected_refs(self):
         from cockpit.adapters.managed import BudgetExceeded
