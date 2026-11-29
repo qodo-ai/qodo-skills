@@ -132,6 +132,15 @@ class OfferHookTests(unittest.TestCase):
         (work / 'README.md').write_text('docs\n'); git('add', '-A'); git('commit', '-q', '-m', 'docs'); git('push', '-q')
         self.assertIsNone(self.fire(self.bash('./ship.sh', '', cwd=str(work)), **url))
 
+    def test_when_a_branch_without_upstream_is_pushed_to_its_pr_then_the_offer_context_is_added(self):
+        work, git = self.repo()
+        git('checkout', '-qb', 'loose'); git('push', '-q', 'origin', 'HEAD')  # no -u: the branch has no upstream
+        (work / 'app.py').write_text('print(1)\n'); git('add', '-A'); git('commit', '-q', '-m', 'code')
+        git('push', '-q', 'origin', 'HEAD')
+        event = self.bash('git push origin HEAD', '', cwd=str(work))
+        context = self.fire(event, FAKE_GH_BRANCH_PR='https://github.com/o/r/pull/8')['hookSpecificOutput']['additionalContext']
+        self.assertIn('new commits were pushed to https://github.com/o/r/pull/8', context)
+
     def test_when_a_new_docs_branch_is_pushed_and_its_pr_opened_then_nothing_is_added(self):
         work, git = self.repo()
         git('update-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main'); git('checkout', '-qb', 'docs')

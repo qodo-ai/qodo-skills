@@ -23,7 +23,7 @@ rejects real provider clients and external network addresses. Full execution all
 loopback HTTP servers and temporary Git repositories used by behavior tests.
 
 `--offline` is an explicitly accounted restricted-worker subset: 330 tests. It
-excludes seventeen socket cases and twenty-one real Git fixture cases, listed individually in
+excludes seventeen socket cases and twenty-two real Git fixture cases, listed individually in
 `run_suite.py` and in every offline report. These are not unittest skips or passes.
 The parent must run the default command to qualify all behavior. `--list` performs
 full discovery without executing tests. `--python PATH` selects the interpreter.

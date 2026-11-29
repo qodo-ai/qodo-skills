@@ -158,15 +158,23 @@ def opened_prs(command, text, cwd, state):
     return found, new
 
 
+def tracking_refs(cwd):
+    """Remote-tracking refs a push of this branch moves: its upstream, then <remote>/<branch> (`git push origin HEAD`)."""
+    refs = [run(['git', 'rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}'], cwd)]
+    branch = run(['git', 'symbolic-ref', '--short', '-q', 'HEAD'], cwd)
+    if branch: refs += [f'{remote}/{branch}' for remote in run(['git', 'remote'], cwd).splitlines()]
+    return [ref for ref in dict.fromkeys(refs) if ref]
+
+
 def pushed_pr(cwd, opened, since):
-    """The open PR for this checkout's branch, when a push since `since` moved its upstream to HEAD."""
-    upstream = run(['git', 'rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}'], cwd)
-    if not upstream: return None
-    log = run(['git', 'log', '-g', '-n', '2', '--date=unix', '--format=%H %gd %gs', f'refs/remotes/{upstream}'], cwd).splitlines()
+    """The open PR for this checkout's branch, when a push since `since` moved a remote-tracking ref to HEAD."""
     head = run(['git', 'rev-parse', 'HEAD'], cwd)
-    latest = log[0].split(' ', 2) if log else []
-    when = re.search(r'@\{(\d+)\}', latest[1]) if len(latest) == 3 else None
-    if not when or latest[0] != head or not latest[2].startswith('update by push') or int(when.group(1)) < since:
+    for ref in tracking_refs(cwd) if head else []:
+        log = run(['git', 'log', '-g', '-n', '2', '--date=unix', '--format=%H %gd %gs', f'refs/remotes/{ref}'], cwd).splitlines()
+        latest = log[0].split(' ', 2) if log else []
+        when = re.search(r'@\{(\d+)\}', latest[1]) if len(latest) == 3 else None
+        if when and latest[0] == head and latest[2].startswith('update by push') and int(when.group(1)) >= since: break
+    else:
         return None
     if len(log) > 1: before = log[1].split(' ', 1)[0]
     else:  # a new branch: compare with where it left the default branch
