@@ -229,11 +229,11 @@ const C = { session: '20261129-000000-abcd', prs: [P, Q] }, prs = () => C.prs;
         cmd = 'git -C ' + line.split('git -C ', 1)[1].split(' rev-parse --abbrev-ref HEAD', 1)[0] + ' rev-parse --abbrev-ref HEAD'
         self.assertEqual(shlex.split(cmd), ['git', '-C', odd, 'rev-parse', '--abbrev-ref', 'HEAD'])   # one shell word, run as text, never as commands
         self.assertNotIn('repo_not_connected', prompt)
-        self.assertNotIn('data-actall', html)   # an exported page can't queue anything: Copy prompt alone
+        self.assertNotIn('data-actall', html)   # an exported page can't queue anything: Copy remediation prompt alone
         served = stub.replace('KIT = { served: false', 'KIT = { served: true')
         *body, slot = run(served, '[brTriage(), brVerdict(C.prs), WDACT.local.label]')
         page = ' '.join(body)
-        self.assertEqual((page.count('data-actall'), page.count('data-brcopy'), slot), (2, 2, 'Run local reviews'))   # served: Run queues them, Copy prompt beside it
+        self.assertEqual((page.count('data-actall'), page.count('data-brcopy'), slot), (2, 2, 'Run local reviews'))   # served: Run queues them, Copy remediation prompt beside it
         self.assertLess(page.index('data-actall'), page.index('data-brcopy'))   # Run first, as the primary button
         for state, chip, tip in (('open', 'Queued', 'Queued for the agent, will run on its next turn'), ('claimed', 'Running', 'The agent is running the local reviews')):
             queued = run(served + f"ACTS = [{{ id: 'a1', type: 'local-review', status: '{state}', target: {{ key: 'o/r@feat/x' }} }}];".replace('ACTS = [', 'globalThis.__acts = ['),
