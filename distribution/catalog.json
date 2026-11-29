@@ -88,6 +88,19 @@
       "skills": [
         "qodo-agent-session-review"
       ],
+      "hooks": [
+        {
+          "event": "PostToolUse",
+          "matcher": "Bash",
+          "script": "scripts/actions_hook.py",
+          "timeout": 15
+        },
+        {
+          "event": "Stop",
+          "script": "scripts/actions_hook.py",
+          "timeout": 15
+        }
+      ],
       "compatibilityAliases": {}
     },
     {
