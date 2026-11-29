@@ -9,26 +9,30 @@ class ResearchPreviewBadgeTests(unittest.TestCase):
     def setUpClass(cls):
         cls.html = (util.ROOT / "app/styles/package.html").read_text()
 
-    def test_the_badge_sits_in_the_footer_centered_over_the_refresh_time(self):
+    def test_the_banner_sits_between_the_pages_and_the_footer(self):
         h = self.html
-        self.assertIn('<div class="snav-fw"><div class="snav-rp"><span class="rp-chip">Research preview</span></div><div class="snav-foot" id="snavfoot"></div></div>', h)
-        self.assertIn(".snav-fw{flex:none; border-top:1px solid var(--line)} .snav-fw .snav-foot{border-top:0}", h)   # one divider, above the badge
-        self.assertIn(".snav-rp{display:flex; justify-content:center; padding:10px 94px 0 10px}", h)   # the time's box: 10px + More and Settings
-        self.assertIn("width:38px; height:38px", h[h.index(".snav-fd{"):])   # the buttons that padding accounts for
-        badge = h.index('<span class="rp-chip">Research preview</span>')
-        self.assertNotIn("<a ", h[badge - 40:badge + 60])   # a static label, not a link
+        menu, banner, foot = h.index('<nav class="snav-menu"'), h.index('<div class="rp-ban"'), h.index('<div class="snav-foot" id="snavfoot"></div>')
+        self.assertTrue(menu < banner < foot)
+        self.assertNotIn("snav-fw", h)   # the footer is its own block again, with its own divider
+        self.assertIn("<b>Research preview</b><span>Features may change</span>", h)
+        self.assertNotIn("<a ", h[banner:foot])   # a static label, not a link
 
-    def test_it_is_the_portal_badge_with_colors_from_theme_tokens(self):
-        rule = re.search(r"\.rp-chip\{([^}]*)\}", self.html).group(1)
-        for part in ("height:18px", "padding:2px 6px", "border:1px solid var(--chip-rp-border)", "border-radius:6px",
-                     "background:transparent", "color:var(--chip-rp-text)", "font-size:10px", "line-height:1.5", "letter-spacing:.2px"):
+    def test_it_is_a_full_width_banner_with_colors_from_theme_tokens(self):
+        h = self.html
+        self.assertIn(".snav-rp{flex:none; padding:0 10px 10px}", h)   # the page items' 10px inset, full width
+        rule = re.search(r"\.rp-ban\{([^}]*)\}", h).group(1)
+        for part in ("display:flex", "border:1px solid var(--rp-line)", "border-radius:8px", "linear-gradient(135deg, var(--rp-bg1), var(--rp-bg2))"):
             self.assertIn(part, rule)
-        self.assertIn("--chip-rp-border:#9084FC; --chip-rp-text:#39277F;", self.html)                    # light
-        self.assertEqual(self.html.count("--chip-rp-border:#39277F; --chip-rp-text:#A8A1FD;"), 2)        # dark: system and chosen
+        self.assertIn(".rp-t b{font-size:12px; font-weight:500}", h)
+        self.assertIn("--rp-bg1:#F6F5FF; --rp-bg2:#EEECFF; --rp-line:#DDDCFF; --rp-icon:#634FD1;", h)            # light
+        self.assertEqual(h.count("--rp-bg1:#16132A; --rp-bg2:#1D1838; --rp-line:#2E2659; --rp-icon:#A8A1FD;"), 2)   # dark: system and chosen
+        self.assertNotIn("--chip-rp-", h)
 
-    def test_the_collapsed_menu_hides_it(self):
-        self.assertIn(".nv-mini .snav-rp{display:none}", self.html)
-        self.assertIn("body:not(.nv-mini) .snav-rp + .snav-foot{padding-top:6px}", self.html)   # the rail keeps its own footer padding
+    def test_the_collapsed_menu_keeps_only_the_icon(self):
+        h = self.html
+        self.assertIn(".nv-mini .rp-t{display:none}", h)
+        self.assertIn(".nv-mini .rp-ban{justify-content:center; padding:8px 0}", h)
+        self.assertIn('title="Research preview: features may change"', h)   # the rail's icon still says what it is
 
 
 if __name__ == "__main__":
