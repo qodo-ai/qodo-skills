@@ -63,7 +63,7 @@ class EnrichShapeTests(unittest.TestCase):
         self.assertEqual(self.data()["prs"][0]["key"], before["prs"][0]["key"])
 
     def test_no_wrongly_shaped_pr_field_raises(self):
-        for field in ("layers", "decisions", "findings", "story", "stances", "attention", "quality", "diagrams", "summary"):
+        for field in ("layers", "decisions", "story", "stances", "attention", "quality", "diagrams", "summary"):   # findings: rejected (test_review_round_three)
             for value in BAD:
                 with self.subTest(field=field, value=value):
                     res = enrich(self.sdir, {"prs": {P1: {field: value}}})

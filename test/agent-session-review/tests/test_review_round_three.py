@@ -168,20 +168,16 @@ class EnrichErrorTests(unittest.TestCase):
         self.assertEqual(json.loads((sdir / 'review-data.json').read_text())['behavior'], before)
 
 
-    def test_when_agent_findings_are_malformed_then_none_are_saved_and_the_saved_ones_are_kept(self):
+    def test_when_agent_findings_are_malformed_then_the_save_is_rejected_with_their_own_message(self):
         sdir = self.session()
-        read = lambda: json.loads((sdir / 'review-data.json').read_text())['prs'][0]
-        key = read()['key']
-        good = {'category': 'bug', 'severity': 'high', 'path': 'a.py', 'line': 3, 'title': 'Saved', 'body': 'b'}
-        E.enrich(sdir, {'prs': {key: {'findings': [good]}}})
-        before = [f for f in read()['findings'] if f.get('source') == 'agent']
-        self.assertEqual([f['title'] for f in before], ['Saved'])
-        for bad, message in (({'title': 'one object'}, 'Agent findings must be an array.'), ([{**good, 'title': 'New'}, 'x'], 'Agent finding 1 must be an object.')):
+        before = (sdir / 'review-data.json').read_text()
+        key = json.loads(before)['prs'][0]['key']
+        good = {'category': 'bug', 'severity': 'high', 'path': 'a.py', 'line': 3, 'title': 'New', 'body': 'b'}
+        for bad, message in ((good, 'Agent findings must be an array.'), ([good, 'x'], 'Agent finding 1 must be an object.')):
             with self.subTest(bad=bad):
-                res = E.enrich(sdir, {'prs': {key: {'findings': bad}}})
-                self.assertIn(f'prs.{key}.findings not saved: {message} The saved agent findings are kept.', res['warnings'])
-                self.assertEqual([f for f in read()['findings'] if f.get('source') == 'agent'], before)
-
+                with self.assertRaisesRegex(ValueError, message):
+                    E.enrich(sdir, {'prs': {key: {'findings': bad}}, 'story': []})
+                self.assertEqual((sdir / 'review-data.json').read_text(), before)
 
 if __name__ == '__main__':
     unittest.main()
