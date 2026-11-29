@@ -316,6 +316,8 @@ function triCard(x) {
     <button type="button" class="btn sm tref" data-tref="${esc(x.key)}" title="Copy this finding to ask the agent about it">Copy for agent</button><span class="chev" aria-hidden="true"></span></summary>
     <div class="dbody">${body}${c ? "" : triAct(x)}</div></details>`;
 }
+const triQuiet = (c) => c.reviewed === false ? "not reviewed by Qodo" : c.state ? `Qodo review ${esc(c.state)}` : c.closed ? "every finding is closed" : "no Qodo findings";
+
 function bTriage() {
   if (!TRI.length) return `<p class="tri-none">No findings triage was built for these PRs. Ask the coding agent for one.</p>`;
   const all = triAll(), open = all.filter((x) => !tClosed(x)), closed = all.length - open.length, quiet = TRI.filter((t) => prOn(t.pr) && !t.targets);
@@ -334,7 +336,7 @@ function bTriage() {
   const promptCard = `<details class="dcard tblock" data-tk="_prompt"${TV.open._prompt ?? true ? " open" : ""}><summary><span class="dnum">&gt;_</span><span class="dtitle">Prompt for the agent</span><span class="tmeta"><span class="muted ttally">${triTally(all)}</span></span><span class="chev" aria-hidden="true"></span></summary><div class="dbody tprompt-b">${triPromptBody(all)}</div></details>`;
   const hid = TV.closed ? 0 : closed;
   return tools + summary + est + `<div class="tdiv"><span>${pl1(open.length, "open finding")}${closed ? ` · ${closed} closed${hid ? " hidden" : ""}` : ""}</span></div><div class="dlist">${all.map(triCard).join("")}</div>` + promptCard
-    + (quiet.length ? `<p class="tri-none">${quiet.map((t) => `${esc(shortPr(t.pr))}: ${(t.counts || {}).reviewed === false ? "not reviewed by Qodo" : "every finding is closed"}`).join(" · ")}</p>` : "");
+    + (quiet.length ? `<p class="tri-none">${quiet.map((t) => `${esc(shortPr(t.pr))}: ${triQuiet(t.counts || {})}`).join(" · ")}</p>` : "");
 }
 const triTally = (all) => { const open = all.filter((x) => !tClosed(x)), n = (v) => open.filter((x) => tSt(x).action === v).length, und = open.filter((x) => !tSt(x).action).length;
   return [n("resolve") && `${n("resolve")} resolve`, n("dismiss") && `${n("dismiss")} dismiss`, n("ignore") && `${n("ignore")} ignore`, und && `${und} undecided`].filter(Boolean).join(" · "); };

@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
 
 
@@ -42,17 +41,17 @@ def gaps(sdir: Path) -> list[dict]:
         need("System", "System", "`system`: the contracts the package changes, with code on both sides")
     if not any((r or {}).get("factors") for r in data.get("impact") or []):
         need("Overview", "Qodo risk assessment", "`impact`: failure scenarios with blast radius, damage and complexity factors")
-    builder = sdir / "builder.json"
+    from .walkthrough import check_files   # what the pages show, not the raw files: a file the page skips is still a gap
     try:
-        b = json.loads(builder.read_text()) if builder.is_file() else {}
-    except ValueError:
-        b = {}
-    if not b.get("flows"):
+        built, triaged, _ = check_files(sdir, data)
+    except (ValueError, KeyError, TypeError, AttributeError):   # a malformed file the page can't draw
+        built, triaged = None, []
+    if not (built or {}).get("flows"):
         need("Execution paths", "Execution paths", "builder.json `flows`: each trigger traced through the changed code", via="walkthrough --builder")
-    if not b.get("files"):
+    if not any("uid" in f for f in (built or {}).get("files") or []):
         need("Code changes", "Code changes", "builder.json `files`: every changed file with its methods", via="walkthrough --builder")
-    have = {int(m.group(1)) for m in (re.fullmatch(r"triage-(\d+)\.json", f.name) for f in (sdir / "triage").glob("triage-*.json")) if m} if (sdir / "triage").is_dir() else set()
+    have = {t["pr"] for t in triaged}
     for p in prs:
-        if p.get("number") not in have:
+        if p.get("key") not in have:
             need("Findings", f"Findings review ({p.get('key', '')})", f"triage-{p.get('number')}.json, findings-{p.get('number')}.json and triage-{p.get('number')}.html", via="walkthrough --triage-dir")
     return out

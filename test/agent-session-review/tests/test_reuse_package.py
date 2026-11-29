@@ -134,6 +134,30 @@ class ReapplyTests(unittest.TestCase):
         for name in ('managed_work.py', 'collect.py'):
             self.assertIn('reapply=True', (Path(enrich.__file__).parent / name).read_text())
 
+    def test_a_refresh_turns_a_rollback_step_for_a_dropped_pr_into_a_warning(self):
+        from cockpit import enrich
+        source = Path(enrich.__file__).read_text()
+        self.assertIn('raise ValueError("Invalid rollback; saved review unchanged: "', source)   # a fresh enrich still rejects it
+        self.assertEqual(source.count('if enabled() and w and not reapply:'), 2)
+
+
+class RescopeTests(unittest.TestCase):
+    def test_when_into_spells_the_repo_in_another_case_then_saved_finding_ids_carry_over(self):
+        from cockpit import managed_work as mw
+        old = {'prs': [{'repo': 'o/a', 'number': 1, 'key': 'K1', 'identity': {'repo': 'o/a', 'provider_host': 'github.com'}, 'agent_finding_ids': {'f:0': 'F1'}}],
+               'collection': {'requested_refs': ['o/a#1'], 'collected_refs': ['o/a#1']}}
+        client, built = mock.Mock(), []
+        client.change.return_value = {'repo': 'O/A', 'number': 1, 'key': 'new'}
+        def build(prs, *a, **k):
+            built.extend(prs); raise RuntimeError('stop after the scope is built')
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(mw, 'Client', return_value=client), \
+                mock.patch.object(c, 'build', side_effect=build), mock.patch.object(c, '_events', return_value=[]):
+            (Path(d) / 'review-data.json').write_text('{}')
+            with self.assertRaises(RuntimeError):
+                mw._refresh(Path(d), old, {}, refs=['O/A#1'])
+        self.assertEqual(built[0]['key'], 'K1')
+        self.assertEqual(built[0]['agent_finding_ids'], {'f:0': 'F1'})
+
 
 if __name__ == '__main__':
     unittest.main()
