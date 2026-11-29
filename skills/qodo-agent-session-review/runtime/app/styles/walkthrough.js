@@ -228,7 +228,7 @@ function sBuilder(tree) {
   if (out.length === 1 && SECT[S.tab] === undefined) SECT[S.tab] = out[0].id;   // one section: open it
   return out;
 }
-const bwEmpty = (tree) => !CRM.builder ? `<p class="muted">The execution paths haven't been written for this review. Ask the coding agent for one with the code-review-master skill.</p>`
+const bwEmpty = (tree) => !CRM.builder ? `<p class="muted">The execution paths haven't been written for this review. Ask the coding agent for one.</p>`
   : `${bwHead(tree)}<p class="muted">${tree ? "Everything is hidden by the filters above." : "No flows were written for these PRs."}</p>`;
 
 /* Finding review: every PR's triaged Qodo findings as one review: summary, fix estimates, each finding with its code and an action, one prompt for the agent */
@@ -316,8 +316,10 @@ function triCard(x) {
     <button type="button" class="btn sm tref" data-tref="${esc(x.key)}" title="Copy this finding to ask the agent about it">Copy for agent</button><span class="chev" aria-hidden="true"></span></summary>
     <div class="dbody">${body}${c ? "" : triAct(x)}</div></details>`;
 }
+const triQuiet = (c) => c.reviewed === false ? "not reviewed by Qodo" : c.state ? `Qodo review ${esc(c.state)}` : c.closed ? "every finding is closed" : "no Qodo findings";
+
 function bTriage() {
-  if (!TRI.length) return `<p class="tri-none">No findings triage was built for these PRs. Ask the coding agent for one with the qodo-findings-triage skill.</p>`;
+  if (!TRI.length) return `<p class="tri-none">No findings triage was built for these PRs. Ask the coding agent for one.</p>`;
   const all = triAll(), open = all.filter((x) => !tClosed(x)), closed = all.length - open.length, quiet = TRI.filter((t) => prOn(t.pr) && !t.targets);
   const cnt = (f) => open.filter((x) => (f === "new" ? x.isNew : !x.isNew && x.verdict === f)).length;
   const fbtn = (v, t, n) => `<button class="pv" data-tfilt="${v}" aria-pressed="${TV.filter === v}">${t}<span class="dfn">${n}</span></button>`;
@@ -334,7 +336,7 @@ function bTriage() {
   const promptCard = `<details class="dcard tblock" data-tk="_prompt"${TV.open._prompt ?? true ? " open" : ""}><summary><span class="dnum">&gt;_</span><span class="dtitle">Prompt for the agent</span><span class="tmeta"><span class="muted ttally">${triTally(all)}</span></span><span class="chev" aria-hidden="true"></span></summary><div class="dbody tprompt-b">${triPromptBody(all)}</div></details>`;
   const hid = TV.closed ? 0 : closed;
   return tools + summary + est + `<div class="tdiv"><span>${pl1(open.length, "open finding")}${closed ? ` · ${closed} closed${hid ? " hidden" : ""}` : ""}</span></div><div class="dlist">${all.map(triCard).join("")}</div>` + promptCard
-    + (quiet.length ? `<p class="tri-none">${quiet.map((t) => `${esc(shortPr(t.pr))}: ${(t.counts || {}).reviewed === false ? "not reviewed by Qodo" : "every finding is closed"}`).join(" · ")}</p>` : "");
+    + (quiet.length ? `<p class="tri-none">${quiet.map((t) => `${esc(shortPr(t.pr))}: ${triQuiet(t.counts || {})}`).join(" · ")}</p>` : "");
 }
 const triTally = (all) => { const open = all.filter((x) => !tClosed(x)), n = (v) => open.filter((x) => tSt(x).action === v).length, und = open.filter((x) => !tSt(x).action).length;
   return [n("resolve") && `${n("resolve")} resolve`, n("dismiss") && `${n("dismiss")} dismiss`, n("ignore") && `${n("ignore")} ignore`, und && `${und} undecided`].filter(Boolean).join(" · "); };
