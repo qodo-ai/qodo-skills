@@ -259,6 +259,11 @@ def load_triage(tdir: Path, data: dict, warn: list[str]) -> list[dict]:
     out = []
     for p in data["prs"]:
         html, snap = tdir / f"triage-{p['number']}.html", tdir / f"findings-{p['number']}.json"
+        spec = json.loads((tdir / f"triage-{p['number']}.json").read_text()) if (tdir / f"triage-{p['number']}.json").is_file() else {}
+        repo = (spec.get("pr") or {}).get("repo")
+        if repo and repo != p["repo"]:   # same number, another repository
+            warn.append(f"triage-{p['number']}.json is for {repo}, not {p['repo']}: skipped")
+            continue
         if not html.is_file():   # nothing to triage: Qodo never reviewed it, or every finding is closed
             raw = json.loads(snap.read_text()) if snap.is_file() else None
             if raw is None:
@@ -269,14 +274,11 @@ def load_triage(tdir: Path, data: dict, warn: list[str]) -> list[dict]:
                 warn.append(f"{p['key']} has {len(left)} open findings but no {html.name}")
                 continue
             rs = raw.get("review_session")
-            out.append({"pr": p["key"], "html": "", "counts": {"open": 0, "reviewed": bool(rs), "closed": len(raw.get("findings") or [])},
+            done = not rs or (rs.get("status") in (None, "completed") and rs.get("review_complete") is not False)
+            out.append({"pr": p["key"], "html": "", "counts": {"open": 0, "reviewed": bool(rs), "closed": len(raw.get("findings") or []),
+                                                               **({} if done else {"state": "incomplete" if rs.get("status") in (None, "completed") else str(rs["status"])})},
                         **({"url": p.get("url") or "", "sha": str((rs or {}).get("commit_sha") or "")[:9], "review_url": "", "targets": [],   # every finding closed: listed under Show closed findings
                             "snapshot": {"review": rs, "findings": [{k: f.get(k) for k in KEEP} for f in raw.get("findings") or []]}} if rs and raw.get("findings") else {})})
-            continue
-        spec = json.loads((tdir / f"triage-{p['number']}.json").read_text()) if (tdir / f"triage-{p['number']}.json").is_file() else {}
-        repo = (spec.get("pr") or {}).get("repo")
-        if repo and repo != p["repo"]:
-            warn.append(f"{html.name} is for {repo}, not {p['repo']}: skipped")
             continue
         raw = json.loads(snap.read_text()) if snap.is_file() else {}
         live = {x["id"]: x.get("attribution_status") for x in raw.get("findings") or []}
