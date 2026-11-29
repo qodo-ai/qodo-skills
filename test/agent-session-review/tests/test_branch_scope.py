@@ -297,10 +297,10 @@ const KIT = {{ served: false, host: {{ widget_data: {json.dumps(wd)} }} }}, C = 
         self.assertEqual(out, {'ok': '<span class=chip>4 open findings</span>', 'failed': '', 'mixed': '<span class=chip>2 open findings</span>'})
 
     def test_when_a_branch_package_is_named_then_the_branch_keeps_its_spelling_and_icons_say_local(self):
-        from cockpit import server, styles
+        from cockpit import server, styles, view
         data = {'prs': [{'kind': 'branch', 'head': 'feat/room-session-start-time', 'title': 'feat/room-session-start-time'}]}
-        self.assertEqual(server._friendly('feat/room-session-start-time', data), 'feat/room-session-start-time')
-        self.assertEqual(server._friendly('feat: add rooms'), 'Add rooms')   # a PR title still reads as a feature name
+        self.assertEqual(view.friendly('feat/room-session-start-time', data), 'feat/room-session-start-time')
+        self.assertEqual(view.friendly('feat: add rooms'), 'Add rooms')   # a PR title still reads as a feature name
         pkg, walk = (styles.STYLES_DIR / 'package.js').read_text(), (styles.STYLES_DIR / 'walkthrough.js').read_text()
         self.assertIn('g.ps.every((p) => p.kind === "branch")) ? "Branches" : "Pull requests"', pkg)   # Package contents' column
         self.assertIn('(p && globalThis.brHost?.([p])) || GHICON', walk)   # Code changes' header: the computer for a branch never pushed
@@ -620,6 +620,7 @@ class PrePrDisplayTests(unittest.TestCase):
         self.assertEqual((got['pkg-one']['title'], got['pkg-two']['title']), ('feat/a', 'feat/a + 1 more'))   # two packages never share a name
         self.assertEqual(got['pkg-two']['branches'], 2)
         self.assertEqual(view.auto_title({'prs': [a, b]}), 'feat/a + 1 more')   # the page's title, as the switcher names it
+        self.assertEqual(view.auto_title({'prs': [a, b], 'story': [{'title': 'Billing: refunds'}]}), 'Billing: refunds')   # a story's headline as written
         from cockpit import styles
         js = (styles.STYLES_DIR / 'package.js').read_text()
         self.assertIn('`${b} local branch${b === 1 ? "" : "es"}`, pl1(repos, "repo")', js)   # the switcher

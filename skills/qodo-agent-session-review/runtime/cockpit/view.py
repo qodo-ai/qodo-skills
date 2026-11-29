@@ -192,10 +192,10 @@ def friendly(title: str, data: dict | None = None) -> str:
     return t[:1].upper() + t[1:] if t else title
 
 
-def auto_title(data: dict) -> str:
+def auto_title(data: dict, short: bool = False) -> str:
     """The package's name when nobody named it: its story's title, else what most of its changes are named for, else
     the first change's name and how many more (never just one change's, which another package may be named for)."""
-    title = friendly(title_of(data), data)
+    title = friendly(title_of(data), data) if short else title_of(data)   # a story's headline as written; short: as the switcher reads it
     if title == "PR review" and data.get("prs"):   # no story yet
         names = [friendly(p.get("title") or "", data) for p in data["prs"]]
         best = max(names, key=names.count)

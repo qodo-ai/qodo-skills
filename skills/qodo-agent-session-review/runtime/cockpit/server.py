@@ -40,7 +40,6 @@ def session_named(name) -> Path | None:
     return None
 
 
-from .view import friendly as _friendly   # noqa: E402  (kept under its old name for callers)
 
 
 def list_sessions() -> list[dict]:
@@ -54,7 +53,7 @@ def list_sessions() -> list[dict]:
             data = json.loads((d / "review-data.json").read_text())
         except (OSError, ValueError):
             continue
-        title = auto_title(data)   # the same name the page's title uses
+        title = auto_title(data, short=True)   # the page title's name; a story headline read as a feature name
         name = package_name(d)
         out.append({"id": d.name, "title": name or title, "auto": title, "named": bool(name), "prs": [p.get("key") for p in data.get("prs", [])], "branches": sum(p.get("kind") == "branch" for p in data.get("prs", [])),
                     "repos": len({p.get("repo") for p in data.get("prs", [])}), "stacks": len([c for c in (data.get("context") or {}).get("stacks") or [] if len(c) > 1]),
