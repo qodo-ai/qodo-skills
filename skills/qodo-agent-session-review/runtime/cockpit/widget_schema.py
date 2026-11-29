@@ -141,7 +141,8 @@ def _agent(field: dict, data: dict, pr: dict | None, sdir: Path | None, builder:
     if rule['type'] == 'builder_files_matched':   # Code changes shows only files that match the session's diff (they get a uid)
         return any(isinstance(f, dict) and 'uid' in f for f in builder['builder'].get('files') or [])
     if rule['type'] == 'file_exists':
-        name = field['file'].format(number=(pr or {}).get('number'))
+        from .walkthrough import file_id   # a PR's number, or a local branch's id
+        name = field['file'].format(number=file_id(pr) if pr else None)
         return bool(sdir and (sdir / name).is_file())
     if rule['type'] == 'impact_covers_pr':
         return any(isinstance(r, dict) and any((r.get('factors') or {}).values()) and (not r.get('prs') or pr['key'] in r['prs'])
@@ -173,14 +174,42 @@ def _none(field: dict, data: dict, pr: dict | None, builder: dict) -> str | None
     return None
 
 
+LOCAL_REVIEW_FIELDS = ('pr.findings', 'pr.triage')   # a local branch's findings come from the local Qodo review
+LOCAL_REVIEW_FILL = [{'via': 'agent', 'step': 'local review',
+                      'write': 'the local Qodo review of {key}: `qodo review --base <merge-base> --json`, kept with `local add` (Copy remediation prompt in the page holds these steps)'}]
+
+
+def _local_review(fid: str, pr: dict) -> dict | None:
+    """A local branch before its local review: `awaiting_local`, an empty state rather than an error (the widget stays
+    valid, gaps still asks for the review). A review that ran and failed is unavailable, with its reason. None: a
+    review ran, so the field is checked as usual (pr.findings is then valid: the local review is its source)."""
+    lr = pr.get('local_review')
+    if not lr:
+        return {'state': 'awaiting_local', 'supplied_by': None, 'attempts': [], 'fill': LOCAL_REVIEW_FILL}
+    if lr.get('failed'):
+        msg = ' '.join(str(lr['failed'].get('message') or '').split('\n', 1)[0].split())   # one line: the message's first
+        msg = msg if len(msg) <= 120 else msg[:119].rstrip() + '…'
+        why = ': '.join(x for x in (lr['failed'].get('code'), msg) if x) or 'the local review failed'
+        return {'state': 'unavailable', 'supplied_by': None, 'fill': LOCAL_REVIEW_FILL,
+                'attempts': [{'via': 'local', 'read': 'qodo review --json', 'ok': False, 'error': why}]}
+    if not lr.get('at_head'):   # ran on an older commit: its findings may not match the branch tip, so a new review is due
+        return {'state': 'awaiting_local', 'supplied_by': None, 'attempts': [], 'fill': LOCAL_REVIEW_FILL, 'stale_commit': lr.get('commit')}
+    return {'state': 'valid', 'supplied_by': 'local', 'attempts': []} if fid == 'pr.findings' else None
+
+
 def _evaluate(fid: str, schema: dict, data: dict, pr: dict | None, sdir: Path | None, builder: dict) -> dict:
     field = schema['fields'][fid]
-    base = {'field': fid, 'label': field['label'], 'source': field['source'], 'pr': (pr or {}).get('key'),
+    from .walkthrough import file_id
+    base = {'field': fid, 'label': field['label'], 'source': field['source'], 'pr': (pr or {}).get('key'), 'file_id': file_id(pr) if pr else None,
             'optional': field.get('required', True) != True, 'description': field['description'], 'purpose': field['purpose'],
             'fill': field['fill']}
     if field.get('unless') and resolve(data, field['unless']):
         return {**base, 'state': 'none', 'supplied_by': None, 'skipped': True, 'attempts': [],
                 'none_why': f"The review marked this as not needed: {resolve(data, field['unless'])}"}
+    if (pr or {}).get('kind') == 'branch' and fid in LOCAL_REVIEW_FIELDS:   # before none: a branch's findings come from its local review
+        got = _local_review(fid, pr)
+        if got:
+            return {**base, **got}
     why = _none(field, data, pr, builder)
     if field['source'] == 'qodo':
         got = _qodo(field, pr or {})
@@ -219,7 +248,7 @@ def validate(data: dict, sdir: Path | None = None, schema: dict | None = None) -
     return {'schema_version': schema['schema_version'], 'widgets': widgets}
 
 
-def gap_rows(result: dict, states=('gap',)) -> list[dict]:
+def gap_rows(result: dict, states=('gap', 'awaiting_local')) -> list[dict]:
     """One row per field and PR in `states`, merged across the widgets that use it. The default, gaps, is what the
     agent must write; ('unavailable', 'unrecorded') lists the Qodo reads that failed every step, with each reason."""
     out, seen = [], {}
@@ -232,11 +261,11 @@ def gap_rows(result: dict, states=('gap',)) -> list[dict]:
                 seen[key]['page'] = ', '.join(dict.fromkeys(seen[key]['page'].split(', ') + w['pages']))
                 continue
             step = next((s for s in r['fill'] if s['via'] == 'agent'), r['fill'][0])
-            write = (step.get('write') or step.get('read') or r['description']).replace('{key}', r['pr'] or '').replace('{number}', (r['pr'] or '#').split('#')[-1])   # only these two: the text may hold other braces
+            write = (step.get('write') or step.get('read') or r['description']).replace('{key}', r['pr'] or '').replace('{number}', r.get('file_id') or (r['pr'] or '#').split('#')[-1])   # only these two: the text may hold other braces
             row = {'page': ', '.join(w['pages']), 'widget': r['label'] + (f" ({r['pr']})" if r['pr'] else ''), 'field': r['field'],
                    'pr': r['pr'], 'source': r['source'], 'state': r['state'], 'write': write,
                    'via': step.get('step') or step['via'], 'optional': r['optional'],
-                   'blocking': r['state'] == 'gap' and not r['optional'], 'attempts': r.get('attempts') or []}
+                   'blocking': r['state'] in ('gap', 'awaiting_local') and not r['optional'], 'attempts': r.get('attempts') or []}
             seen[key] = row
             out.append(row)
     return out

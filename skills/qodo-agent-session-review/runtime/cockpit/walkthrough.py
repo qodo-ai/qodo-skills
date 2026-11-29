@@ -77,6 +77,12 @@ def method_code(f: dict, methods: list[dict]) -> None:
         m["code"] = out
 
 
+def file_status(f: dict) -> str:
+    """added, removed or modified, from the collected file (a local branch's git status, or the provider's)."""
+    s = str(f.get("status") or (f.get("provider_file") or {}).get("status") or "").lower()
+    return "added" if s in ("added", "a", "new") else "removed" if s in ("removed", "deleted", "d") else "modified"
+
+
 def check_builder(b: dict, data: dict, warn: list[str]) -> dict:
     prs = {p["key"]: p for p in data["prs"]}
     files = {(p["key"], f["path"]): f for p in data["prs"] for f in p["files"]}
@@ -98,6 +104,7 @@ def check_builder(b: dict, data: dict, warn: list[str]) -> dict:
         seen.add(key)
         f["uid"] = uid("bwf-" + slug(f"{f['pr']}-{f['path']}"))
         f.setdefault("role", files[key].get("role", "source"))
+        f.setdefault("status", file_status(files[key]))   # without one, Code changes would call the file deleted
         f.setdefault("add", files[key].get("additions", 0))
         f.setdefault("del", files[key].get("deletions", 0))
         if not (f.get("purpose") or "").strip():
@@ -255,17 +262,32 @@ def handoffs(fl: dict, methods: dict, warn: list[str]) -> None:
 KEEP = ("id", "title", "description", "action_level", "attribution_status", "file_path", "start_line", "end_line", "finding_source", "category")   # what a card needs of each Qodo finding
 
 
+FILE_ID = r"\d+|branch-[A-Za-z0-9._-]+"   # a triage file's id: a PR number, or a local branch's (below)
+
+
+def file_id(p: dict) -> str:
+    """A change's triage file name part, the same everywhere (gaps, the widget check, walkthrough): the PR number, or
+    for a local branch (no number yet) `branch-` and its key, repo and branch, made filesystem-safe, so two repos'
+    branches of the same name never share a file."""
+    if p.get("number") is not None:
+        return str(p["number"])
+    import hashlib
+    key = str(p.get("key") or p.get("head") or "local")   # a digest of the key: feature/a-b and feature-a-b stay apart
+    return "branch-" + re.sub(r"[^A-Za-z0-9._-]+", "-", key).strip("-") + "-" + hashlib.sha1(key.encode()).hexdigest()[:8]
+
+
 def load_triage(tdir: Path, data: dict, warn: list[str]) -> list[dict]:
     out = []
     for p in data["prs"]:
-        html, snap = tdir / f"triage-{p['number']}.html", tdir / f"findings-{p['number']}.json"
+        n = file_id(p)
+        html, snap = tdir / f"triage-{n}.html", tdir / f"findings-{n}.json"
         try:
-            spec = json.loads((tdir / f"triage-{p['number']}.json").read_text()) if (tdir / f"triage-{p['number']}.json").is_file() else {}
+            spec = json.loads((tdir / f"triage-{n}.json").read_text()) if (tdir / f"triage-{n}.json").is_file() else {}
         except ValueError:   # a broken spec mustn't hide the findings snapshot
-            warn.append(f"triage-{p['number']}.json is not valid JSON: ignored"); spec = {}
+            warn.append(f"triage-{n}.json is not valid JSON: ignored"); spec = {}
         repo = (spec.get("pr") or {}).get("repo")
         if repo and repo != p["repo"]:   # same number, another repository
-            warn.append(f"triage-{p['number']}.json is for {repo}, not {p['repo']}: skipped")
+            warn.append(f"triage-{n}.json is for {repo}, not {p['repo']}: skipped")
             continue
         if not html.is_file():   # nothing to triage: Qodo never reviewed it, or every finding is closed
             raw = json.loads(snap.read_text()) if snap.is_file() else None
@@ -371,5 +393,5 @@ def attach(sdir: Path, builder: Path | None, triage_dir: Path | None) -> None:
         dest = sdir / "triage"
         dest.mkdir(exist_ok=True)
         for p in triage_dir.glob("*"):
-            if p.is_file() and re.fullmatch(r"(triage|findings)-\d+\.(html|json)", p.name):
+            if p.is_file() and re.fullmatch(rf"(triage|findings)-({FILE_ID})\.(html|json)", p.name):
                 shutil.copyfile(p, dest / p.name)

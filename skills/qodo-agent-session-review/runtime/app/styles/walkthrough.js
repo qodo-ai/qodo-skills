@@ -139,10 +139,10 @@ const bwWhat = (s, k) => { let t = TECH[String(s.path || "").split(".").pop().to
   if (t && /^(TypeScript|JavaScript)$/.test(t[0]) && (k === "hook" || k === "component")) t = TECH.tsx;   // hooks and components are React whatever the file ends in
   if (!t) return k ? kindChip(k) : "";
   return `<span class="bf-tech" title="${esc(t[0])}${kw ? " " + esc(kw) : ""}, in ${esc(base(s.path || ""))}">${mitImg(t[1])}${esc(t[0])}${kw ? " " + esc(kw) : ""}</span>`; };
-const repoOf = (s) => String((s && (s.repo || s.pr)) || "").split("#")[0];
+const repoOf = (s) => String((s && (s.repo || s.pr)) || "").split(/[#@]/)[0];
 function bwCross(arr, i) {   // a repo boundary above the first step and wherever the flow moves into another repo; it names the repo below it
   const r = repoOf(arr[i]), prev = arr.slice(0, i).reverse().find((x) => !x.boundary), p = repoOf(prev);
-  return r && (!prev || r !== p) ? `<li class="bf-rx" role="separator" aria-label="${prev ? "Into" : "Starts in"} ${esc(r)}"><span class="bf-rxl">${GHICON}<b title="${esc(r)}">${esc(r.split("/").pop())}</b></span></li>` : "";
+  return r && (!prev || r !== p) ? `<li class="bf-rx" role="separator" aria-label="${prev ? "Into" : "Starts in"} ${esc(r)}"><span class="bf-rxl">${globalThis.brHost?.(C.prs.filter((q) => q.repo === r)) || GHICON}<b title="${esc(r)}">${esc(r.split("/").pop())}</b></span></li>` : "";
 }
 function bwSteps(fl) {   // each top-level step and everything under it is a subflow: a box headed by its repo, then its name (the step's "subflow")
   let h = "", open = false;
@@ -221,9 +221,9 @@ function sBuilder(tree) {
   if (!CRM.builder) return [];
   let out;
   if (!tree) out = bwFlows().map((fl, k) => { const st = fl.steps.filter((s) => !s.boundary), n = st.filter((s) => s.in_diff).length;
-    return { id: "bf-" + sid(fl.id), label: fl.title, icon: "flow", num: k + 1, after: bwSetup(fl), sub: `<span class="bf-repo">${GHICON}${pl1(new Set(st.map(repoOf).filter(Boolean)).size, "repo")}</span><span class="bf-tag ${n ? "in" : "out"}">${pl1(n, "change")}</span>`, fold: true, html: bwFlowHtml(fl) }; });
+    return { id: "bf-" + sid(fl.id), label: fl.title, icon: "flow", num: k + 1, after: bwSetup(fl), sub: `<span class="bf-repo">${globalThis.brHost?.(C.prs) || GHICON}${pl1(new Set(st.map(repoOf).filter(Boolean)).size, "repo")}</span><span class="bf-tag ${n ? "in" : "out"}">${pl1(n, "change")}</span>`, fold: true, html: bwFlowHtml(fl) }; });
   else { const fs = bwFiles(); out = [...new Set(fs.map((f) => f.pr))].map((k) => { const p = C.prs.find((x) => x.key === k), mine = fs.filter((f) => f.pr === k);
-    return { id: "bw-" + sid(k), label: `${shortPr(k)} ${strip(p ? p.title : "")}`, nav: shortPr(k), box: true, iconHtml: GHICON.replace("<svg ", '<svg class="sico sico-gh" '),   // each PR in its own box, under the GitHub mark
+    return { id: "bw-" + sid(k), label: `${shortPr(k)}${p && p.title !== p.head ? " " + strip(p.title) : ""}`, nav: shortPr(k), box: true, iconHtml: (p && globalThis.brHost?.([p])) || GHICON.replace("<svg ", '<svg class="sico sico-gh" '),   // each PR in its own box, under the GitHub mark (a branch never pushed: the computer)
       sub: chip(`${pl1(mine.length, "file")} · ${pl1(mine.reduce((a, f) => a + bwParts(f).length, 0), "part")}`), html: BW.flat ? `<div class="bw-fs">${mine.map(bwFileHtml).join("")}</div>` : bwDirTree(mine) }; }); }
   if (out.length === 1 && SECT[S.tab] === undefined) SECT[S.tab] = out[0].id;   // one section: open it
   return out;
@@ -319,7 +319,8 @@ function triCard(x) {
 const triQuiet = (c) => c.reviewed === false ? "not reviewed by Qodo" : c.state ? `Qodo review ${esc(c.state)}` : c.closed ? "every finding is closed" : "no Qodo findings";
 
 function bTriage() {
-  if (!TRI.length) return `<p class="tri-none">No findings triage was built for these PRs. Ask the coding agent for one.</p>`;
+  const br = typeof brTriage === "function" ? brTriage() : "";   // local branches: their findings come from the local Qodo review
+  if (!TRI.length) return br + (br && !C.prs.some((p) => p.kind !== "branch") ? "" : `<p class="tri-none">No findings triage was built for these PRs. Ask the coding agent for one.</p>`);
   const all = triAll(), open = all.filter((x) => !tClosed(x)), closed = all.length - open.length, quiet = TRI.filter((t) => prOn(t.pr) && !t.targets);
   const cnt = (f) => open.filter((x) => (f === "new" ? x.isNew : !x.isNew && x.verdict === f)).length;
   const fbtn = (v, t, n) => `<button class="pv" data-tfilt="${v}" aria-pressed="${TV.filter === v}">${t}<span class="dfn">${n}</span></button>`;
@@ -335,7 +336,7 @@ function bTriage() {
   const est = `<details class="dcard tblock" data-tk="_est"${TV.open._est ?? true ? " open" : ""}><summary><span class="dnum">±</span><span class="dtitle">Fix estimates</span><span class="chev" aria-hidden="true"></span></summary><div class="dbody"><div class="tests"><span>All open findings</span>${open.some((x) => !x.isNew) ? diffnums(aa, ar) : '<span class="muted">None open</span>'}<span class="muted">${open.some((x) => !x.isNew) ? pl1(open.filter((x) => !x.isNew).length, "finding") : ""}</span><span>Recommended findings only</span>${fixes.length ? diffnums(fa, fr) : '<span class="muted">None open</span>'}<span class="muted">${fixes.length ? pl1(fixes.length, "finding") : ""}</span></div></div></details>`;
   const promptCard = `<details class="dcard tblock" data-tk="_prompt"${TV.open._prompt ?? true ? " open" : ""}><summary><span class="dnum">&gt;_</span><span class="dtitle">Prompt for the agent</span><span class="tmeta"><span class="muted ttally">${triTally(all)}</span></span><span class="chev" aria-hidden="true"></span></summary><div class="dbody tprompt-b">${triPromptBody(all)}</div></details>`;
   const hid = TV.closed ? 0 : closed;
-  return tools + summary + est + `<div class="tdiv"><span>${pl1(open.length, "open finding")}${closed ? ` · ${closed} closed${hid ? " hidden" : ""}` : ""}</span></div><div class="dlist">${all.map(triCard).join("")}</div>` + promptCard
+  return br + tools + summary + est + `<div class="tdiv"><span>${pl1(open.length, "open finding")}${closed ? ` · ${closed} closed${hid ? " hidden" : ""}` : ""}</span></div><div class="dlist">${all.map(triCard).join("")}</div>` + promptCard
     + (quiet.length ? `<p class="tri-none">${quiet.map((t) => `${esc(shortPr(t.pr))}: ${triQuiet(t.counts || {})}`).join(" · ")}</p>` : "");
 }
 const triTally = (all) => { const open = all.filter((x) => !tClosed(x)), n = (v) => open.filter((x) => tSt(x).action === v).length, und = open.filter((x) => !tSt(x).action).length;
@@ -354,8 +355,13 @@ function triSync(f) {   // after typing a note: the parts that depend on it, in 
   const b = document.querySelector(".tprompt-b"); if (b) b.innerHTML = triPromptBody(all);
   const t = document.querySelector(".ttally"); if (t) t.textContent = triTally(all);
 }
-const triHeadSub = () => { const open = triAll().filter((x) => !tClosed(x)), fix = open.filter((x) => !x.isNew && x.verdict === "fix").length;
-  return chip(pl1(open.length, "open finding"), "pkn") + (fix ? chip(pkDot(["warn", `${fix} to fix`]), "pkn") : ""); };
+const triHeadSub = () => { const brs = C.prs.filter((p) => p.kind === "branch" && prOn(p.key) && p.local_review && !p.local_review.failed && !TRI.some((t) => t.pr === p.key && t.targets));
+  const local = brs.filter((p) => p.local_review.at_head).reduce((a, p) => a + (p.findings || []).filter(isOpen).length, 0);   // a branch's local review before its triage file: its own open findings
+  const older = brs.filter((p) => !p.local_review.at_head).reduce((a, p) => a + (p.local_review.older_findings || []).length, 0);   // an out-of-date review's: counted apart, marked
+  if (!TRI.length && !local && !older && C.prs.some((p) => p.kind === "branch" && (!p.local_review || p.local_review.failed || !p.local_review.at_head))) return "";   // not reviewed (at the tip) yet, or the review failed: no count to show
+  const open = triAll().filter((x) => !tClosed(x)), fix = open.filter((x) => !x.isNew && x.verdict === "fix").length;
+  return (open.length + local || !older ? chip(pl1(open.length + local, "open finding"), "pkn") : "") + (older ? chip(pkDot(["warn", `${pl1(older, "open finding")} on an older commit`]), "pkn") : "")
+    + (fix ? chip(pkDot(["warn", `${fix} to fix`]), "pkn") : ""); };
 const triSave = () => store.set(TSKEY, TS);
 document.addEventListener("toggle", (e) => { const d = e.target; if (d.matches && d.matches("details[data-tk]")) TV.open[d.dataset.tk] = d.open; }, true);
 document.addEventListener("change", (e) => { const t = e.target; if (!t.matches) return;
@@ -377,7 +383,7 @@ document.addEventListener("click", (e) => {
 BLOCKS.builder = { label: "Execution paths", what: "How the code runs: each flow from a user action, API call or webhook through the changed code", render: () => bwEmpty(false), prsel: true, secs: () => sBuilder(false), head: () => bwHead(false) };
 BLOCKS.codechg = { label: "Code changes", what: "Every changed file and each method, class or section it touches, with what each one is for", render: () => bwEmpty(true), prsel: true, secs: () => sBuilder(true), head: () => bwHead(true),
   after: () => { const q = document.querySelector(".bw-q"); if (q && BW.refocus) { q.focus(); q.setSelectionRange(BW.caret, BW.caret); BW.refocus = false; } } };
-BLOCKS.triage = { label: "Finding review", what: "Every PR's triaged Qodo findings as one review: the summary, fix estimates, each finding with its code and an action, and one prompt for the agent", render: bTriage, prsel: true, sub: triHeadSub };
+BLOCKS.triage = { label: "Finding review", what: "Every PR's triaged Qodo findings as one review: the summary, fix estimates, each finding with its code and an action, and one prompt for the agent", render: bTriage, prsel: true, sub: () => (globalThis.brHead?.() || "") + triHeadSub() };
 const _counts = counts;
 PCOUNT.builder = ["flow", "flows"]; PCOUNT.codechg = ["changed part", "changed parts"];
 counts = () => {

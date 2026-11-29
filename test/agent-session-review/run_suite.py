@@ -29,6 +29,18 @@ SOCKET_CASES = (
 GIT_CASES = (
     'tests.test_cockpit.FormatTests.test_memory_gets_its_own_repo_outside_any',
     'tests.test_cockpit.FormatTests.test_memory_commits_in_each_repo_and_never_inits_a_broad_folder',
+    'tests.test_branch_scope.BranchScopeTests.test_when_a_feature_branch_is_collected_then_its_diff_commits_and_local_state_are_read',
+    'tests.test_branch_scope.BranchScopeTests.test_when_the_branch_has_no_work_of_its_own_then_it_is_refused',
+    'tests.test_branch_scope.BranchScopeTests.test_when_a_remote_url_is_read_then_any_provider_path_is_kept',
+    'tests.test_branch_scope.BranchScopeTests.test_when_new_local_commits_land_then_live_state_says_how_many',
+    'tests.test_branch_scope.BranchScopeTests.test_when_a_local_review_ran_then_it_is_the_branch_findings',
+    'tests.test_branch_scope.BranchScopeTests.test_when_the_same_branch_is_asked_for_again_then_its_package_is_reused',
+    'tests.test_branch_scope.BranchScopeTests.test_when_a_pr_opens_for_the_branch_then_the_package_continues_as_that_pr_under_the_same_key',
+    'tests.test_branch_scope.BranchScopeTests.test_when_a_branch_is_shown_then_the_page_gets_its_branch_fields_and_parts',
+    'tests.test_branch_scope.BranchScopeTests.test_when_the_reviewer_runs_local_reviews_then_the_page_only_says_they_are_queued_for_the_agent',
+    'tests.test_branch_scope.BranchScopeTests.test_when_a_local_review_fails_then_its_reason_is_kept_for_the_page',
+    'tests.test_branch_scope.BranchScopeTests.test_when_a_branch_has_no_local_review_then_finding_review_is_an_empty_state_not_an_error',
+    'tests.test_branch_scope.BranchScopeTests.test_when_triage_files_are_named_for_a_branch_then_gaps_the_check_and_walkthrough_agree',
 )
 
 

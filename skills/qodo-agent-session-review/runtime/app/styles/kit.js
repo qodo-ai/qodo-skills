@@ -12,8 +12,8 @@ const KIT = (() => {
   document.querySelectorAll("script.case-data").forEach((el) => { cases[el.dataset.case] = JSON.parse(el.textContent); });
   const caseIds = Object.keys(cases);
   const pick = () => { const h = (location.hash || "").slice(1); return cases[h] ? h : caseIds[0]; };
-  const short = (key) => "#" + key.split("#")[1];
-  const repoShort = (key) => key.split("/")[1].split("#")[0];
+  const short = (k) => { const PS = (cases[pick()] || {}).prs; const p = (PS || []).find((x) => x && x.key === k), m = /^[^/]+\/[^#@]+([#@])(.*)$/.exec(String(k)); return p ? (p.number != null ? "#" + p.number : String(p.head || "")) : m ? (m[1] === "#" ? "#" + m[2] : m[2]) : String(k); };   // #42, or a branch's name: from the package's entry (a promoted PR keeps its branch key), else the key's own form
+  const repoShort = (key) => key.split("/")[1].split(/[#@]/)[0];
   const base = (p) => String(p ?? "").split("/").pop();
   const TIERS = ["deep", "review", "skim", "skip"];
   const TIER_NAME = { deep: "Deep read", review: "Read", skim: "Skim", skip: "Skip" };

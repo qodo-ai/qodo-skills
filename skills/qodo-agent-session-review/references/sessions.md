@@ -10,6 +10,8 @@ against `<session-review> <command> --help` for the bundled snapshot.
 | Save a reviewer note | `<session-review> note --session <id> --pr owner/repo#12 'text'` |
 | Save a local mark | `<session-review> mark --session <id> --pr owner/repo#12 '👍'` |
 | Refresh source, retaining local events | `<session-review> refresh --session <id>` |
+| Pre-PR: review a local feature branch | `<session-review> review --local <checkout> [--branch B] [--base REF] --collect-only` |
+| Keep a local Qodo review for its branch | `<session-review> local add <result.json> --dir <checkout> --commit <branch tip>` |
 | List saved packages (id, title, PRs) | `<session-review> packages` |
 | Rescope a package | `<session-review> review <PR refs...> --collect-only --into <id>` |
 | Separate package | `<session-review> review <PR refs...> --collect-only --new` |

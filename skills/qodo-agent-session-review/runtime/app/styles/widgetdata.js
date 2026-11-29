@@ -30,7 +30,7 @@ function wdPlain(a) {   // one failed step's reason: words first, the code after
   const e = String(a.error || "failed").replace(/^[\w.-]+\/[\w.-]+:\s*/, "").replace(/;\s*(no retry or fallback|not retried)[^]*$/i, "").trim();
   for (const [re, w, c] of WDWHY) { const m = re.exec(e); if (m) return `${typeof w === "function" ? w(a) : w} (${c(m, e)})`; }
   const said = e.replace(/\s+/g, " ").replace(/[.\s]+$/, "");   // a reason recorded in words ("Qodo's review isn't complete at the PR's head"): as written
-  if (a.error && said.length <= 140 && !/[{}\[\]"<>=\\]|Traceback|terminal_state|\bat \S+:\d+/.test(said)) return wdLow(said);
+  if (a.error && (a.via === "local" || said.length <= 140 && !/[{}\[\]"<>=\\]|Traceback|terminal_state|\bat \S+:\d+/.test(said))) return wdLow(said);   // a local review's failure is already one short line (widget_schema.py)
   const code = /\b([A-Z][A-Z0-9]+(?:-[A-Z0-9]+)+|[a-z0-9]+(?:_[a-z0-9]+)+)\b/.exec(e);   // never a raw dump: words, and its code when it has one
   return `an unexpected error${code ? ` (${code[1]})` : ""}`;
 }
@@ -40,15 +40,21 @@ const wdQodo = (as) => [...new Set(wdFails(as, true).map(wdPlain))].join("; "); 
 const wdWrite = (s) => String((s && (s.write || s.step)) || "").replace(/`/g, "").replace(/\{number\}/g, "N").replace(/\{key\}/g, "the PR");
 const wdUntried = (F, r) => (F.fill || []).filter((s) => s.read && !(r.attempts || []).some((a) => a.via === s.via)).map((s) => wdVia(s.via));
 const wdBranch = (k) => /@/.test(String(k || "")) && !((C.prs || []).find((p) => p.key === k) || {}).number;   // a local branch with no PR yet
+const wdKey = (k) => { const s = String(k), at = s.indexOf("@"); return at > 0 ? `${s.slice(0, at).split("/").pop()} · ${s.slice(at + 1)}` : s.split("/").pop(); };   // repo · the branch's full name (e2e/x, not x)
 const wdLow = (l) => (/^[A-Z]{2}|^Qodo/.test(l) ? l : l.charAt(0).toLowerCase() + l.slice(1));   // a name mid-sentence: "merge readiness", "CI checks"
 const wdLabels = (rs) => { const ls = [...new Set(rs.map((r) => wdLow(wdF(r.field).label)))]; return ls.length > 2 ? `${ls.slice(0, 2).join(", ")} and ${ls.length - 2} more` : ls.join(" and "); };
 function wdReason(b) {   // the most important reason a widget's data isn't complete, in one phrase: {text, act?}; null when it is
   const w = WD && WD.widgets && WD.widgets[b]; if (!w || w.state === "valid") return null;
-  const bad = wdRows(b).filter((r) => r.state !== "valid" && r.state !== "none" && (!r.optional || r.need)); if (!bad.length) return null;   // none: nothing exists to collect, not an error
+  const bad = wdRows(b).filter((r) => r.state !== "valid" && r.state !== "none" && r.state !== "awaiting_local" && (!r.optional || r.need)); if (!bad.length) return null;   // none: nothing exists to collect; awaiting_local: a branch's empty state (scope.js); neither is an error
   const errs = (r) => wdFails(r.attempts).concat(wdFails((r.fallback_of || {}).attempts)).map((a) => String(a.error || ""));
   const hit = (re) => bad.filter((r) => errs(r).some((e) => re.test(e)));
   const local = bad.filter((r) => wdBranch(r.pr) && /^pr\.(findings|triage)$/.test(r.field));
-  if (local.length) return { text: "no local Qodo review has run on these branches yet", act: "local" };   // the one with an action
+  const failed = local.filter((r) => (r.attempts || []).some((a) => a.via === "local" && !a.ok));   // ran and failed: the error, its reason and the action to run it again
+  if (failed.length) {   // one line: which branches (or how many), and their reasons in words
+    const ks = [...new Set(failed.map((r) => r.pr))], q = [...new Set(failed.flatMap((r) => wdFails(r.attempts).map(wdPlain)))].join("; ");
+    const who = ks.length === 1 ? `the local Qodo review of ${wdKey(ks[0])}` : `${ks.length} local Qodo reviews`;
+    return { text: `${who} failed${q ? `: ${q}` : ""}`, act: "local" }; }
+  if (local.some((r) => !((C.prs || []).find((p) => p.key === r.pr) || {}).local_review)) return { text: "no local Qodo review has run on these branches yet", act: "local" };   // the one with an action
   let rs = hit(/MT-AUTH-(MISSING|EXPIRED|INVALID)|CLI authentication|not_logged_in|token_expired/i); if (rs.length) return { text: "Qodo isn't signed in on this machine" };
   rs = hit(/permission limited|\b40[13]\b|forbidden|denied/i); if (rs.length) return { text: `Qodo doesn't have permission to read the ${wdLabels(rs)}` };   // MT-AUTH-FORBIDDEN: signed in, without access
   rs = hit(/repo_not_connected|MT-REPO-NO-CREDENTIAL/i); if (rs.length) return { text: "the repository isn't connected to Qodo" };
@@ -58,29 +64,34 @@ function wdReason(b) {   // the most important reason a widget's data isn't comp
   rs = bad.filter((r) => r.state === "unrecorded" || (r.fallback_of && r.fallback_of.state === "unrecorded")); if (rs.length) return { text: `this package was collected before the ${wdLabels(rs)} ${new Set(rs.map((r) => r.field)).size > 1 ? "were" : "was"} recorded` };   // the verb counts the names, not the PRs
   return { text: `the coding agent hasn't written the ${wdLabels(bad)} yet` };
 }
-/* the error's one action: a slot another part fills, e.g. WDACT.local = { label: "Run local reviews", run: () => Promise } (the local-review request) */
+/* the error's one action: a slot another part fills, e.g. WDACT.local = { label: "Copy remediation prompt", run: (button) => Promise, once: false } (once: false stays clickable) */
 const WDACT = {}, WDDONE = {};
 const wdActHtml = (k) => WDDONE[k] && WDACT[k] ? `<button type="button" class="btn sm" disabled title="Queued for the agent, will run on its next turn">${esc(WDACT[k].label)} <span class="chip act-st">Queued</span></button>`   // a state on the button, as Finding review's (scope.js), never a sentence
-  : WDACT[k] ? `<button type="button" class="btn sm" data-wdact="${k}">${esc(WDACT[k].label)}</button>` : "";
+  : WDACT[k] && (!WDACT[k].when || WDACT[k].when()) ? `<button type="button" class="btn sm" data-wdact="${k}">${esc(WDACT[k].label)}</button>` : "";
 const WDWARN = '<svg class="wd-warn" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>';
 function wdNote(b) {   // a hidden mark for wdDecorate: the reason shows on hover over the title's warning icon, never in the body; "" when complete
   return wdReason(b) ? `<i class="wd-mark" hidden data-wd="${esc(b)}"></i>` : "";
 }
 const wdTipHtml = (b, r) => `<span class="tipw wd-tipw" tabindex="0" aria-describedby="wdt-${esc(b)}">${WDWARN}<span class="htip wd-htip" role="tooltip" id="wdt-${esc(b)}">`
   + `${esc(r.text.charAt(0).toUpperCase() + r.text.slice(1))}.</span></span>`;   // the reason alone, short, wrapping in small text
-function wdSrc(b) {   // a value a later step supplied: "Commit statuses via GitHub", and why Qodo couldn't supply it
-  const seen = new Set(), why = new Set(); wdRows(b).forEach((r) => { const F = wdF(r.field), first = (F.fill || [])[0];
-    if (r.state !== "valid" || !r.supplied_by || !first || !first.via || r.supplied_by === first.via || r.supplied_by === "local_git") return;   // local Git is a branch's own source
-    seen.add(`${F.label} via ${wdVia(r.supplied_by)}`); const q = wdQodo(r.attempts);
-    if (q && !WDQ.includes(r.supplied_by)) why.add(`Couldn't fetch ${F.label} from Qodo: ${q}. Shown from ${wdVia(r.supplied_by)} instead.`); });
-  return seen.size ? `<p class="wd-src" title="Qodo's read fell short, so a later step in the chain supplied these">${[...seen].map(esc).join(" · ")}${[...why].map((w) => `<span class="wd-why">${esc(w)}</span>`).join("")}</p>` : "";
+function wdSrcChips(b) {   // a value a later step supplied: one chip per source ("GitHub", "Coding agent", "Local" for a branch), why on hover in one line
+  const seen = new Map(); wdRows(b).forEach((r) => { const F = wdF(r.field), first = (F.fill || [])[0];
+    if (r.state !== "valid" || !r.supplied_by || !first || !first.via || r.supplied_by === first.via || r.supplied_by === "local_git" || wdBranch(r.pr) && r.supplied_by === "local") return;   // local Git and its local review are a branch's own sources
+    const via = wdVia(r.supplied_by), what = wdLow(F.label.replace(/^Qodo /, "")), q = wdQodo(r.attempts), ch = globalThis.brChip;
+    if (wdBranch(r.pr) && (r.fallback_of || {}).state === "none")   // a local branch: Qodo has nothing saved, not a failed read
+      return seen.set("local", ch ? ch("Local", `No PR yet, so Qodo has no ${what} for this branch; this is ${via}'s own assessment.`) : esc(`${F.label} via ${via}`));
+    const tip = q ? `Couldn't fetch the ${what} from Qodo: ${q}; shown from ${via} instead.` : `Qodo's read fell short, so ${via} supplied the ${what}.`;
+    if (!seen.has(via)) seen.set(via, ch ? ch(via.replace(/^the /, "").replace(/^./, (c) => c.toUpperCase()), tip, r.supplied_by === "agent" ? "bot" : "") : `<span title="${esc(tip)}">${esc(`${F.label} via ${via}`)}</span>`); });
+  return [...seen.values()].join(globalThis.brChip ? " " : " · ");
 }
+const wdSrc = (b) => { const c = b === "rsum" ? "" : wdSrcChips(b); return c ? `<p class="wd-src">${c}</p>` : ""; };   // Merge risk carries its chip beside its level, in the header
+
 /* the warning icon on every view's title (page, Reader, full screen) and the notification center beside Refresh */
 const WDALERT = '<svg class="sico" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>';   // Lucide triangle-alert, as on the widgets' titles: it only ever lists errors
 const wdList = () => WD ? LAYOUT.pages.flatMap((p) => p.widgets.filter((b, i, a) => a.indexOf(b) === i).map((b) => [b, p, wdReason(b)])).filter((x, i, a) => x[2] && a.findIndex((y) => y[0] === x[0]) === i) : [];   // one per widget, on the first page that holds it
 function wdBellHtml() {
   const L = wdList(), rows = L.map(([b, p, r]) => `<a class="hsrow wdn-r" role="menuitem" href="#blk-${esc(b)}" data-wdgo="${esc(b)}" data-wdpg="${esc(p.id)}">${WDWARN}<span><b>${esc(wname(b, p))}</b><em title="${esc(r.text)}">${esc(r.text.charAt(0).toUpperCase() + r.text.slice(1))}</em></span></a>`).join("");
-  const acts = [...new Set(L.map((x) => x[2].act).filter(Boolean))].map(wdActHtml).filter(Boolean).join("");
+  const acts = [...new Set(L.map((x) => x[2].act).concat(Object.keys(WDACT).filter((k) => WDACT[k].when && WDACT[k].when())).filter(Boolean))].map(wdActHtml).filter(Boolean).join("");   // and an action that applies without a warning (when)
   return `<button type="button" class="hbtn wdn-b" aria-haspopup="menu" aria-expanded="false" aria-label="Widgets with incomplete data: ${L.length}" title="Widgets with incomplete data">${WDALERT}${L.length ? `<i class="wdn-c">${L.length}</i>` : ""}</button>`
     + `<div class="sh-m wdn-m" role="menu" aria-label="Data warnings" hidden><p class="vw-h">Data warnings</p>${rows || `<p class="wdn-none">All widget data was collected.</p>`}${acts ? `<div class="wdn-a">${acts}</div>` : ""}</div>`;
 }
@@ -104,7 +115,7 @@ document.addEventListener("click", (e) => { const t = e.target.closest ? e.targe
   const bell = document.getElementById("wdn"), m = bell && bell.querySelector(".wdn-m"), bb = t.closest(".wdn-b");
   if (bb) return wdBell(true);   // a click opens it too (hover or focus usually has already)
   const a = t.closest("[data-wdact]"); if (a) { const k = a.dataset.wdact, A = WDACT[k]; if (!A) return; a.disabled = true;
-    return Promise.resolve(A.run()).then(() => { WDDONE[k] = true; document.querySelectorAll(`[data-wdact="${k}"]`).forEach((x) => { x.outerHTML = wdActHtml(k); }); document.querySelectorAll(".wd-tipw").forEach((x) => x.remove()); wdDecorate(); },
+    return Promise.resolve(A.run(a)).then(() => { if (A.once === false) { a.disabled = false; return; } WDDONE[k] = true; document.querySelectorAll(`[data-wdact="${k}"]`).forEach((x) => { x.outerHTML = wdActHtml(k); }); document.querySelectorAll(".wd-tipw").forEach((x) => x.remove()); wdDecorate(); },
       (err) => { a.disabled = false; toast(`Couldn't queue it: ${(err && err.message) || err}`); }); }
   const go = t.closest("[data-wdgo]");
   if (go) { e.preventDefault(); m.hidden = true; const b = go.dataset.wdgo, pg = go.dataset.wdpg;   // open its page, then go to the widget as the nav's sub-menu does: unfold, scroll

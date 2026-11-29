@@ -20,6 +20,7 @@ from pathlib import Path
 import argparse
 import json
 import os
+import re
 import secrets
 import sys
 
@@ -74,6 +75,9 @@ def main(argv=None):
     r.add_argument("--new", action="store_true", help="collect a separate work package even when a saved one shares these PRs")
     r.add_argument("--into", metavar="SESSION", help="change that saved package's scope to exactly these PRs (adding and removing PRs) and refresh it")
     r.add_argument("--style", choices=style_names(), help=STYLE_HELP)
+    r.add_argument("--local", action="append", metavar="CHECKOUT", help="Pre-PR: review this checkout's feature branch against its base (repeatable, one per repo)")
+    r.add_argument("--branch", help="with one --local: the branch (default: the one checked out)")
+    r.add_argument("--base", help="with one --local: the base to compare with (default: origin's default branch)")
 
     sub.add_parser("packages", help="the saved work packages as JSON (id, title, PRs, created), newest first")
     g = sub.add_parser("gaps", help="the default layout's widgets that are still empty, and what fills each one"); g.add_argument("--session"); g.add_argument("--json", action="store_true")
@@ -145,12 +149,24 @@ def main(argv=None):
         from .server import serve
         if a.demo:
             session, sdir = collect_demo()
-        elif a.refs:
+        elif a.refs or a.local:
             from .collect import existing_sessions, refresh
+            if (a.branch or a.base) and len(a.local or []) != 1:
+                sys.exit("--branch and --base go with exactly one --local checkout.")
+            branches = [{"checkout": str(Path(c).expanduser().resolve()), **({"branch": a.branch} if a.branch else {}),
+                         **({"base": a.base} if a.base else {})} for c in a.local or []]
+            if branches and not all(b.get("branch") for b in branches):
+                from .branch_scope import BranchError, git
+                for b in branches:
+                    try:
+                        b.setdefault("branch", git(b["checkout"], "rev-parse", "--abbrev-ref", "HEAD").strip())
+                    except BranchError as e:
+                        sys.exit(str(e))
             from .adapters.managed import BudgetExceeded
+            from .branch_scope import BranchError
             if a.new and a.into:
                 sys.exit("Use --new or --into, not both.")
-            sdir, similar = (_session_dir(a.into), []) if a.into else (None, []) if a.new else existing_sessions(a.refs, a.repo)
+            sdir, similar = (_session_dir(a.into), []) if a.into else (None, []) if a.new else existing_sessions(a.refs, a.repo, branches)
             if similar and not sdir:   # the same outcome, perhaps: the user decides the scope before anything is collected
                 print("Similar work packages already exist. Nothing was collected; ask the user which they want:")
                 for s in similar[:5]:
@@ -165,16 +181,22 @@ def main(argv=None):
                 for s in similar:
                     print(f"Note: work package {s['id']} ({s['title']}) also holds {len(s['held'])} of these PRs.")
                 try:
-                    done = refresh(sdir, refs=a.refs if a.into else None, default_repo=a.repo)
+                    done = refresh(sdir, refs=a.refs if a.into else None, default_repo=a.repo,
+                                   **({"branches": branches} if a.into and branches else {}))
                 except BudgetExceeded as e:   # the saved package is rolled back untouched rather than overwritten with part of the evidence
                     sys.exit(f"{e}. Work package {sdir.name} was left as it was; retry, or use --new to collect what fits into a separate package.")
+                except BranchError as e:   # a checkout, branch or base that isn't there
+                    sys.exit(f"Pre-PR: {e}. Work package {sdir.name} was left as it was.")
                 session = done["session"]; (sdir.parent / "latest").write_text(session)
                 for w in done.get("warnings") or []:
                     print(f"warning: {w}")
             else:
-                session, sdir = collect(a.refs, a.repo)
+                try:
+                    session, sdir = collect(a.refs, a.repo, branches)
+                except (BranchError, ValueError) as e:   # ValueError: a bad PR ref, or --local outside the launcher's profile
+                    sys.exit(f"Pre-PR: {e}" if branches else str(e))
         else:
-            sys.exit("Give PR refs or --demo.")
+            sys.exit("Give PR refs, --local <checkout> for a local branch, or --demo.")
         print(f"Collected session {session} -> {sdir / 'review-data.json'}")
         if not a.collect_only:
             serve(sdir, a.port, not a.no_open, a.style)
@@ -340,15 +362,29 @@ def main(argv=None):
         from .adapters import qodo_local
         if a.local_cmd == "add":
             try:
-                result = json.load(sys.stdin if a.file == "-" else open(a.file))
+                text = sys.stdin.read() if a.file == "-" else open(a.file).read()
+                try:
+                    result = json.loads(text)
+                except ValueError:   # a failed run that printed words, not JSON: kept as that failure, with its first line
+                    first = next((l.strip() for l in text.splitlines() if l.strip()), "")
+                    if not first:
+                        raise ValueError("empty file: not a `qodo review --json` result")
+                    if "{" in text or not re.match(r"(?:qodo[\w ]*:\s*)?(?:error|fatal)\b", first, re.I):
+                        raise ValueError("not a `qodo review --json` result, nor the error it printed (cut-off JSON, log lines or another file): nothing kept")
+                    result = {"error": {"message": first[:300]}}
                 rec = qodo_local.add(result, pr=a.pr, repo=a.repo, branch=a.branch, commit=a.commit, cwd=a.dir or os.getcwd())
             except (OSError, ValueError) as e:
                 sys.exit(f"local add: {e}")
             if "qodo_local" not in (load_config().get("adapters") or []):
                 print("note: your config's `adapters` leaves out qodo_local, so reviews won't show these; add it", file=sys.stderr)
             n = qodo_local.count(rec["result"])
-            print(f"Kept local review {rec['local_review_id']} ({n} finding{'s' * (n != 1)}) for "
-                  f"{rec['pr'] or rec['repo'] + ' ' + rec['branch']}; `refresh` shows it in an open session")
+            fail = rec["result"].get("failed")
+            if fail:
+                print(f"Kept a failed local review for {rec['pr'] or rec['repo'] + ' ' + rec['branch']}: "
+                      f"{': '.join(x for x in (fail.get('code'), fail.get('message')) if x)}. The page shows why; `refresh` an open session")
+            else:
+                print(f"Kept local review {rec['local_review_id']} ({n} finding{'s' * (n != 1)}) for "
+                      f"{rec['pr'] or rec['repo'] + ' ' + rec['branch']}; `refresh` shows it in an open session")
         else:
             for r in qodo_local.records():
                 print(f"{r.get('added_at')}  {r.get('local_review_id')}  {r.get('pr') or (r.get('repo') or '?') + ' ' + (r.get('branch') or '?')}"

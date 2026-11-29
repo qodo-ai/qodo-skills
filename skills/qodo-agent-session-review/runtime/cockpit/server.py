@@ -40,16 +40,11 @@ def session_named(name) -> Path | None:
     return None
 
 
-def _friendly(title: str) -> str:
-    """A PR title as a feature name: no "feat:" style prefix, no "- 2 of 3" part number."""
-    t = re.sub(r"^\s*\w+(\([^)]*\))?!?:\s*", "", title)
-    t = re.sub(r"\s*[-–(]\s*\d+\s*(of|/)\s*\d+\)?\s*$", "", t).strip()
-    return t[:1].upper() + t[1:] if t else title
 
 
 def list_sessions() -> list[dict]:
     """Every work package collected on this machine, newest first, for the page header's switcher."""
-    from .view import package_name, title_of
+    from .view import auto_title, package_name
     out = []
     for d in (SESSIONS.iterdir() if SESSIONS.is_dir() else []):
         if not session_named(d.name):
@@ -58,12 +53,9 @@ def list_sessions() -> list[dict]:
             data = json.loads((d / "review-data.json").read_text())
         except (OSError, ValueError):
             continue
-        title = _friendly(title_of(data))
-        if title == "PR review" and data.get("prs"):   # no story yet: the feature most of its PRs are named for
-            names = [_friendly(p.get("title") or "") for p in data["prs"]]
-            title = max(names, key=names.count) or title
+        title = auto_title(data, short=True)   # the page title's name; a story headline read as a feature name
         name = package_name(d)
-        out.append({"id": d.name, "title": name or title, "auto": title, "named": bool(name), "prs": [p.get("key") for p in data.get("prs", [])],
+        out.append({"id": d.name, "title": name or title, "auto": title, "named": bool(name), "prs": [p.get("key") for p in data.get("prs", [])], "branches": sum(p.get("kind") == "branch" for p in data.get("prs", [])),
                     "repos": len({p.get("repo") for p in data.get("prs", [])}), "stacks": len([c for c in (data.get("context") or {}).get("stacks") or [] if len(c) > 1]),
                     "path": str(d).replace(str(Path.home()), "~", 1),
                     "created": data.get("created", ""), "story": (d / "enrich.json").is_file(),

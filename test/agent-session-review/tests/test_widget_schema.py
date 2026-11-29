@@ -215,11 +215,13 @@ class NoneStateTests(unittest.TestCase):
     def test_reads_that_dont_apply_to_a_branch_are_none_with_their_record(self):
         state, rows = self.rows({'product': True, 'prs': [self.BRANCH]}, 'verdict')
         self.assertEqual(state, 'valid')   # patches were read; nothing else exists for a branch
-        for f in ('pr.findings', 'pr.checks', 'pr.statuses', 'pr.annotations', 'pr.reviews'):
+        for f in ('pr.checks', 'pr.statuses', 'pr.annotations', 'pr.reviews'):
             self.assertEqual(rows[f]['state'], 'none', f)
         self.assertEqual(rows['pr.statuses']['none_why'], 'not a PR yet')
         self.assertEqual(rows['pr.statuses']['attempts'][0]['error'], 'read not_applicable')   # kept for the record
-        self.assertEqual(self.rows({'product': True, 'prs': [self.BRANCH]}, 'triage')[0], 'none')
+        # a branch's findings come from its local review: before it runs, an empty state with Run local review, never none
+        self.assertEqual(rows['pr.findings']['state'], 'awaiting_local')
+        self.assertEqual(self.rows({'product': True, 'prs': [self.BRANCH]}, 'triage')[0], 'valid')
 
     def test_a_failed_read_is_never_none(self):
         pr = copy.deepcopy(self.BRANCH)
