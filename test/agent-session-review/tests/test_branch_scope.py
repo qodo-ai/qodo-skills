@@ -229,8 +229,20 @@ const C = { session: '20261129-000000-abcd', prs: [P, Q] }, prs = () => C.prs;
         cmd = 'git -C ' + line.split('git -C ', 1)[1].split(' rev-parse --abbrev-ref HEAD', 1)[0] + ' rev-parse --abbrev-ref HEAD'
         self.assertEqual(shlex.split(cmd), ['git', '-C', odd, 'rev-parse', '--abbrev-ref', 'HEAD'])   # one shell word, run as text, never as commands
         self.assertNotIn('repo_not_connected', prompt)
-        for gone in ('ACTS', 'brLive', 'actLoad', 'brRunAll', 'data-actall', '/api/action', 'Queued', 'Running'):
-            self.assertNotIn(gone, js)   # the queue lives in its own layer now
+        self.assertNotIn('data-actall', html)   # an exported page can't queue anything: Copy prompt alone
+        served = stub.replace('KIT = { served: false', 'KIT = { served: true')
+        *body, slot = run(served, '[brTriage(), brVerdict(C.prs), WDACT.local.label]')
+        page = ' '.join(body)
+        self.assertEqual((page.count('data-actall'), page.count('data-brcopy'), slot), (2, 2, 'Run local reviews'))   # served: Run queues them, Copy prompt beside it
+        self.assertLess(page.index('data-actall'), page.index('data-brcopy'))   # Run first, as the primary button
+        for state, chip, tip in (('open', 'Queued', 'Queued for the agent, will run on its next turn'), ('claimed', 'Running', 'The agent is running the local reviews')):
+            queued = run(served + f"ACTS = [{{ id: 'a1', type: 'local-review', status: '{state}', target: {{ key: 'o/r@feat/x' }} }}];".replace('ACTS = [', 'globalThis.__acts = ['),
+                         '(ACTS = globalThis.__acts, [brTriage(), brVerdict(C.prs)])')
+            text = ' '.join(queued)
+            self.assertIn(f'>Run local reviews <span class="chip act-st">{chip}</span></button>', text)   # a state on the button, not a sentence
+            self.assertIn(tip, text)
+            self.assertNotIn('data-actall', text)   # queued: nothing to click twice
+            self.assertNotIn('data-brcopy', text)
         failed = stub.replace("const C = { session: '20261129-000000-abcd', prs: [P, Q] }", "const C = { session: 's', prs: [{ ...Q, key: 'o/r@feat/x', repo: 'o/r' }, Q] }")
         tri, verdict = run(failed, '[brTriage(), brVerdict(C.prs)]')
         self.assertEqual((tri.count('data-brcopy'), verdict.count('data-brcopy')), (1, 1))   # every review failed: one button under the rows, one in Merge status

@@ -50,9 +50,15 @@ function brCopy(btn) {   // copy the prompt; "Copied" for a moment, or the text 
   const c = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(text) : Promise.reject();
   return c.then(shown, select);
 }
-function brAction() {   // the one action for the package: copy a prompt that runs the local reviews it still needs
-  if (!brTodo().length) return "";
-  return `<div class="act"><button type="button" class="btn pri" data-brcopy title="Copies a prompt for your coding agent: run the local Qodo review of each branch that needs one and keep it in this package">Copy remediation prompt</button></div>`;
+let ACTS = [];   // this package's requests for the coding agent, read from the server (served pages only)
+const brLive = () => ACTS.filter((r) => r.type === "local-review" && (r.status === "open" || r.status === "claimed"));
+function brAction() {   // the package's one action: on a served page, queue the local reviews for the agent (Run), with Copy remediation prompt beside it; elsewhere Copy remediation prompt alone
+  if (!brTodo().length && !brLive().length) return "";
+  const copy = (cls) => `<button type="button" class="btn ${cls}" data-brcopy title="Copies a prompt for your coding agent: run the local Qodo review of each branch that needs one and keep it in this package">Copy remediation prompt</button>`;
+  if (!KIT.served) return `<div class="act">${copy("pri")}</div>`;
+  const live = brLive(), st = live.length && (live.some((r) => r.status === "claimed") ? "Running" : "Queued");   // a state on the button, not a sentence
+  if (st) return `<div class="act"><button type="button" class="btn pri" disabled title="${st === "Queued" ? "Queued for the agent, will run on its next turn" : "The agent is running the local reviews"}">Run local reviews <span class="chip act-st">${st}</span></button></div>`;
+  return `<div class="act"><button type="button" class="btn pri" data-actall title="Queues the local reviews for your coding agent's next turn">Run local reviews</button>${copy("")}</div>`;
 }
 const BRILL = `<svg class="br-ill" viewBox="0 0 120 84" aria-hidden="true"><rect x="22" y="10" width="58" height="66" rx="7" class="i-pg"/><path d="M33 26h30M33 37h36M33 48h24" class="i-ln"/>
   <circle cx="76" cy="50" r="15" class="i-gl"/><path d="m87 61 11 11" class="i-hd"/><path d="M70 50h12M76 44v12" class="i-pl"/></svg>`;   // a page under a lens: nothing reviewed yet (theme tokens, light and dark)
@@ -87,12 +93,36 @@ function brVerdict(B) {   // Merge status for local branches: is each ready to b
 ${todo.length ? brAction() : ""}</div>`;   // "Local" is in the header (brHead); after a failed review, the one way to run it again
 }
 document.addEventListener("click", (e) => { const q = e.target.closest && e.target.closest("[data-brcopy]"); if (q) brCopy(q); });
+function actRender() { if (typeof render === "function") render(); }
+function actLoad() {   // read the requests; while one is waiting, check again; when one finishes, reload for its results
+  if (!KIT.served || C.demo || !prs().some(isBr)) return;
+  fetch("/api/actions", { cache: "no-store" }).then((r) => r.json()).then((j) => {
+    const was = ACTS, now = j.requests || [], done = now.some((r) => r.status !== "open" && r.status !== "claimed" && was.some((w) => w.id === r.id && (w.status === "open" || w.status === "claimed")));
+    ACTS = now;
+    if (typeof WDDONE === "object") WDDONE.local = brLive().length > 0;   // after a reload too: the bell's action says Queued while a request waits
+    if (done) return location.reload();
+    if (JSON.stringify(was) !== JSON.stringify(now)) actRender();
+    if (brLive().length) setTimeout(actLoad, 4000);
+  }).catch(() => {});
+}
+function brRunAll() {   // queue a local review of every branch in the package (the notification center's action slot calls this too)
+  return fetch("/api/action", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "local-review", all: true }) })
+    .then((r) => r.json()).then((j) => { if (j.error) throw new Error(j.error);
+      const ids = new Set((j.requests || []).map((r) => r.id)); ACTS = ACTS.filter((r) => !ids.has(r.id)).concat(j.requests || []); actRender(); setTimeout(actLoad, 4000); return j; });
+}
+document.addEventListener("click", (e) => {
+  const q = e.target.closest && e.target.closest("[data-actall]"); if (!q) return;
+  q.disabled = true;
+  brRunAll().then(() => { if (typeof WDDONE !== "object") return; WDDONE.local = true;   // the notification center's copy says queued too
+    document.querySelectorAll('[data-wdact="local"]').forEach((x) => { x.outerHTML = wdActHtml("local"); }); })
+    .catch((err) => { q.disabled = false; q.title = String(err.message || err); });
+});
 document.head.insertAdjacentHTML("beforeend", `<style>
-.act{margin:10px 0 0}textarea.br-pt{display:block;width:100%;min-height:120px;margin:8px 0 0;font:12px var(--mono,monospace)}.br-chip{display:inline-flex;align-items:center;gap:4px;font-weight:500}.br-chip svg{width:13px;height:13px}
+.act{margin:10px 0 0;display:flex;gap:8px;flex-wrap:wrap}.act-st{margin-left:6px;font-size:11px}textarea.br-pt{display:block;width:100%;flex-basis:100%;min-height:120px;margin:8px 0 0;font:12px var(--mono,monospace)}.br-chip{display:inline-flex;align-items:center;gap:4px;font-weight:500}.br-chip svg{width:13px;height:13px}
 .br-l{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}.br-r{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .br-ic{display:inline-flex}.br-b{font-family:var(--mono,monospace);font-size:12.5px}.br-w{color:var(--muted,inherit)}.br-w.todo::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--bad,#e5484d);margin-right:6px}
 .br-empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:26px 16px;border:1px dashed var(--line-strong);border-radius:10px;text-align:center}
-.br-empty .act{margin:6px 0 0}.br-em{margin:4px 0 0;font-weight:600;color:var(--ink)}.br-es{margin:0;font-size:12.5px}
+.br-empty .act{margin:6px 0 0;justify-content:center}.br-em{margin:4px 0 0;font-weight:600;color:var(--ink)}.br-es{margin:0;font-size:12.5px}
 .br-ill{width:120px;height:84px}.br-ill .i-pg{fill:var(--accent-soft);stroke:var(--line-strong);stroke-width:1.5}.br-ill .i-ln{stroke:var(--faint,var(--muted));stroke-width:3;stroke-linecap:round}
 .br-ill .i-gl{fill:var(--bg);stroke:var(--accent);stroke-width:3}.br-ill .i-hd{stroke:var(--accent);stroke-width:4;stroke-linecap:round}.br-ill .i-pl{stroke:var(--accent);stroke-width:2.5;stroke-linecap:round;opacity:.7}
 .br-w.bad{color:var(--bad,#e5484d)}.br-old{flex-basis:100%;list-style:none;margin:2px 0 0 26px;padding:0;display:flex;flex-direction:column;gap:4px;font-size:13px}
@@ -101,5 +131,6 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 svg.br-pc{fill:none!important;stroke:currentColor!important}
 .vd-br>.act{grid-column:1/-1;margin:4px 0 0}
 </style>`);
-if (typeof WDACT === "object") WDACT.local = { label: "Copy remediation prompt", run: brCopy, once: false, when: () => brTodo().length > 0 };   // the notification center's action slot: the same prompt, and it can be copied again
-Object.assign(globalThis, { isBr, scopeCount, brIcon, brChip, brHead, brHost, brReviewed, brChips, brCell, brOlder, brCopy, brPrompt, brAction, brNotReady });   // package.js reaches these through globalThis, so its functions also run without this part
+if (typeof WDACT === "object") WDACT.local = KIT.served ? { label: "Run local reviews", run: brRunAll, when: () => brTodo().length > 0 } : { label: "Copy remediation prompt", run: brCopy, once: false, when: () => brTodo().length > 0 };   // the notification center's slot: queue them when served, else the prompt
+Object.assign(globalThis, { isBr, scopeCount, brIcon, brChip, brHead, brHost, brReviewed, brChips, brCell, brOlder, brCopy, brPrompt, brAction, brNotReady, brRunAll });   // package.js reaches these through globalThis, so its functions also run without this part
+setTimeout(actLoad, 0);
