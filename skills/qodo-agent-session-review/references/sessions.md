@@ -10,8 +10,13 @@ against `<session-review> <command> --help` for the bundled snapshot.
 | Save a reviewer note | `<session-review> note --session <id> --pr owner/repo#12 'text'` |
 | Save a local mark | `<session-review> mark --session <id> --pr owner/repo#12 '👍'` |
 | Refresh source, retaining local events | `<session-review> refresh --session <id>` |
+| List saved packages (id, title, PRs) | `<session-review> packages` |
+| Rescope a package | `<session-review> review <PR refs...> --collect-only --into <id>` |
+| Separate package | `<session-review> review <PR refs...> --collect-only --new` |
 | Export locally | `<session-review> export --session <id> --out /chosen/review.html` |
 | Locate data/config | `<session-review> home` |
+
+When to reuse, rescope or separate a package, and what a refresh warns about, is SKILL.md step 1.
 
 Notes and marks are local reviewer feedback, distinct from author-supplied PR Review Notes and
 Development Track Notes. Never add `--post` or promise provider synchronization. Local finding

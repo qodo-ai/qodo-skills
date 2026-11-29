@@ -65,10 +65,12 @@ from .product import session_operation
 
 
 @session_operation
-def enrich(sdir: Path, payload: dict, agent: str = "claude/review-prs") -> dict:
+def enrich(sdir: Path, payload: dict, agent: str = "claude/review-prs", reapply: bool = False) -> dict:
+    """reapply: a refresh putting the saved enrichment back on new evidence, where citations that
+    moved are warnings to revise, not a reason to throw the refreshed evidence away."""
     from .product import enabled
     if not enabled():
-        return _enrich(sdir, payload, agent)
+        return _enrich(sdir, payload, agent, reapply)
     from copy import deepcopy
     from .session_writer import session_writer
     from .util import _merge
@@ -80,20 +82,22 @@ def enrich(sdir: Path, payload: dict, agent: str = "claude/review-prs") -> dict:
         for extra in (authored.get('prs') or {}).values():
             validate(extra.get('findings'))
         # Normalizers can enrich their input; persist only the original authored values.
-        result = _enrich(sdir, deepcopy(authored), agent)
+        result = _enrich(sdir, deepcopy(authored), agent, reapply)
         write_json(authored_file, authored)
         return result
 
 
-def _enrich(sdir: Path, payload: dict, agent: str) -> dict:
+def _enrich(sdir: Path, payload: dict, agent: str, reapply: bool = False) -> dict:
     cfg = session_config(sdir)
     p = sdir / "review-data.json"
     data = json.loads(p.read_text())
     by_key = {pr["key"]: pr for pr in data["prs"]}
-    changed = []
+    changed, dropped = [], []
     for key, extra in (payload.get("prs") or {}).items():
         pr = by_key.get(key)
         if not pr:
+            if reapply:   # the package's scope dropped this PR
+                dropped.append(f"stale after refresh: {key} is no longer in the package; its saved enrichment was left out")
             continue
         for k in ("summary", "risk"):
             if extra.get(k):
@@ -120,7 +124,7 @@ def _enrich(sdir: Path, payload: dict, agent: str) -> dict:
                 "url": None, "stance": f.get("stance") if f.get("stance") in ("agree", "partial", "disagree") else None,
                 "stance_why": str(f.get("why") or "")})
         changed.append(key)
-    warnings = []
+    warnings = dropped
     for key, extra in (payload.get("prs") or {}).items():   # the guided walk through each PR's code
         if key in by_key and extra.get("layers") is not None:
             by_key[key]["layers"], by_key[key]["layer_coverage"], w = normalize_layers(extra["layers"], by_key[key])
@@ -130,10 +134,10 @@ def _enrich(sdir: Path, payload: dict, agent: str) -> dict:
             from .decisions import normalize as normalize_decisions
             decisions, w = normalize_decisions(extra["decisions"], by_key[key])
             from .product import enabled
-            if enabled() and w:
+            if enabled() and w and not reapply:
                 raise ValueError("Invalid decisions; saved review unchanged: " + "; ".join(w))
             by_key[key]["decisions"] = decisions
-            warnings += w
+            warnings += [f"stale after refresh: {x}" for x in w] if reapply else w
     quality_for = {}   # read after attention below, which decides what counts as weakened or untested
     for key, extra in (payload.get("prs") or {}).items():
         if key in by_key and extra.get("quality") is not None:
@@ -198,9 +202,9 @@ def _enrich(sdir: Path, payload: dict, agent: str) -> dict:
         from .rollback import normalize as normalize_rollback
         rollback, w = normalize_rollback(payload["rollback"], set(by_key))
         from .product import enabled
-        if enabled() and w:
+        if enabled() and w and not reapply:   # a refresh may drop a PR a saved step names
             raise ValueError("Invalid rollback; saved review unchanged: " + "; ".join(w))
-        data["rollback"] = rollback; warnings += w
+        data["rollback"] = rollback; warnings += [f"stale after refresh: {x}" for x in w] if reapply else w
     if payload.get("door") is not None:
         from .impact import normalize_door
         data["door"], w = normalize_door(payload["door"]); warnings += w
