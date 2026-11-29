@@ -223,7 +223,12 @@ const C = { session: '20261129-000000-abcd', prs: [P, Q] }, prs = () => C.prs;
         stale = stub.replace("prs: [P, Q] }", "prs: [{ ...P, local_review: { commit: 'old', at_head: false } }] }")
         self.assertEqual([h.count('data-brcopy') for h in run(stale, '[brTriage(), brVerdict(C.prs)]')], [1, 1])   # a review of an older commit: copy the prompt again
         ok = stub.replace("prs: [P, Q] }", "prs: [{ ...P, local_review: { commit: 'c', at_head: true } }] }")
-        self.assertEqual(run(ok, '[brAction(), brPrompt().includes("- Branch")]'), ['', False])   # reviewed at the tip: nothing to copy
+        self.assertEqual(run(ok, '[brAction(), brPrompt().includes("- Branch"), WDACT.local.when()]'), ['', False, False])   # reviewed at the tip: nothing to copy
+        never = stub.replace("prs: [P, Q] }", "prs: [P] }")
+        tri, verdict, bell = run(never, '[brTriage(), brVerdict(C.prs), WDACT.local.when()]')
+        self.assertEqual((tri.count('data-brcopy'), verdict.count('data-brcopy'), bell), (1, 1, True))   # never reviewed: Finding review, Merge status and the notification center all offer it
+        wd = (styles.STYLES_DIR / 'widgetdata.js').read_text()
+        self.assertIn('Object.keys(WDACT).filter((k) => WDACT[k].when && WDACT[k].when())', wd)   # the bell lists an action that applies without a warning
         refused = stub + "const T = { value: '', focus() {}, select() { this.selected = true; } }, box = { querySelector: () => null, appendChild() {} }; globalThis.navigator = { clipboard: { writeText: () => Promise.reject(new Error('denied')) } };"
         refused = refused.replace("const document = { addEventListener() {}, head: { insertAdjacentHTML() {} } }", "const document = { addEventListener() {}, head: { insertAdjacentHTML() {} }, body: null, createElement: () => T }")
         done = subprocess.run(['node', '-e', refused + js + 'brCopy({ closest: () => box, textContent: "Copy prompt" }).then(() => console.log(JSON.stringify([T.selected, T.value.includes("refresh --session")])));'], capture_output=True, text=True)
@@ -331,6 +336,21 @@ const KIT = {{ served: false, host: {{ widget_data: {json.dumps(wd)} }} }}, C = 
         self.assertEqual((e['qodo_source'], e['local_review']['at_head'], e['local_review']['failed']['code']), ('none', False, 'repo_not_connected'))
         with self.assertRaises(ValueError):
             qodo_local.add({'something': 'else'}, cwd=str(self.repo))   # neither findings nor a failure: refused as before
+
+    def test_when_two_branches_fail_the_same_way_then_each_keeps_its_own_review(self):
+        git(self.repo, 'commit', '-qam', 'more on x'); git(self.repo, 'checkout', '-qb', 'feat/y', 'main')
+        (self.repo / 'y.py').write_text('y\n'); git(self.repo, 'add', 'y.py'); git(self.repo, 'commit', '-qm', 'feat: y')
+        x, y = (B.collect({'checkout': str(self.repo), 'branch': b}, resolve=False) for b in ('feat/x', 'feat/y'))
+        same = {'error': {'code': 'repo_not_connected', 'message': 'Repository is not connected'}}   # identical output from both runs
+        store = self.root / 'local-findings'
+        with mock.patch.object(qodo_local, 'STORE', store):
+            ids = [qodo_local.add(dict(same), cwd=str(self.repo), branch=e['head'], commit=e['head_sha'])['local_review_id'] for e in (x, y)]
+            qodo_local.add(dict(same), cwd=str(self.repo), branch='feat/y', commit=y['head_sha'])   # the same one handed over again: still one
+            for e in (x, y):
+                branch_findings(e, {})
+        self.assertNotEqual(*ids)
+        self.assertEqual(len(list(store.glob('*.json'))), 2)
+        self.assertEqual([e['local_review']['failed']['code'] for e in (x, y)], ['repo_not_connected'] * 2)   # neither shows "No local review yet"
 
     def test_when_triage_files_are_named_for_a_branch_then_gaps_the_check_and_walkthrough_agree(self):
         from cockpit import walkthrough, widget_schema

@@ -77,6 +77,14 @@ def _digest(result: dict) -> str:
     return hashlib.sha1(json.dumps(result, sort_keys=True, default=str).encode()).hexdigest()[:12]
 
 
+def _kept(rec: dict) -> str:
+    """A kept review's identity: its result and what it reviewed. Two branches' identical outputs (the same failure,
+    say) stay two records; the same result handed over twice for one branch is one."""
+    who = [rec["pr"]] if rec.get("pr") else [str(rec.get("repo") or "").lower(), rec.get("branch")]   # a PR's review is the PR's; a branch's, its repo and branch
+    who.append(rec.get("commit"))
+    return _digest({"result": rec.get("result"), "for": who})
+
+
 def _ran_at(result: dict) -> str | None:
     """When the review ran: its checkpoint, current run timing, else its newest finding."""
     meta = result.get("meta") if isinstance(result.get("meta"), dict) else {}
@@ -143,14 +151,16 @@ def add(result: dict, *, pr: str | None = None, repo: str | None = None, branch:
         rec["branch"] = None
     if not rec["pr"] and not (rec["repo"] and rec["branch"]):
         raise ValueError("can't tell which PR this review is for: pass --pr owner/repo#n, or --dir with the checkout on the PR's branch")
+    if rec["local_review_id"].startswith("noid-"):   # no id of its own: one per branch and commit, never shared with another branch's identical output
+        rec["local_review_id"] = "noid-" + _kept(rec)
     STORE.mkdir(parents=True, exist_ok=True)
-    # named by content too: two different results never overwrite each other, the same one handed over twice does
-    name = re.sub(r"[^A-Za-z0-9._-]", "_", rec["local_review_id"]) + "-" + _digest(result)
+    # named by content and what it reviewed: two branches never overwrite each other, the same result handed over twice does
+    name = re.sub(r"[^A-Za-z0-9._-]", "_", rec["local_review_id"]) + "-" + _kept(rec)
     from ..file_lock import file_lock
     with file_lock(STORE / '.import.lock'):
         write_json(STORE / f'{name}.json', rec)  # publish before retiring any older copy
         for old in STORE.glob('*.json'):
-            if old.name != f'{name}.json' and _kept_digest(old) == _digest(result):
+            if old.name != f'{name}.json' and _kept_digest(old) == _kept(rec):
                 old.unlink()
     return rec
 
@@ -160,7 +170,7 @@ def _kept_digest(p: Path) -> str | None:
         r = json.loads(p.read_text())
     except (OSError, ValueError):
         return None
-    return _digest(r["result"]) if isinstance(r, dict) and isinstance(r.get("result"), dict) else None
+    return _kept(r) if isinstance(r, dict) and isinstance(r.get("result"), dict) else None
 
 
 def _order(r: dict) -> tuple:
@@ -179,7 +189,7 @@ def records() -> list[dict]:
         except (OSError, ValueError):
             continue
         if isinstance(r, dict) and isinstance(r.get("result"), dict):
-            d = _digest(r["result"])
+            d = _kept(r)
             if d not in by_result or (r.get("added_at") or "") >= (by_result[d].get("added_at") or ""):
                 by_result[d] = r
     return sorted(by_result.values(), key=_order)

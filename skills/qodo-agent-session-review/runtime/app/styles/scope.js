@@ -68,7 +68,7 @@ function brVerdict(B) {   // Merge status for local branches: is each ready to b
     ${card("Local reviews current", `${B.length - todo.length}<small class="vd-of">of ${B.length}</small>`, todo.length ? s([failed && `${failed} failed`, todo.length > failed && `${todo.length - failed} to run`].filter(Boolean).join(" · ")) : s("at the branch tip", "none"), todo.length ? "block" : "none")}
     ${card("Uncommitted changes", dirty, [dirty ? s("left out of this review") : s("none", "none"), untr ? s(`${pl(untr, "untracked file")} too`) : ""].join(""), "none")}
     ${card("Branches not pushed", unp, unp ? s("not on the remote") : s("all pushed", "none"), "none")}
-${todo.some((p) => brLocal(p)[0] !== "none") ? brAction() : ""}</div>`;   // "Local" is in the header (brHead); after a failed review, the one way to run it again
+${todo.length ? brAction() : ""}</div>`;   // "Local" is in the header (brHead); after a failed review, the one way to run it again
 }
 document.addEventListener("click", (e) => { const q = e.target.closest && e.target.closest("[data-brcopy]"); if (q) brCopy(q); });
 document.head.insertAdjacentHTML("beforeend", `<style>
@@ -85,5 +85,5 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 svg.br-pc{fill:none!important;stroke:currentColor!important}
 .vd-br>.act{grid-column:1/-1;margin:4px 0 0}
 </style>`);
-if (typeof WDACT === "object") WDACT.local = { label: "Copy prompt", run: brCopy, once: false };   // the notification center's action slot: the same prompt, and it can be copied again
+if (typeof WDACT === "object") WDACT.local = { label: "Copy prompt", run: brCopy, once: false, when: () => brTodo().length > 0 };   // the notification center's action slot: the same prompt, and it can be copied again
 Object.assign(globalThis, { isBr, scopeCount, brIcon, brChip, brHead, brHost, brReviewed, brCopy, brPrompt, brAction });   // package.js reaches these through globalThis, so its functions also run without this part
