@@ -15,7 +15,8 @@ const rawDescription = frontmatter.match(/^description: (.+)$/m)[1];
 const offerSection = skill.match(/\n## When to offer a session review\n([\s\S]*?)\n## /)[1];
 
 // Hosts pick a skill from its description alone; trials offered most when it led with the offer.
-const offerWording = [/open a pull request or push commits to one/, /ask first/, /only docs, comments or formatting/, /no PR exists yet/];
+const offerWording = [/open a pull request or push a material change to one/, /ask first/,
+  /docs-, comment-, formatting- or version-only change/, /fix-up push/, /no PR yet/];
 
 test('When the description is loaded as YAML, then it keeps every word and leads with the offer moments', () => {
   const { value, error } = readYamlScalar(rawDescription);
