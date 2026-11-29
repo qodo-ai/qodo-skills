@@ -88,7 +88,7 @@ const WDALERT = '<svg class="sico" viewBox="0 0 24 24" aria-hidden="true"><path 
 const wdList = () => WD ? LAYOUT.pages.flatMap((p) => p.widgets.filter((b, i, a) => a.indexOf(b) === i).map((b) => [b, p, wdReason(b)])).filter((x, i, a) => x[2] && a.findIndex((y) => y[0] === x[0]) === i) : [];   // one per widget, on the first page that holds it
 function wdBellHtml() {
   const L = wdList(), rows = L.map(([b, p, r]) => `<a class="hsrow wdn-r" role="menuitem" href="#blk-${esc(b)}" data-wdgo="${esc(b)}" data-wdpg="${esc(p.id)}">${WDWARN}<span><b>${esc(wname(b, p))}</b><em title="${esc(r.text)}">${esc(r.text.charAt(0).toUpperCase() + r.text.slice(1))}</em></span></a>`).join("");
-  const acts = [...new Set(L.map((x) => x[2].act).filter(Boolean))].map(wdActHtml).filter(Boolean).join("");
+  const acts = [...new Set(L.map((x) => x[2].act).concat(Object.keys(WDACT).filter((k) => WDACT[k].when && WDACT[k].when())).filter(Boolean))].map(wdActHtml).filter(Boolean).join("");   // and an action that applies without a warning (when)
   return `<button type="button" class="hbtn wdn-b" aria-haspopup="menu" aria-expanded="false" aria-label="Widgets with incomplete data: ${L.length}" title="Widgets with incomplete data">${WDALERT}${L.length ? `<i class="wdn-c">${L.length}</i>` : ""}</button>`
     + `<div class="sh-m wdn-m" role="menu" aria-label="Data warnings" hidden><p class="vw-h">Data warnings</p>${rows || `<p class="wdn-none">All widget data was collected.</p>`}${acts ? `<div class="wdn-a">${acts}</div>` : ""}</div>`;
 }
