@@ -147,7 +147,7 @@ class EnrichErrorTests(unittest.TestCase):
         self.assertIn('at test_review_round_three.py:', warnings[0])
         self.assertIn('this is a bug in enrich, not your input', warnings[0])
 
-    def test_when_part_of_a_behavior_sketch_is_left_out_then_the_saved_sketch_is_kept(self):
+    def session(self):
         tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, tmp)
         sessions, C.SESSIONS = C.SESSIONS, tmp / 'sessions'
@@ -157,11 +157,30 @@ class EnrichErrorTests(unittest.TestCase):
         cfg['memory'] = {'amr': str(tmp / 'mem/amr'), 'okf': str(tmp / 'mem/okf'), 'auto_commit': False}
         _, sdir = C.build(json.loads((ROOT / 'fixtures' / 'demo-prs.json').read_text())['prs'], cfg, demo=True, session='bh', reviewer_login='x')
         E.enrich(sdir, json.loads((ROOT / 'fixtures' / 'demo-enrich.json').read_text()))
+        return sdir
+
+    def test_when_part_of_a_behavior_sketch_is_left_out_then_the_saved_sketch_is_kept(self):
+        sdir = self.session()
         before = json.loads((sdir / 'review-data.json').read_text())['behavior']
         self.assertTrue(before and before.get('files'))
         res = E.enrich(sdir, {'behavior': {'files': 7}})
         self.assertIn('behavior not saved: fix the errors above and run enrich again', res['warnings'])
         self.assertEqual(json.loads((sdir / 'review-data.json').read_text())['behavior'], before)
+
+
+    def test_when_agent_findings_are_malformed_then_none_are_saved_and_the_saved_ones_are_kept(self):
+        sdir = self.session()
+        read = lambda: json.loads((sdir / 'review-data.json').read_text())['prs'][0]
+        key = read()['key']
+        good = {'category': 'bug', 'severity': 'high', 'path': 'a.py', 'line': 3, 'title': 'Saved', 'body': 'b'}
+        E.enrich(sdir, {'prs': {key: {'findings': [good]}}})
+        before = [f for f in read()['findings'] if f.get('source') == 'agent']
+        self.assertEqual([f['title'] for f in before], ['Saved'])
+        for bad, message in (({'title': 'one object'}, 'Agent findings must be an array.'), ([{**good, 'title': 'New'}, 'x'], 'Agent finding 1 must be an object.')):
+            with self.subTest(bad=bad):
+                res = E.enrich(sdir, {'prs': {key: {'findings': bad}}})
+                self.assertIn(f'prs.{key}.findings not saved: {message} The saved agent findings are kept.', res['warnings'])
+                self.assertEqual([f for f in read()['findings'] if f.get('source') == 'agent'], before)
 
 
 if __name__ == '__main__':

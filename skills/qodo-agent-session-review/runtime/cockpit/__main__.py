@@ -231,7 +231,7 @@ def main(argv=None):
             sys.exit(f"enrich: {f} is not valid JSON ({e}); nothing was saved")
         try:
             print(json.dumps(enrich(_session_dir(a.session), payload), indent=2))
-        except ValueError as e:   # a rejected section (decisions, rollback, agent findings): its message, not a traceback
+        except ValueError as e:   # a section product mode rejects (decisions, rollback, agent findings): its message, not a traceback
             sys.exit(f"enrich: {e}")
     elif a.cmd == "reviewers":
         from .reviewers import suggest, basis

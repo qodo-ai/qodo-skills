@@ -160,7 +160,14 @@ def _shape(payload: dict, warnings: list) -> dict:
             continue
         extra = dict(extra)
         _unknown(extra, KNOWN_PR, f"prs.{key}.", warnings)
-        fix(extra, ("layers", "findings", "story", "diagrams"), ("stances", "attention"), f"prs.{key}.")   # decisions: their own check rejects a bad shape
+        if extra.get("findings") is not None:   # the same check product mode rejects with: a bad list keeps the saved findings, never a partial save
+            from .agent_findings import validate
+            try:
+                validate(extra["findings"])
+            except ValueError as e:
+                warnings.append(f"prs.{key}.findings not saved: {e} The saved agent findings are kept.")
+                extra.pop("findings")
+        fix(extra, ("layers", "story", "diagrams"), ("stances", "attention"), f"prs.{key}.")   # decisions, findings: their own checks reject a bad shape
         if isinstance(extra.get("stances"), dict):
             extra["stances"] = {f: st for f, st in extra["stances"].items() if isinstance(st, dict)}
         prs[key] = extra
