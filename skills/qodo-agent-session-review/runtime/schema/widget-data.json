@@ -52,10 +52,10 @@
     "system.data": {
       "label": "System: fields, queries and cache", "per": "package", "source": "agent", "file": "review-data.json", "path": "system.contracts_with_data",
       "rule": {"type": "nonempty"}, "required": "if_sources_have_it",
-      "none_when": {"until_set": "system.answered"},
+      "none_when": {"written_empty": true, "until_set": "system.answered"},
       "description": "Per contract: API field to table.column, the queries it runs and any cache, each with its code",
       "purpose": "What each contract reads and writes, down to the query",
-      "fill": [{"via": "agent", "step": "enrich", "write": "`system.contracts[].data`: fields, queries and cache, each citing code (references/system-data.md)"}]
+      "fill": [{"via": "agent", "step": "enrich", "write": "`system.contracts[].data` on every endpoint, webhook, event, queue, table or schema contract: fields, queries and cache, each citing code, or `unknown` (references/system-data.md)"}]
     },
     "system.flows": {
       "label": "System: where the data goes", "per": "package", "source": "agent", "file": "review-data.json", "path": "system.flows_written",

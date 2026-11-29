@@ -63,7 +63,7 @@ const CM = (() => {
 .cm .cm-pills{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:4px;align-items:center;z-index:2}
 .cm .cm-pill{display:flex;align-items:center;gap:5px;max-width:180px;border:1.5px solid var(--c);background:var(--cs);border-radius:7px;padding:3px 7px;font:500 11.5px/1.25 var(--f-mono);text-align:left;box-shadow:0 0 0 3px var(--surface)}
 .cm .cm-pill.ch-missing{border-style:dashed;color:var(--bad)}
-.cm .cm-pill .n{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:normal;word-break:normal}
+.cm .cm-pill .n{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:break-word;word-break:normal}
 .cm .cm-pill .f{flex:none;font:700 9px/1 var(--f-mono);color:var(--bad)}
 .cm .cm-pill .ok{flex:none;color:var(--ok);font-weight:700}
 .cm .cm-pill:hover{box-shadow:0 0 0 3px var(--surface),var(--shadow)}
@@ -212,7 +212,8 @@ const CM = (() => {
 .cm .stp.cost{border-color:var(--tag-high-line);box-shadow:inset 3px 0 0 var(--bad)}
 .cm .stp > *{flex:none;min-width:0}
 .cm .stp .tx{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.cm .stp .tx b{font:600 11px var(--f-mono);color:var(--faint);margin-right:5px}
+.cm .stp .tx .sn{border:0;background:none;padding:0;font:600 11px var(--f-mono);color:var(--faint);margin-right:5px;text-decoration:underline dotted;text-underline-offset:3px}
+.cm .stp .tx .sn:hover,.cm .stp .tx .sn:focus-visible{color:var(--accent-text)}
 .cm .stp .mv{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cm .stp .chips{flex-wrap:nowrap;overflow:hidden;gap:4px}
 .cm .stp .chips a,.cm .stp .chips button,.cm .stp .chips span{font-size:11.5px;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -312,7 +313,7 @@ const CM = (() => {
   function svgEl(tag, attrs) { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; }
   const strong = (c) => (c.collisions || []).some((h) => h.strong) || !!c.collision;
   function flag(c) { return c.change === "missing" ? "GAP" : strong(c) ? "COLLIDES" : c.unasked ? "UNASKED" : c.mismatch ? "≠" : c.compat === "breaking" ? "BREAKS" : c.door === "one-way" ? "1-WAY" : ""; }
-  const brk = (s) => esc(plain(s)).replace(/([./_-])/g, "$1<wbr>");   // a code name may wrap after . / _ or -, never inside a word
+  const brk = (s) => esc(plain(s)).replace(/([./_-])/g, "$1<wbr>").replace(/([a-z0-9])([A-Z])/g, "$1<wbr>$2");   // wraps after . / _ - or between camelCase words
   const pillHtml = (c) => `<button type="button" class="cm-pill ch-${c.change}" data-cmc="${esc(c.id)}" title="${esc(`${CHANGE[c.change]} ${KIND[c.kind] || c.kind}: ${plain(c.name)}`)}"><span class="n">${brk(c.name)}</span>${flag(c) ? `<span class="f">${flag(c)}</span>` : ""}${S.reviewed[c.id] ? `<span class="ok">✓</span>` : ""}</button>`;
   const MAXPILLS = 3;   // more on one arrow reads as a wall: the rest open from their component
   function renderMap() {
@@ -474,7 +475,8 @@ const CM = (() => {
   const COMP_PART = { service: "service", library: "package", store: "table", queue: "queue", external: "external", ui: "ui" };   // infra says nothing about the part
   const CON_PART = { endpoint: "endpoint", webhook: "endpoint", event: "queue", queue: "queue", table: "table" };
   const compPart = (n) => (n && (n.part || COMP_PART[n.kind])) || "unknown";
-  const kindLabel = (n) => n.part === "unknown" ? "kind not given" : n.kind;   // written without a valid kind: not labelled as the service it was read as
+  const kindLabel = (n) => n.kind_given === false || n.part === "unknown"   // written without a valid kind: never labelled as the service it was read as
+    ? (n.part && PART[n.part] && n.part !== "unknown" ? PART[n.part][0] : "kind not given") : n.kind;
   const conPart = (c) => (c && CON_PART[c.kind]) || "unknown";
   const stepPart = (s) => s.part || (s.component && COMP[s.component] ? compPart(COMP[s.component]) : s.contract ? conPart(CON[s.contract]) : "unknown");
   const fieldPart = (x) => { const head = (/^[A-Za-z_]\w*/.exec(x.column) || [""])[0];   // a column that starts with a part's id is stored in that part
@@ -491,8 +493,9 @@ const CM = (() => {
     const add = (a, b, why) => { if (a && b && a !== b && COMP[a] && COMP[b] && !has.has(`${a}>${b}`) && !out.has(`${a}>${b}`)) out.set(`${a}>${b}`, { a, b, why }); };
     const where = (s) => s.component || (s.contract && CON[s.contract] ? CON[s.contract].from : null);
     Y.flows.forEach((f) => f.steps.slice(1).forEach((s, i) => add(where(f.steps[i]), where(s), `${f.title}: ${plain(f.steps[i].text)} → ${plain(s.text)}`)));
+    // a query runs along its own contract's arrow when a contract joins the two parts either way: no extra line then
     Y.contracts.forEach((c) => ((c.data || {}).queries || []).forEach((q) => { const p = Y.components.find((n) => bare(n.name) === bare(q.target) || n.id === q.target);
-      if (p && c.from) q.op === "read" ? add(p.id, c.from, `${plain(c.name)} reads ${q.target}`) : add(c.from, p.id, `${plain(c.name)} ${q.op === "write" ? "writes" : "calls"} ${q.target}`); }));
+      if (p && c.from && !has.has(`${c.from}>${p.id}`) && !has.has(`${p.id}>${c.from}`)) q.op === "read" ? add(p.id, c.from, `${plain(c.name)} reads ${q.target}`) : add(c.from, p.id, `${plain(c.name)} ${q.op === "write" ? "writes" : "calls"} ${q.target}`); }));
     return [...out.values()];
   }
   const muted = (t) => `<p class="muted" style="margin:0;font-size:14px">${t}</p>`;
@@ -524,7 +527,7 @@ const CM = (() => {
     const edges = steps.slice(1).map((s, i) => { const a = pos[i], b = pos[i + 1], sx = a.x + SW, sy = a.y + SH / 2, ex = b.x - 3, ey = b.y + SH / 2, dx = (ex - sx) / 2;
       return `<path class="lane-e${s.cost ? " cost" : ""}" d="M${sx},${sy} C${sx + dx},${sy} ${ex - dx},${ey} ${ex},${ey}" marker-end="url(#cm-lah${fi})"/>`; }).join("");
     const card = (s, i) => { const k = s.cost && cost[s.cost];
-      return `<div class="stp${k ? " cost" : ""}" style="left:${pos[i].x}px;top:${pos[i].y}px;width:${SW}px;height:${SH}px" title="${esc(`${plain(s.text)}${s.moves ? ` · carries ${plain(s.moves)}` : ""}${k ? ` · ${k.title}` : ""}`)}"><span class="tx"><b>${i + 1}</b>${PICON(stepPart(s))} ${esc(plain(s.text))}</span>${s.moves ? `<span class="mv">carries ${esc(plain(s.moves))}</span>` : ""}<span class="chips">${s.pr && s.pr.includes("#") ? `<span class="pc">${esc(short(s.pr))}</span>` : ""}${k ? `<span class="tg bad">${esc(COSTK[k.kind])}</span>` : ""}${s.contract ? conBtn(s.contract) : s.ref ? refLink(s.ref, false) : ""}</span></div>`; };
+      return `<div class="stp${k ? " cost" : ""}" style="left:${pos[i].x}px;top:${pos[i].y}px;width:${SW}px;height:${SH}px" title="${esc(`${plain(s.text)}${s.moves ? ` · carries ${plain(s.moves)}` : ""}${k ? ` · ${k.title}` : ""}`)}"><span class="tx"><button type="button" class="sn" data-cmflowat="${fi}:${i}" aria-label="${esc(`Step ${i + 1}: go to it in the stepper`)}" title="Go to this step">${i + 1}</button>${PICON(stepPart(s))} ${esc(plain(s.text))}</span>${s.moves ? `<span class="mv">carries ${esc(plain(s.moves))}</span>` : ""}<span class="chips">${s.pr && s.pr.includes("#") ? `<span class="pc">${esc(short(s.pr))}</span>` : ""}${k ? `<span class="tg bad">${esc(COSTK[k.kind])}</span>` : ""}${s.contract ? conBtn(s.contract) : ""}${s.ref ? refLink(s.ref, false) : ""}</span></div>`; };
     return `<div class="lanes-in" style="width:${W}px;height:${H}px">${lanes.map((l, i) => `<div class="ln-b${i % 2 ? " alt" : ""}" style="top:${i * LH}px;height:${LH}px"></div><div class="ln-h" style="top:${i * LH}px">${esc(l.split("/").pop())}</div>`).join("")}<svg width="${W}" height="${H}" aria-hidden="true"><defs><marker id="cm-lah${fi}" class="lane-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>${edges}</svg>${steps.map(card).join("")}</div>`;
   }
   function lanesHtml(f, fi) {
@@ -546,7 +549,8 @@ const CM = (() => {
   }
   function unknownHtml() {
     const rows = [...(Y.unknown || []), ...ORDER.flatMap((c) => ((c.data || {}).unknown || []).map((u) => ({ ...u, c })))];
-    return rows.length ? `<div class="sec"><h4>Couldn't establish<span>${rows.length}</span></h4><ul class="unk">${rows.map((u) => `<li><b>${md(u.what)}</b>${u.c ? ` · ${conBtn(u.c.id)}` : ""}<br><span class="muted">${md(u.why)}</span></li>`).join("")}</ul></div>` : "";
+    return rows.length ? `<div class="sec"><h4>Couldn't establish<span>${rows.length}</span></h4><ul class="unk">${rows.map((u) => `<li><b>${md(u.what)}</b>${u.c ? ` · ${conBtn(u.c.id)}` : ""}<br><span class="muted">${md(u.why)}</span></li>`).join("")}</ul></div>`
+      : Array.isArray(Y.unknown) ? `<div class="sec"><h4>Couldn't establish</h4>${noneFound("the agent established everything it was asked")}</div>` : "";   // [] written on purpose
   }
   function dataHtml(c) {   // the contract down to storage: API field to column, the queries it runs, its cache
     const d = c.data, line = (t) => `<p class="muted" style="margin:0;font-size:13.5px">${t}</p>`;
@@ -732,10 +736,12 @@ const CM = (() => {
     const x = st.steps[st.walk]; if (!x) return "";
     return `<button class="cm-btn sm" type="button" data-cmw="-1" ${st.walk <= 0 ? "disabled" : ""}>← Back</button><div class="wt" aria-live="polite"><b>${esc(x.f.title || "The data's path")} · step ${x.si + 1} of ${x.f.steps.length}</b><span>${md(x.s.text)}</span></div><button class="cm-btn sm pri" type="button" data-cmw="1" ${st.walk >= st.steps.length - 1 ? "disabled" : ""}>Next →</button>`;
   }
-  const renderStep = () => { const b = $(".cm-step"); if (!b) return;   // keyboard focus stays on the same control, or the one still enabled at either end
-    const a = document.activeElement, was = a && b.contains(a) ? a.dataset.cmw : null;
-    b.innerHTML = stepHtml();
-    if (was) { const t = b.querySelector(`[data-cmw="${was}"]:not([disabled])`) || b.querySelector("[data-cmw]:not([disabled])"); if (t) t.focus({ preventScroll: true }); } };
+  const renderStep = () => { const b = $(".cm-step"), x = st.steps[st.walk]; if (!b || !x) return;   // built once at mount, then updated in place:
+    const wt = b.querySelector(".wt"); if (!wt) { b.innerHTML = stepHtml(); return; }   // the live region stays and announces each step
+    wt.querySelector("b").textContent = `${x.f.title || "The data's path"} · step ${x.si + 1} of ${x.f.steps.length}`; wt.querySelector("span").innerHTML = md(x.s.text);
+    const back = b.querySelector('[data-cmw="-1"]'), next = b.querySelector('[data-cmw="1"]'), f = document.activeElement;
+    back.disabled = st.walk <= 0; next.disabled = st.walk >= st.steps.length - 1;
+    if ((f === back || f === next) && f.disabled) (f === back ? next : back).focus({ preventScroll: true }); };   // at either end, focus moves to the control still enabled
   function startWalk(fi, si) {   // a flow card or a "step N" link moves the stepper there
     const i = st.steps.findIndex((x) => x.fi === fi && x.si === si); if (i >= 0) walkTo(i);
     const b = $(".cm-step"); if (b) { const r = b.getBoundingClientRect(); if (r.top < 60 || r.bottom > innerHeight) b.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" }); }

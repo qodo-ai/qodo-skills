@@ -23,6 +23,7 @@ from __future__ import annotations
 import re
 
 PARTS = ("ui", "endpoint", "service", "queue", "table", "cache", "external", "job", "package")
+DATA_KINDS = ("endpoint", "webhook", "event", "queue", "table", "schema")   # contracts that carry data: the page asks what they read and write
 OPS = ("read", "write", "call")
 RUNS = ("once", "per request", "per item", "per page", "per event", "startup", "background")
 COST_KINDS = ("n_plus_one", "fan_out", "repeated_read", "chain", "unbounded", "sync_call")
@@ -66,6 +67,11 @@ def _list(v, where: str, warn: list) -> list:
     return []
 
 
+def _data_done(d) -> bool:
+    """A contract's data is answered when fields, queries and cache are each written, or it says what couldn't be established."""
+    return isinstance(d, dict) and (all(k in d for k in ("fields", "queries", "cache")) or bool(d.get("unknown")))
+
+
 def _decision(v, prs: dict, where: str, warn: list) -> str | None:
     """`pr key|decision id`, kept only when that PR wrote that decision. Either part may hold a pipe: the PR key is matched
     against the package's own keys and the whole rest is the decision id."""
@@ -85,7 +91,9 @@ class Norm:
         self.prs, self.ref_fn, self.budget = prs, ref, budget
 
     def ref(self, raw, where: str, warn: list) -> dict | None:
-        return self.ref_fn(raw, self.prs, where, warn, self.budget) if raw is not None else None
+        # no excerpt read (fetch None): the page links these refs to their lines and never shows an excerpt, so they
+        # would only spend the contracts' read budget
+        return self.ref_fn(raw, self.prs, where, warn, None) if raw is not None else None
 
     def code(self, raw, where: str, warn: list) -> dict | None:
         """A ref that names code lines: a note outside the code, or a file without lines, is not evidence of a claim."""
@@ -165,17 +173,19 @@ class Norm:
                 out["pr"] = s["pr"]
             else:
                 warn.append(f"{where}: unknown PR {s['pr']}")
-        if s.get("ref"):
-            r = self.ref(s["ref"], f"{where}.ref", warn)
-            if r:
-                out["ref"] = r
-                if r.get("pr") and out.get("pr") not in (None, r["pr"]):
-                    warn.append(f"{where}: pr {out['pr']} differs from its ref's PR {r['pr']}; the ref's PR is used")
-                if r.get("pr"):   # the cited code decides the step's PR, and so its repo lane
-                    out["pr"] = r["pr"]
+        r = self.code(s["ref"], f"{where}.ref", warn) if s.get("ref") else None   # code lines, as for every other claim
+        if r:
+            out["ref"] = r
+            if r.get("pr") and out.get("pr") not in (None, r["pr"]):
+                warn.append(f"{where}: pr {out['pr']} differs from its ref's PR {r['pr']}; the ref's PR is used")
+            if r.get("pr"):   # the cited code decides the step's PR, and so its repo lane
+                out["pr"] = r["pr"]
+        out.update(_part(s, where, warn))
+        if (s.get("moves") or s.get("cost")) and not r:   # what moves and what it costs are claims: they need the step's code
+            warn.append(f"{where}: moves and cost need a ref that cites code lines; left out")
+            return out
         if s.get("moves"):
             out["moves"] = _s(s["moves"], 300)
-        out.update(_part(s, where, warn))
         if s.get("cost"):
             if _id(s["cost"]) in cost_ids:
                 out["cost"] = _id(s["cost"])
@@ -258,8 +268,11 @@ def normalize_flows(raw, prs: dict, ref, budget, known: set, ids: set, cost_ids:
         if not steps:
             warn.append(f"system.flows {i}: no valid steps; left out"); continue
         flows.append({"id": _s(f.get("id") or f"f{i}", 40), "title": _s(f.get("title"), 120), **({"question": _s(f["question"], 200)} if f.get("question") else {}), "steps": steps})
-    if extra is not None and raw is not None and (w := Norm.listed(raw, [f["id"] for f in flows], "system.flows", warn)) is not None:
-        extra["flows_written"] = w
+    # the flows that say where the data goes: a step placed in its PR or its code. A flow of text alone (as older packages
+    # wrote them) still draws, but leaves the question open, so `gaps` keeps asking once the package answers the others
+    traced = [f["id"] for f in flows if any(s.get("ref") or s.get("pr") for s in f["steps"])]
+    if extra is not None and isinstance(raw, list) and (traced or not raw):
+        extra["flows_written"] = traced
     return flows
 
 
@@ -268,14 +281,20 @@ def normalize(raw: dict, prs: dict, ref, budget, comps: list, cons: list, raw_co
     from .system import COMPONENT_KINDS
     n = Norm(prs, ref, budget)
     known = {c["id"] for c in cons}
-    raw_comps = {_s(c.get("id"), 60): c for c in raw.get("components") or [] if isinstance(c, dict)}
+    raw_comps, by_id = {}, {}   # the first entry for an id, as system.py keeps it: a dropped duplicate lends nothing
+    for c in _list(raw.get("components"), "system.components", []):
+        if isinstance(c, dict):
+            raw_comps.setdefault(_s(c.get("id"), 60), c)
+    for c in raw_cons:
+        if isinstance(c, dict) and c.get("id"):
+            by_id.setdefault(_id(c["id"]), c)
     for c in comps:
         rc = raw_comps.get(c["id"]) or {}
         c.update(_part(rc, f"system.components.{c['id']}", warn))
-        if "part" not in c and rc.get("kind") not in COMPONENT_KINDS:   # its kind was read as service: the page mustn't draw that as given
-            c["part"] = "unknown"
+        if rc.get("kind") not in COMPONENT_KINDS:   # its kind was read as service: the page mustn't label it so
+            c["kind_given"] = False
+            c.setdefault("part", "unknown")
     comps = {c["id"] for c in comps}
-    by_id = {_id(c.get("id")): c for c in raw_cons if isinstance(c, dict) and c.get("id")}
     for c in cons:
         rc = by_id.get(c["id"]) or {}
         d = n.data(rc.get("data"), f"system.{c['id']}", warn)
@@ -290,14 +309,17 @@ def normalize(raw: dict, prs: dict, ref, budget, comps: list, cons: list, raw_co
     if "boundaries" in raw and (got := n.listed(raw["boundaries"], n.boundaries(raw["boundaries"], comps, known, "system.boundaries", warn),
                                                    "system.boundaries", warn)) is not None:
         out["boundaries"] = got
-    if raw.get("unknown") and (u := _unknown(raw["unknown"], "system", warn)):
-        out["unknown"] = u
-    if any("data" in c for c in cons):   # the widget data schema's `system.data` field: which contracts were checked
-        out["contracts_with_data"] = [c["id"] for c in cons if "data" in c]
+    if "unknown" in raw and (u := n.listed(raw["unknown"], _unknown(raw["unknown"], "system", warn), "system.unknown", warn)) is not None:
+        out["unknown"] = u   # [] written on purpose: checked, nothing left unknown
+    # the widget data schema's `system.data` field: written only once every contract that carries data has its answer, so one
+    # checked contract doesn't settle the others; [] when no contract carries data
+    needs = [c for c in cons if c["kind"] in DATA_KINDS and c["change"] != "missing"]
+    if any("data" in c for c in cons) and all(_data_done(c.get("data")) for c in needs):
+        out["contracts_with_data"] = [c["id"] for c in needs]
     # the questions the agent took up, as written: until it takes one up, the schema reads the others as none, not as gaps
     steps = [s for f in _list(raw.get("flows"), "system.flows", []) if isinstance(f, dict) for s in _list(f.get("steps"), "", []) if isinstance(s, dict)]
     answered = [k for k, took in (("data", any(isinstance(c, dict) and "data" in c for c in raw_cons)), ("costs", "costs" in raw),
-                                  ("boundaries", "boundaries" in raw), ("unknown", bool(raw.get("unknown"))),
+                                  ("boundaries", "boundaries" in raw), ("unknown", "unknown" in raw),
                                   ("flows", any(k in s for s in steps for k in ("pr", "ref", "moves", "cost", "part")))) if took]
     if answered:
         out["answered"] = answered
@@ -332,7 +354,7 @@ def resolve(y: dict, sysd: dict, data: dict, res) -> None:
             y[k] = [{**x, "refs": refs(x["refs"])} for x in sysd[k]]
             for x in y[k]:
                 link(x, "cost" if k == "costs" else "boundary", x.get("title") or x.get("name"))
-    if sysd.get("unknown"):
+    if "unknown" in sysd:   # [] written on purpose reaches the page as "checked, none found"
         y["unknown"] = sysd["unknown"]
     y["counts"].update({"unasked": len(y["unasked"]), "costs": len(y.get("costs") or []),
                         "broken": sum(b["holds"] == "broken" for b in y.get("boundaries") or [])})

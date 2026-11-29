@@ -2,11 +2,24 @@
 boundaries, what couldn't be established, and the changes no instruction asked for."""
 import copy
 import json
+import shutil
 import subprocess
 import unittest
 
 from cockpit import util, widget_schema
 from cockpit.system import normalize, resolve
+
+NODE = shutil.which("node")   # the page's own functions run in node; without it those tests say so and skip
+
+
+def run_node(test, code: str):
+    """Run page code in node and return its `result`; skips the test, naming the tool, when node isn't installed."""
+    if not NODE:
+        test.skipTest("node is not installed: the System widget's rendering tests run its page code in node")
+    r = subprocess.run([NODE, '-e', SCRIPT], input=json.dumps({'code': code}), capture_output=True, text=True)
+    test.assertEqual(r.returncode, 0, r.stderr)
+    return json.loads(r.stdout)
+
 
 SCRIPT = ("const vm=require('node:vm'),x=JSON.parse(require('node:fs').readFileSync(0,'utf8')),c={};"
           "vm.createContext(c);vm.runInContext(x.code,c);process.stdout.write(JSON.stringify(c.result));")
@@ -85,7 +98,7 @@ class SystemDataTests(unittest.TestCase):
         s0, s1 = sysd["flows"][0]["steps"]
         self.assertEqual((s0["pr"], s0["moves"], s0["cost"]), ("o/cli#2", "roots", "n1"))
         self.assertNotIn("pr", s1); self.assertNotIn("cost", s1)
-        self.assertTrue(any("unknown PR o/x#9" in w for w in warn) and any("unknown cost zz" in w for w in warn))
+        self.assertTrue(any("unknown PR o/x#9" in w for w in warn) and any("moves and cost need a ref" in w for w in warn))
         saved = copy.deepcopy(sysd)
         y = resolve({**d, "system": sysd})
         self.assertTrue(y["flows"][0]["steps"][0]["ref"]["changed"])
@@ -105,7 +118,7 @@ class SystemSchemaTests(unittest.TestCase):
         for f in ("system.data", "system.costs", "system.boundaries", "system.flows"):   # not asked of it: none, never a gap row
             self.assertEqual((rows[f]["state"], rows[f]["optional"]), ("none", True))
         self.assertNotIn("answered", old)
-        new, _ = normalize(raw(contract={"data": {"queries": [{"target": "a", "ref": DEF}]}},
+        new, _ = normalize(raw(contract={"data": {"fields": [], "queries": [{"target": "a", "ref": DEF}], "cache": []}},
                                costs=[{"id": "n1", "title": "t", "kind": "chain", "refs": [DEF]}],
                                boundaries=[{"id": "b", "name": "n", "rule": "r", "holds": "holds", "refs": [DEF]}]), data(), fetch=False)
         _, rows = self.rows(new)
@@ -173,8 +186,8 @@ class SystemFindingFixTests(unittest.TestCase):
         sysd, warn = normalize(raw(contract={"data": {}}), data(), fetch=False)
         self.assertNotIn("data", sysd["contracts"][0]); self.assertNotIn("contracts_with_data", sysd)
         self.assertTrue(any("answers nothing" in w for w in warn))
-        kept, _ = normalize(raw(contract={"data": {"cache": []}}), data(), fetch=False)
-        self.assertEqual(kept["contracts_with_data"], ["roots"])   # an empty list on purpose is still an answer
+        kept, _ = normalize(raw(contract={"data": {"fields": [], "queries": [], "cache": []}}), data(), fetch=False)
+        self.assertEqual(kept["contracts_with_data"], ["roots"])   # empty lists on purpose are still an answer
 
     def test_malformed_lists_warn_instead_of_raising(self):   # 7246635373
         sysd, warn = normalize(raw(costs=[{"id": "c", "title": "t", "refs": [DEF], "contracts": 1}],
@@ -183,18 +196,19 @@ class SystemFindingFixTests(unittest.TestCase):
         self.assertEqual((sysd["costs"][0]["contracts"], sysd["boundaries"][0]["parts"]), ([], []))
         self.assertTrue(any("contracts: a list" in w for w in warn) and any("parts: a list" in w for w in warn))
 
-    def test_stepping_keeps_keyboard_focus(self):   # 4729024983
+    def test_stepping_keeps_focus_and_one_live_region(self):   # 4729024983, 4731452650
         src = (util.ROOT / 'app/styles/contract-map.js').read_text()
         fn = src[src.index("  const renderStep = "):src.index("  function startWalk(")]
-        code = ("let focused=null;const mk=(w,dis)=>({dataset:{cmw:w},disabled:dis,focus(){focused=this}});"
-                "let btns=[mk('-1',false),mk('1',false)];const b={contains:(e)=>btns.includes(e),set innerHTML(h){btns=[mk('-1',false),mk('1',h.includes('last'))]},"
-                "querySelector:(q)=>btns.find((x)=>q.includes(`\"${x.dataset.cmw}\"`)&&!x.disabled)||(q==='[data-cmw]:not([disabled])'?btns.find((x)=>!x.disabled):null)};"
-                "const $=()=>b;let html='';const stepHtml=()=>html;const document={activeElement:btns[1]};" + fn +
-                "renderStep();const kept=focused&&focused.dataset.cmw;document.activeElement=btns[1];html='last';renderStep();"
-                "result=[kept,focused.dataset.cmw];")
-        r = subprocess.run(['node', '-e', SCRIPT], input=json.dumps({'code': code}), capture_output=True, text=True)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(json.loads(r.stdout), ["1", "-1"])   # Next keeps focus; at the end it moves to Back, never to the page
+        code = ("let focused=null;const btn=(w)=>({dataset:{cmw:w},disabled:false,focus(){focused=this}});const back=btn('-1'),next=btn('1');"
+                "const title={textContent:''},text={innerHTML:''},wt={querySelector:(q)=>q==='b'?title:text};let rebuilt=0;"
+                "const b={querySelector:(q)=>q==='.wt'?wt:q.includes('\"-1\"')?back:next,set innerHTML(h){rebuilt++}};const $=()=>b,md=String;"
+                "const f={title:'Join',steps:[{text:'a'},{text:'b'}]};const st={walk:0,steps:[{f,si:0,s:f.steps[0]},{f,si:1,s:f.steps[1]}]};"
+                "const document={activeElement:next};" + fn +
+                "renderStep();const first=[title.textContent,back.disabled,next.disabled];st.walk=1;renderStep();"
+                "result=[first,title.textContent,text.innerHTML,next.disabled,focused&&focused.dataset.cmw,rebuilt];")
+        got = run_node(self, code)
+        self.assertEqual(got[0], ["Join · step 1 of 2", True, False])
+        self.assertEqual(got[1:], ["Join · step 2 of 2", "b", True, "-1", 0])   # same live region, updated in place; focus moves to Back at the end
 
 
 class RenderBase:
@@ -209,9 +223,7 @@ class RenderBase:
         setup = (f"const Y={json.dumps(y)};const CON=Object.fromEntries(Y.contracts.map((x)=>[x.id,x])),"
                  "COMP=Object.fromEntries(Y.components.map((x)=>[x.id,x])),ORDER=Y.contracts,"
                  "PRS={'o/api#1':{repo:'o/api'},'o/cli#2':{repo:'o/cli'}};")
-        r = subprocess.run(['node', '-e', SCRIPT], input=json.dumps({'code': self.STUBS + setup + block + f"result={expr};"}), capture_output=True, text=True)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        return json.loads(r.stdout)
+        return run_node(self, self.STUBS + setup + block + f"result={expr};")
 
     def resolved(self, **extra):
         d = data()
@@ -261,14 +273,14 @@ class SystemRenderTests(RenderBase, unittest.TestCase):
         self.assertIn("Piles up", self.run_js(y, "askedHtml(Y.contracts[0])"))
 
     def test_the_data_path_has_a_lane_per_repo(self):
-        steps = [{"text": "client reads roots", "ref": USE, "moves": "roots"}, {"text": "api loads rows", "contract": "roots", "pr": "o/api#1", "cost": "n1"},
+        steps = [{"text": "client reads roots", "ref": USE, "moves": "roots"}, {"text": "api loads rows", "contract": "roots", "pr": "o/api#1", "cost": "n1", "ref": DEF},
                  {"text": "client renders", "pr": "o/cli#2"}]
         y = self.resolved(flows=[{"title": "Load", "steps": steps}], costs=[{"id": "n1", "title": "t", "kind": "fan_out", "refs": [DEF]}])
         self.assertTrue(self.run_js(y, "hasLanes()"))
         html = self.run_js(y, "lanesHtml(Y.flows[0],0)")
         self.assertEqual(html.count('class="ln-h"'), 2)   # o/cli and o/api
         self.assertEqual(html.count('class="stp'), 3); self.assertEqual(html.count('lane-e cost'), 1)
-        self.assertIn("carries roots", html); self.assertIn("Fan-out", html); self.assertNotIn("data-cmflow", html)   # the stepper under the map walks it
+        self.assertIn("carries roots", html); self.assertIn("Fan-out", html); self.assertNotIn('data-cmflow="', html)   # no "Follow" button: each step's number moves the stepper (data-cmflowat)
 
 
 class DataPathTests(RenderBase, unittest.TestCase):
@@ -314,13 +326,13 @@ class ReReviewFixTests(unittest.TestCase):
         self.assertEqual((sysd["flows"], "flows_written" in sysd, st), ([], False, "gap"))   # the page still reads flows: []
         self.assertEqual(self.state({**answered, "flows": []}, "system.flows")[1:2], ("none",))   # written empty on purpose
         dropped, st, warn = self.state({**answered, "flows": [{"title": "f", "steps": [{"no": "text"}]}]}, "system.flows")
-        self.assertEqual((st, "flows_written" in dropped), ("gap", False)); self.assertTrue(any("every entry was left out" in w for w in warn))
+        self.assertEqual((st, "flows_written" in dropped), ("gap", False)); self.assertTrue(any("no valid steps" in w for w in warn))
         self.assertEqual(self.state(raw(), "system.flows")[1], "none")   # an older package is not asked
 
     def test_an_empty_unknown_list_is_a_checked_answer(self):   # 4729076057
         sysd, st, warn = self.state(raw(contract={"data": {"unknown": []}}), "system.data")
-        self.assertEqual((sysd["contracts"][0]["data"], sysd["contracts_with_data"], st), ({"unknown": []}, ["roots"], "valid"))
-        self.assertFalse(any("answers nothing" in w for w in warn))
+        self.assertEqual(sysd["contracts"][0]["data"], {"unknown": []}); self.assertFalse(any("answers nothing" in w for w in warn))   # kept
+        self.assertEqual(("contracts_with_data" in sysd, st), (False, "gap"))   # fields, queries and cache are still open
 
     def test_stepping_never_scrolls_the_page_away_from_the_stepper(self):   # 4729076060
         src = (util.ROOT / 'app/styles/contract-map.js').read_text()
@@ -328,7 +340,7 @@ class ReReviewFixTests(unittest.TestCase):
         self.assertNotIn("scrollIntoView", walk); self.assertIn('vp.scrollBy({ left:', walk)   # only the map's own scroller moves, sideways
 
 
-class MapLabelTests(unittest.TestCase):
+class MapLabelTests(RenderBase, unittest.TestCase):
     """e2e run 2: map labels wrap only between the parts of a name, and a part without a valid kind isn't labelled service."""
     SRC = (util.ROOT / 'app/styles/contract-map.js').read_text()
 
@@ -336,19 +348,18 @@ class MapLabelTests(unittest.TestCase):
         lines = [next(l for l in self.SRC.splitlines() if l.lstrip().startswith(f"const {n} = ")) for n in names]
         code = ("const esc=(s)=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'),plain=(s)=>String(s||'').replace(/`/g,'');"
                 + "\n".join(lines) + f"\nresult={expr};")
-        r = subprocess.run(['node', '-e', SCRIPT], input=json.dumps({'code': code}), capture_output=True, text=True)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        return json.loads(r.stdout)
+        return run_node(self, code)
 
     def test_a_contract_label_breaks_only_at_separators(self):
         got = self.js(["brk"], "brk('toast.joinedSession / toast.joined_long-Session <b>')")
-        self.assertEqual(got, "toast.<wbr>joinedSession /<wbr> toast.<wbr>joined_<wbr>long-<wbr>Session &lt;b&gt;")
+        self.assertEqual(got, "toast.<wbr>joined<wbr>Session /<wbr> toast.<wbr>joined_<wbr>long-<wbr>Session &lt;b&gt;")
         rule = next(l for l in self.SRC.splitlines() if l.startswith(".cm .cm-pill .n{"))
         self.assertNotIn("anywhere", rule); self.assertIn("word-break:normal", rule)   # the browser never splits inside a word
 
     def test_a_part_without_a_valid_kind_says_so(self):
-        got = self.js(["kindLabel"], "[kindLabel({kind:'service',part:'unknown'}), kindLabel({kind:'store',part:'cache'}), kindLabel({kind:'ui'})]")
-        self.assertEqual(got, ["kind not given", "store", "ui"])
+        got = self.run_js(self.resolved(), "[kindLabel({kind:'service',part:'unknown'}), kindLabel({kind:'store',part:'cache'}), kindLabel({kind:'ui'}),"
+                                           " kindLabel({kind:'service',kind_given:false,part:'table'})]")
+        self.assertEqual(got, ["kind not given", "store", "ui", "Database / table"])   # an invalid kind is never shown as service
         sysd, _ = normalize({**raw(), "components": [{"id": "api", "name": "API", "kind": "gizmo"}, {"id": "cli", "name": "C", "kind": "ui"}]}, data(), fetch=False)
         self.assertEqual([(c["kind"], c.get("part")) for c in sysd["components"]], [("service", "unknown"), ("ui", None)])
 
@@ -362,9 +373,7 @@ class StepperTests(unittest.TestCase):
         flows = [{"title": "Leave", "steps": [{"text": "a"}, {"text": "b <i>"}]}, {"title": "Join", "steps": [{"text": "c"}]}]
         code = ("const esc=(s)=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;'),md=esc;"
                 f"const Y={{flows:{json.dumps(flows)}}};const st={{walk:{walk},steps:Y.flows.flatMap((f,a)=>f.steps.map((s,b)=>({{fi:a,si:b,f,s}})))}};" + fn + "result=stepHtml();")
-        r = subprocess.run(['node', '-e', SCRIPT], input=json.dumps({'code': code}), capture_output=True, text=True)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        return json.loads(r.stdout)
+        return run_node(self, code)
 
     def test_back_and_next_walk_every_flow_in_order(self):
         first, mid, last = self.step(0), self.step(1), self.step(2)

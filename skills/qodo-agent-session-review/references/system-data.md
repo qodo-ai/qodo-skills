@@ -42,6 +42,15 @@ Flow steps (`system.flows[].steps[]`) can also carry `pr`, `ref` (the code of th
 page draws each flow as lanes, one per repo, from the first step to the last. Write one flow per
 distinct path, from where the data enters to where it lands.
 
+- **What answers the question:** a flow counts only when its steps name their `pr` or `ref`. A flow
+  of text alone still draws, but `gaps` keeps asking.
+- **Claims need code:** `moves` and `cost` are claims, so they need the step's `ref` to cite code
+  lines. Without one, they are left out.
+
+Write `data` on every endpoint, webhook, event, queue, table or schema contract. A contract's data
+counts as answered when `fields`, `queries` and `cache` are each written, even as `[]`, or when its
+`unknown` says what couldn't be established.
+
 ## Hidden cost
 
 `system.costs` lists the queries or calls that chain, repeat or fan out, which a diff hides:
