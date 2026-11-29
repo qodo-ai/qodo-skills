@@ -13,6 +13,16 @@ from cockpit import managed_work as M
 from cockpit.adapters import branch_findings, qodo_local
 
 
+def _node(code, **kw):
+    """Run a page script in node from a file: inline (node -e) it can pass Windows' command-line limit."""
+    with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False, encoding='utf-8') as f:
+        f.write(code)
+    try:
+        return subprocess.run(['node', f.name], **kw)
+    finally:
+        os.unlink(f.name)
+
+
 def git(cwd, *args):
     return subprocess.run(['git', '-C', str(cwd), *args], check=True, capture_output=True, text=True).stdout.strip()
 
@@ -193,7 +203,7 @@ const C = { session: '20261129-000000-abcd', prs: [P, Q] }, prs = () => C.prs;
 """
         js = (styles.STYLES_DIR / 'scope.js').read_text()
         def run(setup, expr):
-            done = subprocess.run(['node', '-e', setup + js + f'console.log(JSON.stringify({expr}));'], capture_output=True, text=True)
+            done = _node(setup + js + f'console.log(JSON.stringify({expr}));', capture_output=True, text=True)
             self.assertEqual(done.returncode, 0, done.stderr)
             return json.loads(done.stdout)
         *body, head, prompt, slot = run(stub, '[brTriage(), brVerdict(C.prs), brHost(C.prs), brHost([{ ...P, url: "u" }]) && "LINKED", brHead(), brPrompt(), WDACT.local]')
@@ -242,7 +252,7 @@ const C = { session: '20261129-000000-abcd', prs: [P, Q] }, prs = () => C.prs;
         self.assertIn('Object.keys(WDACT).filter((k) => WDACT[k].when && WDACT[k].when())', wd)   # the bell lists an action that applies without a warning
         refused = stub + "const T = { value: '', focus() {}, select() { this.selected = true; } }, box = { querySelector: () => null, appendChild() {} }; globalThis.navigator = { clipboard: { writeText: () => Promise.reject(new Error('denied')) } };"
         refused = refused.replace("const document = { addEventListener() {}, head: { insertAdjacentHTML() {} } }", "const document = { addEventListener() {}, head: { insertAdjacentHTML() {} }, body: null, createElement: () => T }")
-        done = subprocess.run(['node', '-e', refused + js + 'brCopy({ closest: () => box, textContent: "Copy remediation prompt" }).then(() => console.log(JSON.stringify([T.selected, T.value.includes("refresh --session")])));'], capture_output=True, text=True)
+        done = _node(refused + js + 'brCopy({ closest: () => box, textContent: "Copy remediation prompt" }).then(() => console.log(JSON.stringify([T.selected, T.value.includes("refresh --session")])));', capture_output=True, text=True)
         self.assertEqual((done.returncode, json.loads(done.stdout or 'null')), (0, [True, True]), done.stderr)   # the clipboard refused: the prompt is shown selected
         self.assertIn('globalThis.brHost?.(ps) || GHICON, pl(repos, "repo")', (styles.STYLES_DIR / 'package.js').read_text())
         self.assertIn('p.local_review.failed', (styles.STYLES_DIR / 'walkthrough.js').read_text())   # no "0 open findings" after a failed review
@@ -269,7 +279,7 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 const KIT = {{ served: false, host: {{ widget_data: {json.dumps(wd)} }} }}, C = {{ prs: [{{ key: 'o/r@feat/x' }}, {{ key: 'o/r#2', number: 2 }}] }}, prs = () => C.prs, prOn = () => true;
 """
         code = stub + part + (styles.STYLES_DIR / 'scope.js').read_text() + 'console.log(JSON.stringify([wdSrcChips("rsum"), wdSrc("rsum")]));'
-        done = subprocess.run(['node', '-e', code], capture_output=True, text=True)
+        done = _node(code, capture_output=True, text=True)
         self.assertEqual(done.returncode, 0, done.stderr)
         chips, body = json.loads(done.stdout)
         self.assertEqual(body, '')   # Merge risk carries it in the header, beside its level, not in the body
@@ -291,7 +301,7 @@ const KIT = {{ served: false, host: {{ widget_data: {json.dumps(wd)} }} }}, C = 
         bad = {'kind': 'branch', 'local_review': {'commit': 'c', 'failed': {'code': 'x'}}, 'findings': []}
         out = {}
         for name, prs in (('ok', [{**ok, 'key': 'o/r@a'}, {**ok, 'key': 'o/s@a'}]), ('failed', [{**bad, 'key': 'o/r@a'}]), ('mixed', [{**ok, 'key': 'o/r@a'}, {**bad, 'key': 'o/s@a'}])):
-            done = subprocess.run(['node', '-e', stub + f'const C = {{ prs: {json.dumps(prs)} }};' + part + 'console.log(JSON.stringify(triHeadSub()));'], capture_output=True, text=True)
+            done = _node(stub + f'const C = {{ prs: {json.dumps(prs)} }};' + part + 'console.log(JSON.stringify(triHeadSub()));', capture_output=True, text=True)
             self.assertEqual(done.returncode, 0, done.stderr)
             out[name] = json.loads(done.stdout)
         self.assertEqual(out, {'ok': '<span class=chip>4 open findings</span>', 'failed': '', 'mixed': '<span class=chip>2 open findings</span>'})
@@ -488,7 +498,7 @@ const KIT = {{ served: false, host: {{ widget_data: {json.dumps(wd)} }} }}, C = 
         js = (styles.STYLES_DIR / 'package.js').read_text()
         part = js[js.index('const shortPr = '):js.index('\n', js.index('return (multiRepo'))]
         prs = [{'key': 'o/r@feat/x', 'number': 42, 'head': 'feat/x'}, {'key': 'o/r@fix/#123', 'number': None, 'head': 'fix/#123'}]
-        done = subprocess.run(['node', '-e', f'const C = {{ prs: {json.dumps(prs)} }}, multiRepo = false;' + part + '\nconsole.log(JSON.stringify([shortPr("o/r@feat/x"), shortPr("o/r@fix/#123"), shortPr("o/r#9"), shortPr("o/r@new")]))'], capture_output=True, text=True)
+        done = _node(f'const C = {{ prs: {json.dumps(prs)} }}, multiRepo = false;' + part + '\nconsole.log(JSON.stringify([shortPr("o/r@feat/x"), shortPr("o/r@fix/#123"), shortPr("o/r#9"), shortPr("o/r@new")]))', capture_output=True, text=True)
         self.assertEqual(json.loads(done.stdout or 'null'), ['#42', 'fix/#123', '#9', 'new'], done.stderr)   # a promoted PR shows its number; a branch's "#" stays its name
         for f, needle in (('kit.js', 'p.number != null ? "#" + p.number'), ('contract-map.js', 'p.number != null ? "#" + p.number'), ('evidence.js', 'p.number != null ? "#" + p.number')):
             self.assertIn(needle, (styles.STYLES_DIR / f).read_text())
@@ -504,7 +514,7 @@ const KIT = {{ served: false, host: {{ widget_data: {json.dumps(wd)} }} }}, C = 
         cases = [{'local_review': {'commit': 'a', 'at_head': True}, 'findings': [{}, {}]}, {'local_review': {'commit': 'a', 'at_head': True}, 'findings': []},
                  {'local_review': {'commit': 'a', 'at_head': False}}, {'local_review': {'failed': {}}}, {}]
         code = stub + (styles.STYLES_DIR / 'scope.js').read_text() + f'\nconsole.log(JSON.stringify({json.dumps(cases)}.map((p) => [brChips(p), brReviewed(p)])))'
-        done = subprocess.run(['node', '-e', code], capture_output=True, text=True)
+        done = _node(code, capture_output=True, text=True)
         got = json.loads(done.stdout or 'null')
         self.assertEqual(got, [['<span class="pchip warn">2 open findings</span>', True], ['<span class="pchip ok">No open findings</span>', True],
                                ['<span class="pchip warn">Local review out of date</span>', False], ['<span class="pchip bad">Review failed</span>', False],
@@ -562,7 +572,7 @@ class PrePrDisplayTests(unittest.TestCase):
         from cockpit import styles
         code = (f'const WDATA = {json.dumps(wdata)}, C = {{ prs: {json.dumps(prs)}, session: "s1" }}, prs = () => C.prs;' + self.STUB
                 + (styles.STYLES_DIR / 'widgetdata.js').read_text() + '\n' + (styles.STYLES_DIR / 'scope.js').read_text() + f'\nconsole.log(JSON.stringify({expr}))')
-        done = subprocess.run(['node', '-e', code], capture_output=True, text=True)
+        done = _node(code, capture_output=True, text=True)
         self.assertEqual(done.returncode, 0, done.stderr)
         return json.loads(done.stdout)
 
@@ -606,7 +616,7 @@ class PrePrDisplayTests(unittest.TestCase):
         part = wt[wt.index('const triHeadSub = '):wt.index('const triSave')]
         code = (f'const C = {{ prs: {json.dumps([p])} }}, TRI = [], prOn = () => true, isOpen = (f) => !f.status, triAll = () => [], tClosed = () => false,'
                 'chip = (t) => `[${t}]`, pkDot = (d) => d[1], pl1 = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;' + part + 'console.log(JSON.stringify(triHeadSub()))')
-        done = subprocess.run(['node', '-e', code], capture_output=True, text=True)
+        done = _node(code, capture_output=True, text=True)
         self.assertEqual(json.loads(done.stdout or 'null'), '[1 open finding on an older commit]', done.stderr)   # Finding review's header, not "0 open findings"
 
     def test_when_a_package_holds_branches_then_counts_and_names_say_branches(self):
@@ -630,11 +640,11 @@ class PrePrDisplayTests(unittest.TestCase):
         js = (styles.STYLES_DIR / 'package.js').read_text()
         self.assertIn('`${b} local branch${b === 1 ? "" : "es"}`, pl1(repos, "repo")', js)   # the switcher
         rleg = js[js.index('const RLEG'):js.index('\n', js.index('const RLEG'))]
-        done = subprocess.run(['node', '-e', rleg + '\nconst B = { kind: "branch" }, P = {}; console.log(JSON.stringify([RLEG([B, B]), RLEG([P, B]), RLEG([P])]))'], capture_output=True, text=True)
+        done = _node(rleg + '\nconst B = { kind: "branch" }, P = {}; console.log(JSON.stringify([RLEG([B, B]), RLEG([P, B]), RLEG([P])]))', capture_output=True, text=True)
         self.assertEqual(json.loads(done.stdout or 'null'), ['Local branches', 'Pull requests and branches', 'Pull requests'], done.stderr)   # Merge risk's legend
         self.assertIn('RLEG(prs().filter((p) => ser.some((sc) => sc.i === p.key)))', js)   # given what the chart draws: filtered, with a scenario
         part = js[js.index('const pkNr = '):js.index('function pkCells')]
-        done = subprocess.run(['node', '-e', part + 'console.log(JSON.stringify([pkNr([{ nr: ["bad", "Review failed"] }, { nr: null }]), pkNr([{ nr: ["bad", "Review failed"] }, { nr: ["warn", "Local review out of date"] }])]))'], capture_output=True, text=True)
+        done = _node(part + 'console.log(JSON.stringify([pkNr([{ nr: ["bad", "Review failed"] }, { nr: null }]), pkNr([{ nr: ["bad", "Review failed"] }, { nr: ["warn", "Local review out of date"] }])]))', capture_output=True, text=True)
         self.assertEqual(json.loads(done.stdout or 'null'), [['bad', 'Review failed'], ['bad', '2 branches without a current review']], done.stderr)   # a repo row keeps the branch's state
 
 
@@ -674,11 +684,11 @@ class PrePrReviewRoundSevenTests(unittest.TestCase):
         code = ('globalThis.document = { addEventListener() {}, head: { insertAdjacentHTML() {} } }; const LIVE = { "o/r@feat/x": { moved: true } };'
                 'const pl = (n, w) => `${n} ${w}s`, esc = (s) => s, isOpen = () => true, prs = () => [], C = {}, KIT = {};'
                 + (styles.STYLES_DIR / 'scope.js').read_text() + f'\nconsole.log(JSON.stringify(brLocal({json.dumps(p)})[0]))')
-        done = subprocess.run(['node', '-e', code], capture_output=True, text=True)
+        done = _node(code, capture_output=True, text=True)
         self.assertEqual(json.loads(done.stdout or 'null'), 'stale', done.stderr)   # the live check saw new commits: not ready
         ev = (styles.STYLES_DIR / 'evidence.js').read_text()
         part = ev[ev.index('const evCommitsUrl'):ev.index('\n', ev.index('const evCommitsUrl'))]
-        done = subprocess.run(['node', '-e', part + '\nconsole.log(JSON.stringify([evCommitsUrl({ kind: "branch", url: "https://github.com/o/r/tree/feat/x" }), evCommitsUrl({ url: "https://github.com/o/r/pull/7" }), evCommitsUrl({ kind: "branch" })]))'], capture_output=True, text=True)
+        done = _node(part + '\nconsole.log(JSON.stringify([evCommitsUrl({ kind: "branch", url: "https://github.com/o/r/tree/feat/x" }), evCommitsUrl({ url: "https://github.com/o/r/pull/7" }), evCommitsUrl({ kind: "branch" })]))', capture_output=True, text=True)
         self.assertEqual(json.loads(done.stdout or 'null'), ['https://github.com/o/r/commits/feat/x', 'https://github.com/o/r/pull/7/commits', '#'], done.stderr)
 
 
@@ -689,8 +699,12 @@ class PrePrReviewRoundSevenTests(unittest.TestCase):
                 subprocess.run(['git', '-C', t, *cmd], check=True)
             (repo / 'base').write_text('1'); subprocess.run(['git', '-C', t, 'add', '.'], check=True); subprocess.run(['git', '-C', t, 'commit', '-qm', 'a'], check=True)
             base = subprocess.run(['git', '-C', t, 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
-            (repo / 'a b.txt').write_text('x\ny\n'); (repo / 'tab\tq.txt').write_text('z\n')
+            tab = os.name != 'nt'   # Windows forbids a tab in a file name
+            (repo / 'a b.txt').write_text('x\ny\n')
+            if tab:
+                (repo / 'tab\tq.txt').write_text('z\n')
             subprocess.run(['git', '-C', t, 'add', '.'], check=True); subprocess.run(['git', '-C', t, 'commit', '-qm', 'b'], check=True)
             files = {f['path']: f for f in B._files(t, base, 'HEAD')}
         self.assertTrue(files['a b.txt']['hunks'])   # git doesn't quote a space in its diff header, so the header still matches
-        self.assertTrue(files['tab\tq.txt']['hunks'])   # a tab it does quote, as _gq does
+        if tab:
+            self.assertTrue(files['tab\tq.txt']['hunks'])   # a tab it does quote, as _gq does
