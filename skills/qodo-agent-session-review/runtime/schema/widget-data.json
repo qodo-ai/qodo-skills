@@ -20,10 +20,10 @@
     },
     "flow.behaviors": {
       "label": "Primary behaviors", "per": "package", "source": "agent", "file": "review-data.json",
-      "path": "story[kind=flow]", "rule": {"type": "any_nonempty", "keys": ["answers", "hops"]}, "unless": "story[kind=flow].skip",
-      "description": "Story beat `flow` with 1-3 plain answers and the hops one request takes",
+      "path": "story[kind=flow].answers", "rule": {"type": "nonempty"}, "unless": "story[kind=flow].skip",
+      "description": "1-3 plain answers to a newcomer's first questions on the `flow` beat; the widget draws only these, not the hops",
       "purpose": "How the change works, before the code",
-      "fill": [{"via": "agent", "step": "enrich", "write": "story beat `flow` with answers (1-3) and hops"}]
+      "fill": [{"via": "agent", "step": "enrich", "write": "`answers` (1-3 {q, a}) on the `story` beat {kind: flow} (path story[kind=flow].answers); hops alone leave this widget empty"}]
     },
     "flow.decisions": {
       "label": "Human decisions", "per": "package", "source": "agent", "file": "review-data.json", "path": "story[kind=flow].decisions",

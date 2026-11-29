@@ -248,6 +248,15 @@ class NoneStateTests(unittest.TestCase):
         for wid in ('bhv', 'bdec', 'bcon'):
             self.assertEqual(self.rows(data, wid)[0], 'none', wid)
 
+    def test_when_a_flow_has_hops_but_no_answers_then_primary_behaviors_is_a_gap(self):
+        data = {'prs': [], 'story': [{'kind': 'flow', 'hops': [{'name': 'request'}]}]}
+        state, rows = self.rows(data, 'bhv')
+        self.assertEqual((state, rows['flow.behaviors']['state']), ('gap', 'gap'))
+        row = next(r for r in widget_schema.gap_rows(widget_schema.validate(data)) if r['field'] == 'flow.behaviors')
+        self.assertIn('story[kind=flow].answers', str(row))
+        data['story'][0]['answers'] = [{'q': 'What changes?', 'a': 'x'}]
+        self.assertEqual(self.rows(data, 'bhv')[0], 'valid')
+
     def test_none_fields_never_reach_the_agents_loop_or_the_unavailable_list(self):
         data = {'product': True, 'prs': [self.BRANCH], 'story': [{'kind': 'brief', 'assets': []}, {'kind': 'flow', 'skip': 'x'}], 'system': {}}
         result = widget_schema.validate(data)
