@@ -196,9 +196,9 @@ def steps(r: dict) -> list[str]:
         return [f"`{L} refresh --session {sid}`", f"`{L} actions done {rid} --session {sid}`", fail]
     t = r["target"]
     q = lambda p: shlex.quote(Path(p).as_posix())   # one shell word, whatever the folder is called
-    co, branch, base = q(t["checkout"]), safe(t.get("branch")), safe(t.get("base_sha"))
+    co, branch, base = q(t["checkout"]), shlex.quote(str(t.get("branch") or "")), safe(t.get("base_sha"))   # the branch exactly as saved (feature/a&b stays that), quoted
     out, ctx = q(ACTIONS / (rid + "-review.json")), q(ACTIONS / (rid + "-context.json"))   # outside the checkout: never reviewed as untracked files
-    return [f'Check that `git -C {co} rev-parse --abbrev-ref HEAD` prints `{branch}`. Never switch branches for this; '
+    return [f'Check that `test "$(git -C {co} rev-parse --abbrev-ref HEAD)" = {branch}` succeeds: the checkout is on this branch. Never switch branches for this; '
             "if it differs, fail the request and say which branch is checked out.",
             f'Check that `git -C {co} status --porcelain` prints nothing: the review reads the working tree, untracked files '
             "included, and this package reviews the commits only. If it lists anything, fail the request: the checkout has "
