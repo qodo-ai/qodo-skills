@@ -78,9 +78,7 @@ def enrich(sdir: Path, payload: dict, agent: str = "claude/review-prs", reapply:
         authored_file = sdir / 'enrich.json'
         previous = json.loads(authored_file.read_text()) if authored_file.is_file() else {}
         authored = _merge(previous, deepcopy(payload))
-        from .agent_findings import validate
-        for extra in (authored.get('prs') or {}).values():
-            validate(extra.get('findings'))
+        # agent findings are checked in _enrich (_shape), before anything is written, for the PRs still in the package
         # Normalizers can enrich their input; persist only the original authored values.
         result = _enrich(sdir, deepcopy(authored), agent, reapply)
         write_json(authored_file, authored)
@@ -135,7 +133,7 @@ def _unknown(keys, known, where: str, warnings: list) -> None:
         warnings.append(f"{where}{k}: not an enrich field, so it was ignored{hint}")
 
 
-def _shape(payload: dict, warnings: list) -> dict:
+def _shape(payload: dict, warnings: list, reapply: bool = False, scope=None) -> dict:
     """The payload's containers in the shapes `_enrich` walks: `prs` an object of objects, list sections lists of
     objects (one object reads as a one-item list), objects objects. Anything else is dropped with a warning."""
     payload = dict(payload) if isinstance(payload, dict) else {}
@@ -159,9 +157,11 @@ def _shape(payload: dict, warnings: list) -> dict:
             warnings.append(f"prs.{key}: write an object; left out")
             continue
         extra = dict(extra)
+        if scope is not None and key not in scope:   # not in the package: _enrich leaves it out (stale on a refresh), nothing to check
+            prs[key] = extra
+            continue
         _unknown(extra, KNOWN_PR, f"prs.{key}.", warnings)
-        from .agent_findings import validate
-        validate(extra.get("findings"))   # never coerced: a malformed list rejects the whole save with its own message, in every mode
+        _findings(extra, key, warnings, reapply)
         fix(extra, ("layers", "story", "diagrams"), ("stances", "attention"), f"prs.{key}.")   # decisions, findings: their own checks reject a bad shape
         if isinstance(extra.get("stances"), dict):
             extra["stances"] = {f: st for f, st in extra["stances"].items() if isinstance(st, dict)}
@@ -171,13 +171,29 @@ def _shape(payload: dict, warnings: list) -> dict:
     return payload
 
 
+def _findings(extra: dict, key: str, warnings: list, reapply: bool) -> None:
+    """Agent findings are never coerced on a fresh enrich: a malformed list rejects the whole save with agent_findings'
+    own message. A refresh re-applying saved findings normalizes older coordinates ("12"), keeps what it can and warns
+    (the review is already rebuilt, so raising would lose them)."""
+    from .agent_findings import salvage, validate
+    found = extra.get("findings")
+    if found is None:
+        return
+    if reapply:
+        found, w = salvage(found, f"stale after refresh: prs.{key}.findings")
+        warnings += w
+        extra.pop("findings") if found is None else extra.__setitem__("findings", found)
+        return
+    validate(found)
+
+
 def _enrich(sdir: Path, payload: dict, agent: str, reapply: bool = False) -> dict:
     cfg = session_config(sdir)
     p = sdir / "review-data.json"
     data = json.loads(p.read_text())
     by_key = {pr["key"]: pr for pr in data["prs"]}
     changed, dropped, shape_warnings = [], [], []
-    payload = _shape(payload, shape_warnings)
+    payload = _shape(payload, shape_warnings, reapply, set(by_key))
     for key, extra in (payload.get("prs") or {}).items():
         pr = by_key.get(key)
         if not pr:

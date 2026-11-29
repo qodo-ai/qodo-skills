@@ -179,5 +179,47 @@ class EnrichErrorTests(unittest.TestCase):
                     E.enrich(sdir, {'prs': {key: {'findings': bad}}, 'story': []})
                 self.assertEqual((sdir / 'review-data.json').read_text(), before)
 
+
+class RefreshFindingsTests(unittest.TestCase):
+    GOOD = {'category': 'bug', 'severity': 'high', 'path': 'a.py', 'title': 'Saved', 'body': 'b'}
+
+    def agent(self, sdir, key):
+        pr = next(p for p in json.loads((sdir / 'review-data.json').read_text())['prs'] if p['key'] == key)
+        return [(f['title'], f['path'], f['line']) for f in pr['findings'] if f.get('source') == 'agent']
+
+    def test_when_a_refresh_reapplies_string_line_numbers_then_they_normalize_and_stay(self):
+        sdir = EnrichErrorTests.session(self)
+        key = json.loads((sdir / 'review-data.json').read_text())['prs'][0]['key']
+        res = E.enrich(sdir, {'prs': {key: {'findings': [{**self.GOOD, 'line': '3'}]}}}, reapply=True)
+        self.assertEqual(self.agent(sdir, key), [('Saved', 'a.py', 3)])
+        self.assertFalse([w for w in res['warnings'] if 'findings' in w])
+
+    def test_when_a_refresh_reapplies_a_removed_pr_with_malformed_findings_then_the_rest_stays_and_it_warns(self):
+        sdir = EnrichErrorTests.session(self)
+        key = json.loads((sdir / 'review-data.json').read_text())['prs'][0]['key']
+        payload = {'prs': {'org/gone#9': {'findings': 'not a list'}, key: {'findings': [{**self.GOOD, 'line': 4}]}}}
+        res = E.enrich(sdir, payload, reapply=True)
+        self.assertIn('stale after refresh: org/gone#9 is no longer in the package; its saved enrichment was left out', res['warnings'])
+        self.assertEqual(self.agent(sdir, key), [('Saved', 'a.py', 4)])
+
+    def test_when_a_refresh_reapplies_malformed_in_scope_findings_then_it_keeps_what_it_can_and_warns(self):
+        sdir = EnrichErrorTests.session(self)
+        key = json.loads((sdir / 'review-data.json').read_text())['prs'][0]['key']
+        res = E.enrich(sdir, {'prs': {key: {'findings': [{**self.GOOD, 'line': 2}, 'x', {**self.GOOD, 'title': 'Odd', 'line': 'abc'}]}}}, reapply=True)
+        self.assertEqual(self.agent(sdir, key), [('Saved', 'a.py', 2), ('Odd', 'a.py', None)])
+        where = f'stale after refresh: prs.{key}.findings'
+        self.assertIn(f'{where}[1]: not an object; left out', res['warnings'])
+        self.assertIn(f'{where}[2]: line must be a positive integer or null. Kept as a file-level finding.', res['warnings'])
+
+    def test_when_a_product_refresh_reapplies_an_older_enrich_json_then_the_findings_survive(self):
+        from tests import test_product_enrich_refresh as refresh
+        helper = refresh.ProductEnrichRefreshTests()
+        with helper.session() as (root, sd, cfg, read):
+            (sd / 'enrich.json').write_text(json.dumps({'prs': {refresh.KEY: {'findings': [{**self.GOOD, 'line': '3'}]},
+                                                                 'org/gone#9': {'findings': [7]}}}))
+            helper.run_cli(['--product', 'refresh', '--session', 's'])
+            self.assertEqual(self.agent(sd, refresh.KEY), [('Saved', 'a.py', 3)])
+
+
 if __name__ == '__main__':
     unittest.main()

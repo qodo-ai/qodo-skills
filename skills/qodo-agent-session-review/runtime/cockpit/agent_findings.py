@@ -19,9 +19,39 @@ def validate(findings):
             raise ValueError(f'Agent finding {index} path must be a nonempty string or null.')
 
 
+def coordinates(finding):
+    """An older saved finding's coordinates in today's shape: a numeric string line ("12") becomes 12."""
+    line = finding.get('line')
+    return {**finding, 'line': int(line)} if isinstance(line, str) and line.strip().isdigit() else finding
+
+
+def salvage(findings, where):
+    """Saved findings a refresh re-applies, never raising after the review was rebuilt: (findings or None, warnings).
+    Bad coordinates become file-level (null), and only what isn't a finding at all is left out."""
+    warns = []
+    if isinstance(findings, dict):
+        findings = [findings]; warns.append(f'{where}: one object was read as a one-item list')
+    if not isinstance(findings, list):
+        return None, warns + [f'{where}: not a list, so the saved agent findings were left out']
+    out = []
+    for i, f in enumerate(findings):
+        if not isinstance(f, dict):
+            warns.append(f'{where}[{i}]: not an object; left out')
+            continue
+        f = coordinates(f)
+        try:
+            validate([f])
+        except ValueError as e:
+            warns.append(f'{where}[{i}]: {str(e).replace("Agent finding 0 ", "")} Kept as a file-level finding.')
+            f = {**f, 'line': None, **({} if isinstance(f.get('path'), str) and f['path'].strip() else {'path': None})}
+        out.append(f)
+    return out, warns
+
+
 def fingerprint(finding):
     fields = {key: finding.get(key, default) for key, default in (
         ('category', 'general'), ('severity', 'medium'), ('path', None), ('line', None), ('title', ''), ('body', ''))}
+    fields['line'] = coordinates(fields)['line']   # "12" and 12 are one finding, so its id survives the normalization
     return hashlib.sha256(json.dumps(fields, sort_keys=True).encode()).hexdigest()
 
 
