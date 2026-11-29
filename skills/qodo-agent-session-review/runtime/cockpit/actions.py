@@ -103,9 +103,11 @@ def _expire() -> None:
 
 
 def needs_review(p: dict) -> bool:
-    """A local branch whose local review is missing, failed or older than its tip (the page's brTodo)."""
+    """A local branch whose local review is missing, failed or older than its tip (the page's brTodo). A branch with no
+    remote (local/<folder>) is left out: qodo review can't name its repository, so a request could never succeed."""
     lr = p.get("local_review") or {}
-    return p.get("kind") == "branch" and not (lr and not lr.get("failed") and lr.get("at_head"))
+    return (p.get("kind") == "branch" and not str(p.get("repo") or "").startswith("local/")
+            and not (lr and not lr.get("failed") and lr.get("at_head")))
 
 
 def add(sdir: Path, data: dict, kind: str, key: str | None = None) -> dict:

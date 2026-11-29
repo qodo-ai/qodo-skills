@@ -125,6 +125,10 @@ class ActionQueueTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             A.cancel('a1', session='20261129-000000-other')
 
+    def test_when_a_branch_has_no_remote_then_no_review_is_queued_for_it(self):
+        self.assertFalse(A.needs_review({'kind': 'branch', 'repo': 'local/room', 'local_review': None}))   # qodo review can't name its repo
+        self.assertTrue(A.needs_review({'kind': 'branch', 'repo': 'o/r', 'local_review': None}))
+
     def test_when_the_package_action_runs_then_every_branch_gets_one_request(self):
         self.data['prs'].append({**self.data['prs'][0], 'key': 'o/s@feat/x', 'repo': 'o/s'})
         rs = A.add_all(self.sdir, self.data)
