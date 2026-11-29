@@ -57,7 +57,7 @@ function brAction() {   // the package's one action: on a served page, queue the
   const copy = (cls) => `<button type="button" class="btn ${cls}" data-brcopy title="Copies a prompt for your coding agent: run the local Qodo review of each branch that needs one and keep it in this package">Copy remediation prompt</button>`;
   if (!KIT.served) return `<div class="act">${copy("pri")}</div>`;
   const live = brLive(), st = live.length && (live.some((r) => r.status === "claimed") ? "Running" : "Queued");   // a state on the button, not a sentence
-  if (st) return `<div class="act"><button type="button" class="btn pri" disabled title="${st === "Queued" ? "Queued for the agent, will run on its next turn" : "The agent is running the local reviews"}">Run local reviews <span class="chip act-st">${st}</span></button></div>`;
+  if (st) return `<div class="act"><button type="button" class="btn pri" disabled title="${st === "Queued" ? "Queued for the agent, will run on its next turn" : "The agent is running the local reviews"}">Run local reviews <span class="chip act-st">${st}</span></button>${copy("")}</div>`;   // the prompt stays, should the hook not reach an agent
   return `<div class="act"><button type="button" class="btn pri" data-actall title="Queues the local reviews for your coding agent's next turn">Run local reviews</button>${copy("")}</div>`;
 }
 const BRILL = `<svg class="br-ill" viewBox="0 0 120 84" aria-hidden="true"><rect x="22" y="10" width="58" height="66" rx="7" class="i-pg"/><path d="M33 26h30M33 37h36M33 48h24" class="i-ln"/>

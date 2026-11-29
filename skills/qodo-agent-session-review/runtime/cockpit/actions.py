@@ -5,9 +5,11 @@ the end of its turn), runs that type's fixed steps, and marks it done. Request t
 """
 from __future__ import annotations
 
+import datetime as _dt
 import json
 import os
 import re
+import shlex
 import sys
 from pathlib import Path
 
@@ -18,6 +20,8 @@ ACTIONS = HOME / "actions"
 TYPES = {"local-review": "run a local Qodo review of", "refresh": "refresh"}
 STATUSES = ("open", "claimed", "done", "failed", "cancelled")
 LIVE = ("open", "claimed")
+MAX_AGE = 24 * 3600   # an open request the Stop hook still names (scripts/actions_hook.py has the same); older ones expire
+CLAIM_AGE = 2 * 3600   # a claimed request no agent finished in this long was abandoned
 _ID = re.compile(r"a[0-9]{1,9}")
 _SAFE = re.compile(r"[^\w./@#:+-]")   # what a request may show the agent: repo, branch and package names only
 
@@ -81,12 +85,36 @@ def requests(session: str | None = None, live_only: bool = False) -> list[dict]:
     return sorted(out, key=lambda r: int(r["id"][1:]))
 
 
+def _age(stamp) -> float:
+    try:
+        return (_dt.datetime.now(_dt.timezone.utc) - _dt.datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))).total_seconds()
+    except ValueError:
+        return float("inf")
+
+
+def _expire() -> None:
+    """Under the lock: open requests the hook no longer names, and claims no agent finished, stop blocking a new one."""
+    for p in ACTIONS.glob("a*.json") if ACTIONS.is_dir() else []:
+        r = _read(p)
+        if r and r["status"] == "open" and _age(r.get("created")) > MAX_AGE:
+            write_json(p, {**r, "status": "cancelled", "finished_at": now_iso(), "result": "expired: no agent picked it up within a day"})
+        elif r and r["status"] == "claimed" and _age(r.get("claimed_at") or r.get("created")) > CLAIM_AGE:
+            write_json(p, {**r, "status": "failed", "finished_at": now_iso(), "result": "abandoned: the agent that claimed it didn't finish"})
+
+
+def needs_review(p: dict) -> bool:
+    """A local branch whose local review is missing, failed or older than its tip (the page's brTodo)."""
+    lr = p.get("local_review") or {}
+    return p.get("kind") == "branch" and not (lr and not lr.get("failed") and lr.get("at_head"))
+
+
 def add(sdir: Path, data: dict, kind: str, key: str | None = None) -> dict:
     """Queue one request; the same request still open or claimed is returned rather than queued twice."""
     if kind not in TYPES:
         raise ValueError(f"unknown request type {kind!r}")
     target = _target(data, kind, key)
     with _lock():
+        _expire()
         for r in requests(sdir.name, live_only=True):
             if r["type"] == kind and (r.get("target") or {}).get("key") == target.get("key"):
                 return r
@@ -98,10 +126,16 @@ def add(sdir: Path, data: dict, kind: str, key: str | None = None) -> dict:
 
 
 def add_all(sdir: Path, data: dict, kind: str = "local-review") -> list[dict]:
-    """The package's one action: a request per local branch (one already waiting is returned, not queued twice)."""
-    keys = [p["key"] for p in data.get("prs") or [] if p.get("kind") == "branch"]
-    if not keys:
+    """The package's one action: a request per local branch that needs a review (one already waiting is returned, not
+    queued twice). Every target is checked before any is queued, so a branch with no checkout queues nothing."""
+    branches = [p for p in data.get("prs") or [] if p.get("kind") == "branch"]
+    if not branches:
         raise ValueError("this package has no local branches")
+    keys = [p["key"] for p in branches if needs_review(p)]
+    if not keys:
+        raise ValueError("every local branch already has a local review of its tip")
+    for k in keys:
+        _target(data, kind, k)
     return [add(sdir, data, kind, k) for k in keys]
 
 
@@ -161,18 +195,21 @@ def steps(r: dict) -> list[str]:
     if r["type"] == "refresh":
         return [f"`{L} refresh --session {sid}`", f"`{L} actions done {rid} --session {sid}`", fail]
     t = r["target"]
-    co, branch, base = Path(t["checkout"]).as_posix(), safe(t.get("branch")), safe(t.get("base_sha"))
-    out = f'"{(ACTIONS / (rid + "-review.json")).as_posix()}"'
-    return [f'Check that `git -C "{co}" rev-parse --abbrev-ref HEAD` prints `{branch}`. Never switch branches for this; '
+    q = lambda p: shlex.quote(Path(p).as_posix())   # one shell word, whatever the folder is called
+    co, branch, base = q(t["checkout"]), safe(t.get("branch")), safe(t.get("base_sha"))
+    out, ctx = q(ACTIONS / (rid + "-review.json")), q(ACTIONS / (rid + "-context.json"))   # outside the checkout: never reviewed as untracked files
+    return [f'Check that `git -C {co} rev-parse --abbrev-ref HEAD` prints `{branch}`. Never switch branches for this; '
             "if it differs, fail the request and say which branch is checked out.",
-            f'Check that `git -C "{co}" status --porcelain --untracked-files=no` prints nothing: the review reads the working '
-            "tree, and this package reviews the commits only. If it lists changes, fail the request: the checkout has "
-            "uncommitted changes; commit or stash them, then run the review again.",
-            f'Check that `git -C "{co}" branch -r --contains {base}` prints a remote branch: Qodo fetches the base commit '
+            f'Check that `git -C {co} status --porcelain` prints nothing: the review reads the working tree, untracked files '
+            "included, and this package reviews the commits only. If it lists anything, fail the request: the checkout has "
+            "uncommitted or untracked files; commit, stash or remove them, then run the review again.",
+            f'Check that `git -C {co} branch -r --contains {base}` prints a remote branch: Qodo fetches the base commit '
             "from the remote. If it prints nothing, fail the request: the branch's base commit isn't pushed; push it first.",
-            f'In "{co}", run the local Qodo review of the whole branch as the qodo-review skill does, attaching your '
-            f"session context: `qodo review --base {base} --json > {out}`. Assess its findings as that skill says.",
-            f'`{L} local add {out} --dir "{co}" --commit "$(git -C "{co}" rev-parse HEAD)"`. If `qodo review` failed, keep its '
+            f"Write this coding session's context for the branch to {ctx}, as the qodo-review skill's review-turn context "
+            "describes (what was asked, what you changed and why).",
+            f"Run the local Qodo review of the whole branch as the qodo-review skill does: `(cd {co} && qodo review --base {base} "
+            f"--context-file {ctx} --json) > {out}`. Assess its findings as that skill says.",
+            f'`{L} local add {out} --dir {co} --commit "$(git -C {co} rev-parse HEAD)"`. If `qodo review` failed, keep its '
             "output this way all the same, so the page says why, then fail this request with that reason after the refresh.",
             f"`{L} refresh --session {sid}`",
             f"`{L} actions done {rid} --session {sid}`, then tell the user in one line what the review found.", fail]

@@ -242,7 +242,7 @@ const C = { session: '20261129-000000-abcd', prs: [P, Q] }, prs = () => C.prs;
             self.assertIn(f'>Run local reviews <span class="chip act-st">{chip}</span></button>', text)   # a state on the button, not a sentence
             self.assertIn(tip, text)
             self.assertNotIn('data-actall', text)   # queued: nothing to click twice
-            self.assertNotIn('data-brcopy', text)
+            self.assertEqual(text.count('data-brcopy'), 2)   # the manual prompt stays beside Queued or Running, should the hook not reach an agent
         failed = stub.replace("const C = { session: '20261129-000000-abcd', prs: [P, Q] }", "const C = { session: 's', prs: [{ ...Q, key: 'o/r@feat/x', repo: 'o/r' }, Q] }")
         tri, verdict = run(failed, '[brTriage(), brVerdict(C.prs)]')
         self.assertEqual((tri.count('data-brcopy'), verdict.count('data-brcopy')), (1, 1))   # every review failed: one button under the rows, one in Merge status

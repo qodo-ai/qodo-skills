@@ -26,9 +26,16 @@ WHAT = {'local-review': 'run a local Qodo review of', 'refresh': 'refresh work p
 
 
 def home():
+    """The data home the launcher uses: an env var first, then the runtime's config.local.json pointer, else the default."""
     env = os.environ.get('QODO_AGENT_SESSION_REVIEW_HOME') or os.environ.get('REVIEW_COCKPIT_HOME') or os.environ.get('PR_COCKPIT_HOME')
     if env:
         return Path(env).expanduser()
+    try:
+        pointer = json.loads((Path(__file__).resolve().parent.parent / 'runtime' / 'config.local.json').read_text(encoding='utf-8')).get('home')
+    except (OSError, ValueError, AttributeError):
+        pointer = None
+    if isinstance(pointer, str) and pointer.strip():
+        return Path(pointer).expanduser()
     new, old = Path.home() / '.qodo' / 'agent-session-review', Path.home() / '.qodo' / 'review-cockpit'
     return old if not new.exists() and old.is_dir() else new
 
