@@ -596,6 +596,13 @@ class PrePrDisplayTests(unittest.TestCase):
         self.assertIn('Out of date: 1 finding on abc1234', chip)
         self.assertIn('On abc1234', triage); self.assertIn('Off by one', triage); self.assertIn('a.py:2', triage)
         self.assertIn('1 out of date', tile)
+        from cockpit import styles
+        wt = (styles.STYLES_DIR / 'walkthrough.js').read_text()
+        part = wt[wt.index('const triHeadSub = '):wt.index('const triSave')]
+        code = (f'const C = {{ prs: {json.dumps([p])} }}, TRI = [], prOn = () => true, isOpen = (f) => !f.status, triAll = () => [], tClosed = () => false,'
+                'chip = (t) => `[${t}]`, pkDot = (d) => d[1], pl1 = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;' + part + 'console.log(JSON.stringify(triHeadSub()))')
+        done = subprocess.run(['node', '-e', code], capture_output=True, text=True)
+        self.assertEqual(json.loads(done.stdout or 'null'), '[1 open finding on an older commit]', done.stderr)   # Finding review's header, not "0 open findings"
 
     def test_when_a_package_holds_branches_then_counts_and_names_say_branches(self):
         from cockpit import server as srv, util as U2, view
@@ -612,11 +619,14 @@ class PrePrDisplayTests(unittest.TestCase):
                 got = {s['id']: s for s in srv.list_sessions()}
         self.assertEqual((got['pkg-one']['title'], got['pkg-two']['title']), ('feat/a', 'feat/a + 1 more'))   # two packages never share a name
         self.assertEqual(got['pkg-two']['branches'], 2)
+        self.assertEqual(view.auto_title({'prs': [a, b]}), 'feat/a + 1 more')   # the page's title, as the switcher names it
         from cockpit import styles
         js = (styles.STYLES_DIR / 'package.js').read_text()
         self.assertIn('`${b} local branch${b === 1 ? "" : "es"}`, pl1(repos, "repo")', js)   # the switcher
-        self.assertIn('"Local branches"', js[js.index('const RLEG'):])   # Merge risk's legend
-        self.assertIn('ps = prs()', js[js.index('const RLEG'):js.index('const RLEG') + 200])   # after the PR filter
+        rleg = js[js.index('const RLEG'):js.index('\n', js.index('const RLEG'))]
+        done = subprocess.run(['node', '-e', rleg + '\nconst B = { kind: "branch" }, P = {}; console.log(JSON.stringify([RLEG([B, B]), RLEG([P, B]), RLEG([P])]))'], capture_output=True, text=True)
+        self.assertEqual(json.loads(done.stdout or 'null'), ['Local branches', 'Pull requests and branches', 'Pull requests'], done.stderr)   # Merge risk's legend
+        self.assertIn('RLEG(prs().filter((p) => ser.some((sc) => sc.i === p.key)))', js)   # given what the chart draws: filtered, with a scenario
         part = js[js.index('const pkNr = '):js.index('function pkCells')]
         done = subprocess.run(['node', '-e', part + 'console.log(JSON.stringify([pkNr([{ nr: ["bad", "Review failed"] }, { nr: null }]), pkNr([{ nr: ["bad", "Review failed"] }, { nr: ["warn", "Local review out of date"] }])]))'], capture_output=True, text=True)
         self.assertEqual(json.loads(done.stdout or 'null'), [['bad', 'Review failed'], ['bad', '2 branches without a current review']], done.stderr)   # a repo row keeps the branch's state

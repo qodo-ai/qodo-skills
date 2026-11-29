@@ -355,11 +355,13 @@ function triSync(f) {   // after typing a note: the parts that depend on it, in 
   const b = document.querySelector(".tprompt-b"); if (b) b.innerHTML = triPromptBody(all);
   const t = document.querySelector(".ttally"); if (t) t.textContent = triTally(all);
 }
-const triHeadSub = () => { const local = C.prs.filter((p) => p.kind === "branch" && prOn(p.key) && p.local_review && !p.local_review.failed && !TRI.some((t) => t.pr === p.key && t.targets))
-    .reduce((a, p) => a + (p.findings || []).filter(isOpen).length, 0);   // a branch's local review before its triage file: its own open findings
-  if (!TRI.length && !local && C.prs.some((p) => p.kind === "branch" && (!p.local_review || p.local_review.failed))) return "";   // not reviewed yet, or the review failed: no count to show
+const triHeadSub = () => { const brs = C.prs.filter((p) => p.kind === "branch" && prOn(p.key) && p.local_review && !p.local_review.failed && !TRI.some((t) => t.pr === p.key && t.targets));
+  const local = brs.filter((p) => p.local_review.at_head).reduce((a, p) => a + (p.findings || []).filter(isOpen).length, 0);   // a branch's local review before its triage file: its own open findings
+  const older = brs.filter((p) => !p.local_review.at_head).reduce((a, p) => a + (p.local_review.older_findings || []).length, 0);   // an out-of-date review's: counted apart, marked
+  if (!TRI.length && !local && !older && C.prs.some((p) => p.kind === "branch" && (!p.local_review || p.local_review.failed || !p.local_review.at_head))) return "";   // not reviewed (at the tip) yet, or the review failed: no count to show
   const open = triAll().filter((x) => !tClosed(x)), fix = open.filter((x) => !x.isNew && x.verdict === "fix").length;
-  return chip(pl1(open.length + local, "open finding"), "pkn") + (fix ? chip(pkDot(["warn", `${fix} to fix`]), "pkn") : ""); };
+  return (open.length + local || !older ? chip(pl1(open.length + local, "open finding"), "pkn") : "") + (older ? chip(pkDot(["warn", `${pl1(older, "open finding")} on an older commit`]), "pkn") : "")
+    + (fix ? chip(pkDot(["warn", `${fix} to fix`]), "pkn") : ""); };
 const triSave = () => store.set(TSKEY, TS);
 document.addEventListener("toggle", (e) => { const d = e.target; if (d.matches && d.matches("details[data-tk]")) TV.open[d.dataset.tk] = d.open; }, true);
 document.addEventListener("change", (e) => { const t = e.target; if (!t.matches) return;

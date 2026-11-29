@@ -245,13 +245,13 @@ const sent1 = (t) => { const m = String(t || "").match(/^.*?[.!?](?=\s|$)/s); re
 const rIso = () => (RSEL && RSEL.size === 1 ? [...RSEL][0] : null);   // the one PR a click picked, if any
 const rShown = () => (RHOVER && RDET[RHOVER] ? RHOVER : RDET[rIso()] ? rIso() : "");   // the details panel: the PR under the pointer, else the picked one
 const rSideOne = (k) => { const d = k && RDET[k];
-  if (!d) return `<p class="pms-h">Pick a pull request</p><p class="muted">Hover or click one: its overall risk and a line on each factor show here.</p>`;
+  if (!d) return `<p class="pms-h">Pick ${C.prs.every((p) => p.kind === "branch") ? "a local branch" : C.prs.some((p) => p.kind === "branch") ? "a pull request or branch" : "a pull request"}</p><p class="muted">Hover or click one: its overall risk and a line on each factor show here.</p>`;
   return `<p class="pms-h">${esc(d.num)} <span class="muted">${esc(d.repo)}</span></p><p class="rsd-t">${esc(d.sub)}</p>
     <div class="rsd-sum">${rchip(d.risk)}<span>Decided by <b>${esc(d.worst.component)}</b>, its riskiest scenario.</span></div>
     <ul class="rsd-f">${RAXES.map((k) => `<li><span class="rnp"><span class="rni">${fic(k)}</span>${AXN[k]}</span><i class="rsdot ${rtone(d.factors[k])}"></i><b>${esc(RW(d.factors[k]))}</b><p title="${esc(d.why[k])}">${md(d.why[k])}</p></li>`).join("")}</ul>`; };
 const rSideHtml = () => [""].concat(Object.keys(RDET)).map((k) => `<div class="rsd-st${k === rShown() ? " on" : ""}" data-rsd="${esc(k)}">${rSideOne(k)}</div>`).join("");   // every PR stacked in one cell: the panel is as tall as the tallest, so hovering never moves the page
 const rSide = () => document.querySelectorAll(".rside .rsd-st").forEach((x) => x.classList.toggle("on", x.dataset.rsd === rShown()));
-const RLEG = () => { const ps = prs(), b = ps.filter((p) => p.kind === "branch").length; return !b ? "Pull requests" : b === ps.length ? "Local branches" : "Pull requests and branches"; };   // what the chart shows, after the PR filter   // Merge risk's legend names what it lists
+const RLEG = (ps) => { const b = ps.filter((p) => p.kind === "branch").length; return !b ? "Pull requests" : b === ps.length ? "Local branches" : "Pull requests and branches"; };   // the legend names what the chart draws   // Merge risk's legend names what it lists
 function riskRadar() {   // each PR as a shape on three bare axes: its highest level per factor across its failure scenarios; a click in the legend shows one PR alone
   const cx = 150, cy = 110, r = 72, VB = [64, 4, 204, 168], TIP = 1.18;   // a tight frame: the triangle and its labels, little else
   const pt = (i, v) => { const a = -Math.PI / 2 + i * 2 * Math.PI / 3, rr = r * v / 3; return [cx + rr * Math.cos(a), cy + rr * Math.sin(a)]; };
@@ -259,6 +259,7 @@ function riskRadar() {   // each PR as a shape on three bare axes: its highest l
   const ser = prs().map((p) => [p, RK.scenarios.filter((x) => (x.prs || []).includes(p.key))]).filter(([, scs]) => scs.length)
     .map(([p, scs]) => ({ i: p.key, c: rtone(top(scs.map((x) => x.risk))), repo: String(p.repo || "").split("/").pop(), num: p.number != null ? "#" + p.number : p.head, sub: strip(p.title), factors: Object.fromEntries(RAXES.map((k) => [k, top(scs.map((x) => x.factors[k].level))])) }));
   if (!ser.length) return "";
+  const lg = RLEG(prs().filter((p) => ser.some((sc) => sc.i === p.key)));   // the drawn ones: filtered, with a risk scenario
   ser.forEach((sc) => { const scs = RK.scenarios.filter((x) => (x.prs || []).includes(sc.i)), rk = (x) => [val(x.risk), val(x.factors.damage.level), val(x.factors.radius.level), val(x.factors.complexity.level)];
     const worst = scs.reduce((a, x) => (rk(x).join() > rk(a).join() ? x : a)), by = (k) => scs.find((x) => x.factors[k].level === sc.factors[k]) || worst;   // what decides the PR, and the scenario behind each factor's level
     RDET[sc.i] = { ...sc, risk: top(scs.map((x) => x.risk)), worst, why: Object.fromEntries(RAXES.map((k) => [k, sent1(by(k).factors[k].why)])) }; });
@@ -277,7 +278,7 @@ function riskRadar() {   // each PR as a shape on three bare axes: its highest l
   const pills = ser.map((sc) => RAXES.map((k, i) => { const [x, y] = pt(i, val(sc.factors[k])); return `<span class="rvp rt-${sc.c}${sc.i === focus ? " on" : ""}" data-s="${esc(sc.i)}" style="${at(x, y)}"><i class="rsdot ${rtone(sc.factors[k])}"></i>${esc(RW(sc.factors[k]))}</span>`; }).join("")).join("");   // the level on each corner
   const labs = RAXES.map((k, i) => { const [x, y] = pt(i, 3 * TIP); return `<div class="rlab ${i === 0 ? "top" : "bot"}" style="${at(x, y)}"><span class="rnp"><span class="rni">${fic(k)}</span>${AXN[k]}</span></div>`; }).join("");
   const leg = ser.map((sc) => `<button class="rser rt-${sc.c}${sc.i === rIso() ? " foc" : ""}" data-rser="${esc(sc.i)}" aria-pressed="${sel.has(sc.i)}" title="${esc(sc.sub)}"><i class="rsw" aria-hidden="true"></i><span class="rsl"><b>${esc(sc.num)}</b><span class="rsr">${esc(sc.repo)}</span></span></button>`).join("");
-  return `<div class="rgraph side${focus ? " has-hi" : ""}"><div class="rleg" role="group" aria-label="${esc(RLEG())}"><p class="rleg-h">${esc(RLEG())}</p>${leg}</div>
+  return `<div class="rgraph side${focus ? " has-hi" : ""}"><div class="rleg" role="group" aria-label="${esc(lg)}"><p class="rleg-h">${esc(lg)}</p>${leg}</div>
     <div class="rchart"><svg class="radar" viewBox="${VB.join(" ")}" style="--ro:${cx - VB[0]}px ${cy - VB[1]}px" role="img" aria-label="Merge Risk factors per PR">${h}</svg>${pills}${labs}</div><aside class="rside pmside" aria-live="polite">${rSideHtml()}</aside></div>`;
 }
 function rApply() {   // the legend's PRs on the chart: the ones turned on, the one under the pointer in front with its levels
