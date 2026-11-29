@@ -75,6 +75,24 @@
             "uniqueItems": true,
             "items": { "type": "string", "pattern": "^qodo-[a-z0-9-]+$" }
           },
+          "hooks": {
+            "type": "array",
+            "minItems": 1,
+            "description": "Plugin hooks generated into hooks/hooks.json for the package's Claude Code and Codex plugins. Each runs a Python script shipped inside one of the package's skills; Kiro and Antigravity packages get no hooks.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["event", "script"],
+              "properties": {
+                "event": { "enum": ["PostToolUse", "Stop", "UserPromptSubmit"] },
+                "matcher": { "type": "string", "minLength": 1 },
+                "skill": { "type": "string", "pattern": "^qodo-[a-z0-9-]+$", "description": "Defaults to the package's first skill." },
+                "script": { "type": "string", "pattern": "^scripts/[a-z0-9_-]+\\.py$" },
+                "args": { "type": "array", "items": { "type": "string", "pattern": "^--[a-z-]+$" } },
+                "timeout": { "type": "integer", "minimum": 1, "maximum": 60 }
+              }
+            }
+          },
           "compatibilityAliases": {
             "type": "object",
             "minProperties": 0,
