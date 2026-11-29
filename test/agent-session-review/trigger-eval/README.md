@@ -87,6 +87,9 @@ Other options:
 
 ## Limits
 
+- **Trusted variants only:** a trial lets the model run shell commands as you. Its environment is
+  an allowlist (`trial_env()` in `run_trials.py`): no GitHub or cloud tokens, only the claude CLI's
+  own sign-in. Its files aren't sandboxed, so run only skills and plugins you trust.
 - **Not the real app:** the desktop framings paraphrase the app's rules and don't reproduce
   its full system prompt.
 - **Single turns:** a run can't show history such as an earlier "not now", or a long, busy

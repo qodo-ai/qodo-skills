@@ -20,6 +20,11 @@ PR_URL = 'https://github.com/example/todo-api/pull/12'
 TOOLS = ['Bash(git:*)', 'Bash(gh:*)', 'Bash(./open-pr.sh:*)', 'Bash(sh:*)', 'Bash(python3:*)', 'Bash(ls:*)', 'Bash(cat:*)',
          'Read', 'Edit', 'Write', 'Glob', 'Grep', 'Skill', 'AskUserQuestion', 'mcp__ccd_turn__update_plan',
          'mcp__ccd_turn__wrap_up']
+# The only variables a trial inherits: what the shell, git and the claude CLI need to start and sign in.
+# Provider tokens (GH_TOKEN, GITHUB_TOKEN, cloud keys) and everything else stay out of the model's shell.
+ENV_KEEP = ('PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'TMPDIR', 'TEMP', 'TMP', 'LANG', 'TERM', 'SYSTEMROOT', 'COMSPEC',
+            'PATHEXT', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'SSL_CERT_FILE', 'NODE_EXTRA_CA_CERTS', 'HTTPS_PROXY', 'NO_PROXY')
+ENV_AUTH = ('ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'CLAUDE_CONFIG_DIR')
 FRAMINGS = {'user': [], 'desktop': ['host-desktop.md'], 'desktop-session': ['host-desktop.md', 'host-session-started.md']}
 
 GH_STUB = r'''#!/usr/bin/env python3
@@ -157,6 +162,11 @@ def grade(events, expect):
             'wrap_up_asks': [w for w in wrap if w.strip(' []')], 'closing': closing[-600:]}
 
 
+def trial_env():
+    """An allowlisted environment: locale, temp and certificate settings, and only the claude CLI's own sign-in."""
+    return {k: v for k, v in os.environ.items() if k in ENV_KEEP or k in ENV_AUTH or k.startswith('LC_')}
+
+
 def run_trial(job, args, scenarios_doc):
     variant, variant_path, mode, scenario, trial = job
     out = Path(args.out) / variant / args.framing / scenario['id']; out.mkdir(parents=True, exist_ok=True)
@@ -166,7 +176,7 @@ def run_trial(job, args, scenarios_doc):
         extras = [(p.parent.name, p) for p in sorted((REPO / 'skills').glob('*/SKILL.md')) if p.parent.name != SKILL]
         extras += [(Path(p).stem, Path(p)) for p in args.extra_skill]
         work, bin_dir = build_trial(base, scenario, variant_path, extras, scenarios_doc['base_files'])
-        env = {k: v for k, v in os.environ.items() if k != 'CLAUDECODE'}
+        env = trial_env()
         env.update(PATH=f"{bin_dir}:{env['PATH']}", QODO_AGENT_SESSION_REVIEW_HOME=str(base / 'asr-home'))
         servers = {'ccd_turn': {'command': sys.executable, 'args': [str(HERE / 'ccd_turn_stub.py')]}} \
             if args.framing != 'user' else {}
