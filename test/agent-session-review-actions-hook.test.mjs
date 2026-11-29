@@ -13,7 +13,7 @@ const ACTIONS = /^if \[ -f "\$\{PLUGIN_ROOT:-\$CLAUDE_PLUGIN_ROOT\}\/skills\/qod
 
 test('When the review package is packaged, then its hooks run actions_hook.py after Bash and at Stop with Python 3.9+', () => {
   const { hooks } = JSON.parse(pluginHooksFile(review, root));
-  assert.deepEqual(Object.keys(hooks).sort(), ['PostToolUse', 'Stop']);
+  assert.deepEqual(Object.keys(hooks).sort(), ['PostToolUse', 'Stop', 'UserPromptSubmit']); // the offer hook adds UserPromptSubmit
   assert.equal(hooks.PostToolUse[0].matcher, 'Bash');
   for (const entry of [hooks.PostToolUse[0], hooks.Stop[0]]) {
     const { command, timeout } = entry.hooks[0];

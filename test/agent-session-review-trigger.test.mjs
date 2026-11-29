@@ -50,10 +50,11 @@ test('When adapters are generated, then only the Claude Code and Codex review pl
   const script = 'skills/qodo-agent-session-review/scripts/offer_hook.py';
   for (const host of ['packages/qodo-agent-session-review', 'codex-packages/qodo-agent-session-review']) {
     const { hooks } = JSON.parse(readFileSync(join(generated, host, 'hooks/hooks.json'), 'utf8'));
-    assert.equal(hooks.PostToolUse[0].matcher, 'Bash', host);
-    assert.match(hooks.PostToolUse[0].hooks[0].command, /^if \[ -f "\$\{PLUGIN_ROOT:-\$CLAUDE_PLUGIN_ROOT\}\/skills\/qodo-agent-session-review\/scripts\/offer_hook\.py" \]; then .* \|\| :; break; fi; done; fi$/);
-    assert.match(hooks.Stop[0].hooks[0].command, /offer_hook\.py" --stop \|\| :; break; fi; done; fi$/);
-    assert.match(hooks.UserPromptSubmit[0].hooks[0].command, /offer_hook\.py" \|\| :; break; fi; done; fi$/);
+    const offer = (event) => hooks[event].find((entry) => entry.hooks[0].command.includes('/offer_hook.py"'));
+    assert.equal(offer('PostToolUse').matcher, 'Bash', host);
+    assert.match(offer('PostToolUse').hooks[0].command, /^if \[ -f "\$\{PLUGIN_ROOT:-\$CLAUDE_PLUGIN_ROOT\}\/skills\/qodo-agent-session-review\/scripts\/offer_hook\.py" \]; then .* \|\| :; break; fi; done; fi$/);
+    assert.match(offer('Stop').hooks[0].command, /offer_hook\.py" --stop \|\| :; break; fi; done; fi$/);
+    assert.match(offer('UserPromptSubmit').hooks[0].command, /offer_hook\.py" \|\| :; break; fi; done; fi$/);
     assert.ok(existsSync(join(generated, host, script)), `${host} ships ${script}`);
   }
   const codex = JSON.parse(readFileSync(join(generated, 'codex-packages/qodo-agent-session-review/.codex-plugin/plugin.json'), 'utf8'));
