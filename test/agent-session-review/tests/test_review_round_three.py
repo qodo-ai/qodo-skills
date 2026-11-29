@@ -183,16 +183,28 @@ class EnrichErrorTests(unittest.TestCase):
 class RefreshFindingsTests(unittest.TestCase):
     GOOD = {'category': 'bug', 'severity': 'high', 'path': 'a.py', 'title': 'Saved', 'body': 'b'}
 
-    def agent(self, sdir, key):
+    def agent(self, sdir, key, ids=False):
         pr = next(p for p in json.loads((sdir / 'review-data.json').read_text())['prs'] if p['key'] == key)
-        return [(f['title'], f['path'], f['line']) for f in pr['findings'] if f.get('source') == 'agent']
+        return [((f['id'],) if ids else ()) + (f['title'], f['path'], f['line']) for f in pr['findings'] if f.get('source') == 'agent']
 
-    def test_when_a_refresh_reapplies_string_line_numbers_then_they_normalize_and_stay(self):
+    def test_when_a_refresh_reapplies_string_line_numbers_then_they_normalize_and_keep_the_finding_id(self):
         sdir = EnrichErrorTests.session(self)
         key = json.loads((sdir / 'review-data.json').read_text())['prs'][0]['key']
-        res = E.enrich(sdir, {'prs': {key: {'findings': [{**self.GOOD, 'line': '3'}]}}}, reapply=True)
-        self.assertEqual(self.agent(sdir, key), [('Saved', 'a.py', 3)])
+        E.enrich(sdir, {'prs': {key: {'findings': [{**self.GOOD, 'line': 3}]}}})
+        [(fid, *saved)] = self.agent(sdir, key, ids=True)
+        self.assertEqual(saved, ['Saved', 'a.py', 3])
+        res = E.enrich(sdir, {'prs': {key: {'findings': [{**self.GOOD, 'line': '3'}]}}}, reapply=True)   # an older save's "3"
+        self.assertEqual(self.agent(sdir, key, ids=True), [(fid, 'Saved', 'a.py', 3)])
         self.assertFalse([w for w in res['warnings'] if 'findings' in w])
+
+    def test_when_a_saved_line_is_a_non_ascii_digit_then_a_refresh_keeps_it_file_level(self):
+        sdir = EnrichErrorTests.session(self)
+        key = json.loads((sdir / 'review-data.json').read_text())['prs'][0]['key']
+        for line in ('\u00b2', '\u0663', '1.5'):   # "²" and Arabic-Indic 3 pass str.isdigit() but aren't ints to convert
+            with self.subTest(line=line):
+                res = E.enrich(sdir, {'prs': {key: {'findings': [{**self.GOOD, 'line': line}]}}}, reapply=True)
+                self.assertEqual(self.agent(sdir, key), [('Saved', 'a.py', None)])
+                self.assertIn(f'stale after refresh: prs.{key}.findings[0]: line must be a positive integer or null. Kept as a file-level finding.', res['warnings'])
 
     def test_when_a_refresh_reapplies_a_removed_pr_with_malformed_findings_then_the_rest_stays_and_it_warns(self):
         sdir = EnrichErrorTests.session(self)

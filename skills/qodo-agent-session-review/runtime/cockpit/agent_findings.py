@@ -20,9 +20,11 @@ def validate(findings):
 
 
 def coordinates(finding):
-    """An older saved finding's coordinates in today's shape: a numeric string line ("12") becomes 12."""
+    """An older saved finding's coordinates in today's shape: an ASCII-digit string line ("12") becomes 12. Anything
+    else ("²", "1.5") is left as it is for validate to judge, so this never raises."""
     line = finding.get('line')
-    return {**finding, 'line': int(line)} if isinstance(line, str) and line.strip().isdigit() else finding
+    text = line.strip() if isinstance(line, str) else ''
+    return {**finding, 'line': int(text)} if text.isascii() and text.isdigit() else finding
 
 
 def salvage(findings, where):
