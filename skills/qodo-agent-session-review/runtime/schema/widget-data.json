@@ -51,14 +51,14 @@
     },
     "builder.flows": {
       "label": "Execution paths", "per": "package", "source": "agent", "file": "builder.json", "path": "flows",
-      "rule": {"type": "nonempty"},
-      "description": "Each trigger traced through the changed code",
+      "rule": {"type": "flows_with_steps"},
+      "description": "Each trigger traced through the changed code, step by step (a flow without steps draws nothing)",
       "purpose": "How a page load, click, API call or webhook reaches the changed code",
       "fill": [{"via": "agent", "step": "walkthrough --builder", "write": "builder.json `flows`: each trigger traced through the changed code"}]
     },
     "builder.files": {
       "label": "Code changes", "per": "package", "source": "agent", "file": "builder.json", "path": "files",
-      "rule": {"type": "nonempty"},
+      "rule": {"type": "builder_files_matched"},
       "description": "Every changed file with its methods, each in one line",
       "purpose": "What each changed file and method does",
       "fill": [{"via": "agent", "step": "walkthrough --builder", "write": "builder.json `files`: every changed file with its methods"}]

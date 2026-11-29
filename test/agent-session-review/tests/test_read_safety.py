@@ -162,18 +162,20 @@ class SavedRiskTests(unittest.TestCase):
 
 
 class AgentDataTests(unittest.TestCase):
-    def test_the_findings_review_needs_its_page_or_nothing_open(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            sd = Path(tmp)
-            (sd / 'triage').mkdir()
-            (sd / 'triage' / 'triage-1.json').write_text('{}')
-            self.assertFalse(widget_schema.triage_ready(sd, 1))   # a spec without its page
-            (sd / 'triage' / 'findings-1.json').write_text(json.dumps({'findings': [{'attribution_status': 'pending'}]}))
-            self.assertFalse(widget_schema.triage_ready(sd, 1))   # open findings, no page
-            (sd / 'triage' / 'findings-1.json').write_text(json.dumps({'findings': [{'attribution_status': 'implemented'}]}))
-            self.assertTrue(widget_schema.triage_ready(sd, 1))   # nothing open: nothing to triage
-            (sd / 'triage' / 'triage-2.html').write_text('<html></html>')
-            self.assertTrue(widget_schema.triage_ready(sd, 2))
+    def test_the_findings_review_needs_what_its_page_loads(self):
+        pr = {'key': 'o/a#1', 'repo': 'o/a', 'number': 1}
+        def state(files):
+            with tempfile.TemporaryDirectory() as tmp:
+                sd = Path(tmp)
+                (sd / 'triage').mkdir()
+                for name, body in files.items():
+                    (sd / 'triage' / name).write_text(body if isinstance(body, str) else json.dumps(body))
+                return widget_schema.validate({'prs': [pr]}, sd)['widgets']['triage']['fields'][0]['state']
+        self.assertEqual(state({'triage-1.json': {}}), 'gap')   # a spec without its page
+        self.assertEqual(state({'findings-1.json': {'findings': [{'id': 'f', 'attribution_status': 'pending'}]}}), 'gap')   # open findings, no page
+        self.assertEqual(state({'findings-1.json': {'review_session': {'status': 'completed'}, 'findings': []}}), 'valid')   # nothing to triage
+        self.assertEqual(state({'triage-1.json': {'pr': {'repo': 'o/z'}}, 'findings-1.json': {'findings': []}}), 'gap')   # another repository's files
+        self.assertEqual(state({'triage-1.html': '<html></html>', 'triage-1.json': {}}), 'gap')   # a built page counts only with findings on it
 
     def test_an_empty_system_reads_as_none_and_absent_stays_a_gap(self):
         state = lambda data: widget_schema.validate({'prs': [], **data})['widgets']['system']['state']

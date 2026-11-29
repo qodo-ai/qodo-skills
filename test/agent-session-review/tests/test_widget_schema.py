@@ -12,7 +12,7 @@ from cockpit import read_chain, util, widget_schema
 from cockpit.adapters import github_reads
 from cockpit.adapters.managed import Client, ScopedPermissionDenied
 from tests.test_data_reliability import PATCH, chunk
-from tests.test_gaps import session
+from tests.test_gaps import BUILDER, session
 from tests.test_product import HEAD, ID, fixture, page
 
 
@@ -64,7 +64,7 @@ def sections(**over):
 
 
 class ValidatorTests(unittest.TestCase):
-    PR = {'key': 'o/a#1', 'number': 1, 'head_sha': HEAD, 'files_complete': True, 'files': [], 'qodo_source': 'cli',
+    PR = {'key': 'o/a#1', 'repo': 'o/a', 'number': 1, 'head_sha': HEAD, 'files_complete': True, 'files': [], 'qodo_source': 'cli',
           'qodo_review': {'status': 'completed', 'review_complete': True, 'commit': HEAD, 'run_id': 'r', 'bounded': False},
           'read_evidence': {'sections': sections()}}
 
@@ -100,12 +100,12 @@ class ValidatorTests(unittest.TestCase):
 
     def test_gaps_block_only_on_what_the_agent_writes(self):
         statuses = {'complete': False, 'status': 'permission_limited', 'attempts': [{'via': 'codebase', 'ok': False, 'error': '403'}]}
-        pr = {**self.PR, 'decisions': [1], 'layers': [1], 'read_evidence': {'sections': sections(statuses=statuses)}}
+        pr = {**self.PR, 'decisions': [1], 'layers': [1], 'read_evidence': {'sections': sections(statuses=statuses)}, 'files': [{'path': 'a.py', 'hunks': [], 'patch_evidence': {'complete': True, 'items': [{'patch_complete': True}]}}]}
         data = {'product': True, 'prs': [pr], 'system': {'x': 1}, 'impact': [{'factors': {'radius': {'level': 'low'}}}],
                 'story': [{'kind': 'brief', 'assets': [1]}, {'kind': 'flow', 'answers': [1], 'decisions': [1], 'contracts': [1]}]}
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / 'sessions').mkdir()
-            sd = session(Path(tmp) / 'sessions', data, builder={'files': [1], 'flows': [1]}, triage=(1,))
+            sd = session(Path(tmp) / 'sessions', data, builder=BUILDER, triage=(1,))   # a builder file the page can draw
             from cockpit.gaps import gaps, unavailable
             self.assertEqual(gaps(sd), [])
             self.assertEqual([r['widget'] for r in unavailable(sd)], ['Commit statuses (o/a#1)'])

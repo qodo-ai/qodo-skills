@@ -306,10 +306,11 @@ def _enrich(sdir: Path, payload: dict, agent: str, reapply: bool = False) -> dic
         from .rollback import normalize as normalize_rollback
         from .product import enabled
         r = _guard("rollback", warnings, normalize_rollback, payload["rollback"], set(by_key), strict=enabled() and not reapply)
-        if r and enabled() and r[1] and not reapply:   # a refresh may drop a PR a saved step names
-            raise ValueError("Invalid rollback; saved review unchanged: " + "; ".join(r[1]))
         if r:
-            data["rollback"], w = r; warnings += [f"stale after refresh: {x}" for x in w] if reapply else w
+            rollback, w = r
+            if enabled() and w and not reapply:   # a refresh may drop a PR a saved step names
+                raise ValueError("Invalid rollback; saved review unchanged: " + "; ".join(w))
+            data["rollback"] = rollback; warnings += [f"stale after refresh: {x}" for x in w] if reapply else w
     if payload.get("door") is not None:
         from .impact import normalize_door
         r = _guard("door", warnings, normalize_door, payload["door"])
