@@ -63,6 +63,11 @@ def refresh(sdir, old, cfg, refs=None, default_repo=None):
         return _refresh(sdir, current, cfg, refs, default_repo)
 
 
+def _same_repo(saved, repo):
+    """GitHub paths are case-insensitive; other providers' are compared exactly."""
+    return saved['repo'] == repo or ((saved.get('identity') or {}).get('provider') == 'github' and saved['repo'].casefold() == repo.casefold())
+
+
 def _refresh(sdir, old, cfg, refs=None, default_repo=None):
     from .collect import build, _events
     client = Client()
@@ -81,7 +86,7 @@ def _refresh(sdir, old, cfg, refs=None, default_repo=None):
                  (not host or (p.get('identity') or {}).get('provider_host') == host)]
         if len(saved) > 1:
             raise ReadError('Saved input reference maps to multiple changes; no identity was selected')
-        previous = saved[0] if saved else next((p for p in old['prs'] if p['repo'].casefold() == repo.casefold() and p['number'] == number and
+        previous = saved[0] if saved else next((p for p in old['prs'] if _same_repo(p, repo) and p['number'] == number and
                          (not host or (p.get('identity') or {}).get('provider_host') == host)), {})
         pr = client.change(repo, number, host, identity=previous.get('identity'))
         pr['key'] = previous.get('key') or pr['key']

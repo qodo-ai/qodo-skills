@@ -92,10 +92,12 @@ def _enrich(sdir: Path, payload: dict, agent: str, reapply: bool = False) -> dic
     p = sdir / "review-data.json"
     data = json.loads(p.read_text())
     by_key = {pr["key"]: pr for pr in data["prs"]}
-    changed = []
+    changed, dropped = [], []
     for key, extra in (payload.get("prs") or {}).items():
         pr = by_key.get(key)
         if not pr:
+            if reapply:   # the package's scope dropped this PR
+                dropped.append(f"stale after refresh: {key} is no longer in the package; its saved enrichment was left out")
             continue
         for k in ("summary", "risk"):
             if extra.get(k):
@@ -122,7 +124,7 @@ def _enrich(sdir: Path, payload: dict, agent: str, reapply: bool = False) -> dic
                 "url": None, "stance": f.get("stance") if f.get("stance") in ("agree", "partial", "disagree") else None,
                 "stance_why": str(f.get("why") or "")})
         changed.append(key)
-    warnings = []
+    warnings = dropped
     for key, extra in (payload.get("prs") or {}).items():   # the guided walk through each PR's code
         if key in by_key and extra.get("layers") is not None:
             by_key[key]["layers"], by_key[key]["layer_coverage"], w = normalize_layers(extra["layers"], by_key[key])
