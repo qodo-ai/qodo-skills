@@ -1,6 +1,6 @@
 ---
 name: qodo-agent-session-review
-description: Review pull requests or a cross-repository work package in the interactive Agent Session Review browser UI, with evidence-backed stories, Qodo findings, local reviewer notes and marks, refresh/resume and HTML export. Use for reviewing PRs together or opening Agent Session Review, and offer it after a material change or when a PR is opened or updated. Use qodo-review for local diffs, qodo-review-resolver for stored finding dispositions, and qodo-review-notes for authoring reviewer context.
+description: Offer this after you open a pull request or push a material change to one (ask first, never open it unasked), not after a docs-, comment-, formatting- or version-only change, a fix-up push for CI, lint or review findings, or work with no PR yet. Also use it when asked to review PRs together or open Agent Session Review, which reviews PRs or a cross-repository work package in an interactive browser UI with evidence-backed stories, Qodo findings, local reviewer notes and marks, refresh/resume and HTML export; use qodo-review for local diffs, qodo-review-resolver for stored finding dispositions and qodo-review-notes for authoring reviewer context.
 owner: Qodo
 license: MIT for instructions and launcher; bundled runtime under Qodo terms (runtime/LICENSE).
 metadata:
@@ -32,28 +32,37 @@ to make a denied read succeed. Installing this skill has no startup side effects
 
 ## When to offer a session review
 
-Offer it at two moments, only for PRs this task already has; it reviews PRs, not local diffs.
+Offer it unasked, as the closing question of the turn in which one of these happened to a PR
+this task opened, pushed to or was given; it reviews PRs, not local diffs:
 
-- **Material change:** a completed, testable slice a person would want to look over, such as
-  several files or more than one repository, new user- or caller-facing behaviour, or a schema,
-  API, config or other contract change. Not a trivial edit, unfinished exploration, every edit,
-  a docs- or formatting-only change, or time passing. With no PR yet there is no offer; the PR
-  trigger follows. Unpushed commits aren't in the review until pushed; never push to offer it.
-- **PR opened or updated:** you just opened a PR, or pushed commits to one this task is working on.
+- **You opened a PR**, with `gh pr create`, a provider tool or another skill that returned its
+  URL. Opening several sibling PRs (one per repository) is one trigger, after the last one.
+- **You pushed commits to a PR** this task is working on.
 
-A pause for a question or an approval is not a trigger. When qodo-review applies at the same
-moment, run its final review first and offer the session review after its findings are settled,
-as one question, not two.
+Offer only when what the PR gained is **material**: a completed, testable slice a person would
+want to look over, such as several files or more than one repository, new user- or caller-facing
+behaviour, or a schema, API, config or other contract change. Stay silent for:
+
+- a docs-, comment-, formatting-, version-only or other trivial change, or unfinished exploration;
+- a fix-up push (CI, lint, review findings) to a PR whose offer was declined with "not now";
+- work with no PR yet, or commits not yet pushed. Never push or open a PR to make an offer;
+- a pause for a question or an approval, or time passing.
+
+When qodo-review applies at the same moment, run its final review first and offer the session
+review after its findings are settled, as one question, not two. A skill that opens or pushes the
+PR (for example one that opens cross-repository PRs) finishes first; then offer.
 
 ## Offer, don't open
 
-- Ask in one prompt: the host's question dialog when it has one (Claude Code's
-  `AskUserQuestion`), otherwise one plain question. Say in one line which PRs it would cover and
-  why now. Options: open the session review now / not now / don't ask again for this task.
+- Ask in one prompt: the host's question UI when it has one (a question dialog such as Claude
+  Code's `AskUserQuestion`, or an end-of-turn question box), otherwise one plain question. Say in
+  one line which PRs it would cover and why now, for example: "owner/repo#12 and
+  owner/web#40 are open with the new export API. Open the Agent Session Review for them?"
+  Options: open the session review now / not now / don't ask again for this task.
   **Nothing is pre-selected.**
 - Nothing launches, no server starts and no browser opens before the user says yes.
-- Ask at most once per trigger. After "not now", don't ask again for the same change; ask at the
-  next distinct trigger: a push is one only when it is itself a material change, not a fix for
+- Ask at most once per trigger. After "not now", don't ask again for the same change or its
+  fix-ups; ask at the next new PR, or at a push that is itself a material change, not a fix for
   review findings, CI or wording. After "don't ask again", stay silent for the rest of the task.
 - `autoopen` (optional argument) or an explicit request to open the session review skips this
   question only; the package-scope question in step 1 still goes to the user.
@@ -63,6 +72,9 @@ as one question, not two.
 
 Resolve `<skill>` to the directory of this installed SKILL.md, independently of cwd and the
 multi-skill plugin root. Use `python3 -B "<skill>/scripts/launch.py"` as `<session-review>` below.
+Hosts can't tell near-identical installed copies apart (a release and a local test build, say):
+when the skill list shows more than one Agent Session Review, name this copy's directory and
+version in your first line so a wrong pick is visible.
 The launcher checks Python, CLI version, authenticated identity, then read catalog, in that
 order. Its provenance comes from this installed SKILL.md. Equivalent first CLI probes are:
 
