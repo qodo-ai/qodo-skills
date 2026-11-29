@@ -30,7 +30,7 @@ function wdPlain(a) {   // one failed step's reason: words first, the code after
   const e = String(a.error || "failed").replace(/^[\w.-]+\/[\w.-]+:\s*/, "").replace(/;\s*(no retry or fallback|not retried)[^]*$/i, "").trim();
   for (const [re, w, c] of WDWHY) { const m = re.exec(e); if (m) return `${typeof w === "function" ? w(a) : w} (${c(m, e)})`; }
   const said = e.replace(/\s+/g, " ").replace(/[.\s]+$/, "");   // a reason recorded in words ("Qodo's review isn't complete at the PR's head"): as written
-  if (a.error && said.length <= 140 && !/[{}\[\]"<>=\\]|Traceback|terminal_state|\bat \S+:\d+/.test(said)) return wdLow(said);
+  if (a.error && (a.via === "local" || said.length <= 140 && !/[{}\[\]"<>=\\]|Traceback|terminal_state|\bat \S+:\d+/.test(said))) return wdLow(said);   // a local review's failure is already one short line (widget_schema.py)
   const code = /\b([A-Z][A-Z0-9]+(?:-[A-Z0-9]+)+|[a-z0-9]+(?:_[a-z0-9]+)+)\b/.exec(e);   // never a raw dump: words, and its code when it has one
   return `an unexpected error${code ? ` (${code[1]})` : ""}`;
 }
@@ -40,6 +40,7 @@ const wdQodo = (as) => [...new Set(wdFails(as, true).map(wdPlain))].join("; "); 
 const wdWrite = (s) => String((s && (s.write || s.step)) || "").replace(/`/g, "").replace(/\{number\}/g, "N").replace(/\{key\}/g, "the PR");
 const wdUntried = (F, r) => (F.fill || []).filter((s) => s.read && !(r.attempts || []).some((a) => a.via === s.via)).map((s) => wdVia(s.via));
 const wdBranch = (k) => /@/.test(String(k || "")) && !((C.prs || []).find((p) => p.key === k) || {}).number;   // a local branch with no PR yet
+const wdKey = (k) => { const s = String(k), at = s.indexOf("@"); return at > 0 ? `${s.slice(0, at).split("/").pop()} · ${s.slice(at + 1)}` : s.split("/").pop(); };   // repo · the branch's full name (e2e/x, not x)
 const wdLow = (l) => (/^[A-Z]{2}|^Qodo/.test(l) ? l : l.charAt(0).toLowerCase() + l.slice(1));   // a name mid-sentence: "merge readiness", "CI checks"
 const wdLabels = (rs) => { const ls = [...new Set(rs.map((r) => wdLow(wdF(r.field).label)))]; return ls.length > 2 ? `${ls.slice(0, 2).join(", ")} and ${ls.length - 2} more` : ls.join(" and "); };
 function wdReason(b) {   // the most important reason a widget's data isn't complete, in one phrase: {text, act?}; null when it is
@@ -51,7 +52,7 @@ function wdReason(b) {   // the most important reason a widget's data isn't comp
   const failed = local.filter((r) => (r.attempts || []).some((a) => a.via === "local" && !a.ok));   // ran and failed: the error, its reason and the action to run it again
   if (failed.length) {   // one line: which branches (or how many), and their reasons in words
     const ks = [...new Set(failed.map((r) => r.pr))], q = [...new Set(failed.flatMap((r) => wdFails(r.attempts).map(wdPlain)))].join("; ");
-    const who = ks.length === 1 ? `the local Qodo review of ${String(ks[0]).split("/").pop().replace("@", " · ")}` : `${ks.length} local Qodo reviews`;
+    const who = ks.length === 1 ? `the local Qodo review of ${wdKey(ks[0])}` : `${ks.length} local Qodo reviews`;
     return { text: `${who} failed${q ? `: ${q}` : ""}`, act: "local" }; }
   if (local.some((r) => !((C.prs || []).find((p) => p.key === r.pr) || {}).local_review)) return { text: "no local Qodo review has run on these branches yet", act: "local" };   // the one with an action
   let rs = hit(/MT-AUTH-(MISSING|EXPIRED|INVALID)|CLI authentication|not_logged_in|token_expired/i); if (rs.length) return { text: "Qodo isn't signed in on this machine" };
@@ -66,7 +67,7 @@ function wdReason(b) {   // the most important reason a widget's data isn't comp
 /* the error's one action: a slot another part fills, e.g. WDACT.local = { label: "Copy remediation prompt", run: (button) => Promise, once: false } (once: false stays clickable) */
 const WDACT = {}, WDDONE = {};
 const wdActHtml = (k) => WDDONE[k] && WDACT[k] ? `<button type="button" class="btn sm" disabled title="Queued for the agent, will run on its next turn">${esc(WDACT[k].label)} <span class="chip act-st">Queued</span></button>`   // a state on the button, as Finding review's (scope.js), never a sentence
-  : WDACT[k] ? `<button type="button" class="btn sm" data-wdact="${k}">${esc(WDACT[k].label)}</button>` : "";
+  : WDACT[k] && (!WDACT[k].when || WDACT[k].when()) ? `<button type="button" class="btn sm" data-wdact="${k}">${esc(WDACT[k].label)}</button>` : "";
 const WDWARN = '<svg class="wd-warn" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>';
 function wdNote(b) {   // a hidden mark for wdDecorate: the reason shows on hover over the title's warning icon, never in the body; "" when complete
   return wdReason(b) ? `<i class="wd-mark" hidden data-wd="${esc(b)}"></i>` : "";
@@ -75,7 +76,7 @@ const wdTipHtml = (b, r) => `<span class="tipw wd-tipw" tabindex="0" aria-descri
   + `${esc(r.text.charAt(0).toUpperCase() + r.text.slice(1))}.</span></span>`;   // the reason alone, short, wrapping in small text
 function wdSrcChips(b) {   // a value a later step supplied: one chip per source ("GitHub", "Coding agent", "Local" for a branch), why on hover in one line
   const seen = new Map(); wdRows(b).forEach((r) => { const F = wdF(r.field), first = (F.fill || [])[0];
-    if (r.state !== "valid" || !r.supplied_by || !first || !first.via || r.supplied_by === first.via || r.supplied_by === "local_git") return;   // local Git is a branch's own source
+    if (r.state !== "valid" || !r.supplied_by || !first || !first.via || r.supplied_by === first.via || r.supplied_by === "local_git" || wdBranch(r.pr) && r.supplied_by === "local") return;   // local Git and its local review are a branch's own sources
     const via = wdVia(r.supplied_by), what = wdLow(F.label.replace(/^Qodo /, "")), q = wdQodo(r.attempts), ch = globalThis.brChip;
     if (wdBranch(r.pr) && (r.fallback_of || {}).state === "none")   // a local branch: Qodo has nothing saved, not a failed read
       return seen.set("local", ch ? ch("Local", `No PR yet, so Qodo has no ${what} for this branch; this is ${via}'s own assessment.`) : esc(`${F.label} via ${via}`));

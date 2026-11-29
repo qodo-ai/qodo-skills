@@ -57,8 +57,15 @@ def branch_findings(pr: dict, cfg: dict) -> list[dict]:
                           **({"failed": failed} if failed else {})} if last else None
     if failed:
         pr["qodo_source"] = "none"
-    # the latest run failed, or ran on an older commit: its findings don't stand for the branch tip, which needs a new review
-    return qodo_local.collect(pr, cfg) if pr["local_review"] and pr["local_review"]["at_head"] else []
+    if not last or failed:   # the latest run failed: no older run's findings stand in for it
+        return []
+    got = qodo_local.collect(pr, cfg)
+    if pr["local_review"]["at_head"]:
+        return got
+    # ran on an older commit: its open findings are shown apart, marked with that commit, and never counted as the tip's
+    pr["local_review"]["older_findings"] = [{k: f.get(k) for k in ("title", "path", "severity")} | {"line": (f.get("local") or {}).get("line")}
+                                            for f in got if not f.get("status")]
+    return []
 
 
 def collect_findings(pr: dict, cfg: dict) -> list[dict]:

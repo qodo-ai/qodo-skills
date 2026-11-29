@@ -63,9 +63,13 @@ def list_sessions() -> list[dict]:
         title = _friendly(title_of(data), data)
         if title == "PR review" and data.get("prs"):   # no story yet: the feature most of its PRs are named for
             names = [_friendly(p.get("title") or "", data) for p in data["prs"]]
-            title = max(names, key=names.count) or title
+            best = max(names, key=names.count)
+            if best and (len(names) == 1 or names.count(best) > 1):   # most of its changes share a name
+                title = best
+            elif best:   # all different: never just one of them, which another package may be named for
+                title = f"{names[0]} + {len(names) - 1} more"
         name = package_name(d)
-        out.append({"id": d.name, "title": name or title, "auto": title, "named": bool(name), "prs": [p.get("key") for p in data.get("prs", [])],
+        out.append({"id": d.name, "title": name or title, "auto": title, "named": bool(name), "prs": [p.get("key") for p in data.get("prs", [])], "branches": sum(p.get("kind") == "branch" for p in data.get("prs", [])),
                     "repos": len({p.get("repo") for p in data.get("prs", [])}), "stacks": len([c for c in (data.get("context") or {}).get("stacks") or [] if len(c) > 1]),
                     "path": str(d).replace(str(Path.home()), "~", 1),
                     "created": data.get("created", ""), "story": (d / "enrich.json").is_file(),

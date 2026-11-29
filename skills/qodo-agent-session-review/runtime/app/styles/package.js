@@ -251,6 +251,7 @@ const rSideOne = (k) => { const d = k && RDET[k];
     <ul class="rsd-f">${RAXES.map((k) => `<li><span class="rnp"><span class="rni">${fic(k)}</span>${AXN[k]}</span><i class="rsdot ${rtone(d.factors[k])}"></i><b>${esc(RW(d.factors[k]))}</b><p title="${esc(d.why[k])}">${md(d.why[k])}</p></li>`).join("")}</ul>`; };
 const rSideHtml = () => [""].concat(Object.keys(RDET)).map((k) => `<div class="rsd-st${k === rShown() ? " on" : ""}" data-rsd="${esc(k)}">${rSideOne(k)}</div>`).join("");   // every PR stacked in one cell: the panel is as tall as the tallest, so hovering never moves the page
 const rSide = () => document.querySelectorAll(".rside .rsd-st").forEach((x) => x.classList.toggle("on", x.dataset.rsd === rShown()));
+const RLEG = () => { const b = C.prs.filter((p) => p.kind === "branch").length; return !b ? "Pull requests" : b === C.prs.length ? "Local branches" : "Pull requests and branches"; };   // Merge risk's legend names what it lists
 function riskRadar() {   // each PR as a shape on three bare axes: its highest level per factor across its failure scenarios; a click in the legend shows one PR alone
   const cx = 150, cy = 110, r = 72, VB = [64, 4, 204, 168], TIP = 1.18;   // a tight frame: the triangle and its labels, little else
   const pt = (i, v) => { const a = -Math.PI / 2 + i * 2 * Math.PI / 3, rr = r * v / 3; return [cx + rr * Math.cos(a), cy + rr * Math.sin(a)]; };
@@ -276,7 +277,7 @@ function riskRadar() {   // each PR as a shape on three bare axes: its highest l
   const pills = ser.map((sc) => RAXES.map((k, i) => { const [x, y] = pt(i, val(sc.factors[k])); return `<span class="rvp rt-${sc.c}${sc.i === focus ? " on" : ""}" data-s="${esc(sc.i)}" style="${at(x, y)}"><i class="rsdot ${rtone(sc.factors[k])}"></i>${esc(RW(sc.factors[k]))}</span>`; }).join("")).join("");   // the level on each corner
   const labs = RAXES.map((k, i) => { const [x, y] = pt(i, 3 * TIP); return `<div class="rlab ${i === 0 ? "top" : "bot"}" style="${at(x, y)}"><span class="rnp"><span class="rni">${fic(k)}</span>${AXN[k]}</span></div>`; }).join("");
   const leg = ser.map((sc) => `<button class="rser rt-${sc.c}${sc.i === rIso() ? " foc" : ""}" data-rser="${esc(sc.i)}" aria-pressed="${sel.has(sc.i)}" title="${esc(sc.sub)}"><i class="rsw" aria-hidden="true"></i><span class="rsl"><b>${esc(sc.num)}</b><span class="rsr">${esc(sc.repo)}</span></span></button>`).join("");
-  return `<div class="rgraph side${focus ? " has-hi" : ""}"><div class="rleg" role="group" aria-label="Pull requests"><p class="rleg-h">Pull requests</p>${leg}</div>
+  return `<div class="rgraph side${focus ? " has-hi" : ""}"><div class="rleg" role="group" aria-label="${esc(RLEG())}"><p class="rleg-h">${esc(RLEG())}</p>${leg}</div>
     <div class="rchart"><svg class="radar" viewBox="${VB.join(" ")}" style="--ro:${cx - VB[0]}px ${cy - VB[1]}px" role="img" aria-label="Merge Risk factors per PR">${h}</svg>${pills}${labs}</div><aside class="rside pmside" aria-live="polite">${rSideHtml()}</aside></div>`;
 }
 function rApply() {   // the legend's PRs on the chart: the ones turned on, the one under the pointer in front with its levels
@@ -1154,7 +1155,7 @@ function pkCells(p) {   // one PR's merge, findings, CI and size, each a word wi
   const v = LIVE[p.key] || {}, m = v.merge_state, ch = p.checks || [], st = (c) => String(c.state || c.conclusion || "").toUpperCase();
   const bad = ch.filter((c) => CI_BAD.includes(st(c))).length, wait = ch.filter((c) => !CI_BAD.includes(st(c)) && !CI_OK.includes(st(c))).length, open = p.findings.filter(isOpen).length;
   const passed = ch.filter((c) => st(c) === "SUCCESS").length, skipped = ch.length - bad - wait - passed;   // neutral and skipped checks are not passes
-  const br = !!globalThis.isBr?.(p), nr = br && !globalThis.brReviewed?.(p), merge = br ? ["local", "Local"] : prState(p) === "merged" ? ["ok", "Merged"] : m === "DIRTY" ? ["bad", "Conflicts"] : m === "BEHIND" ? ["warn", "Behind its base"] : m === "BLOCKED" ? ["warn", "Blocked"] : m === "CLEAN" || m === "UNSTABLE" || m === "HAS_HOOKS" ? ["ok", "Ready"] : ["", "Unknown"];
+  const br = !!globalThis.isBr?.(p), nr = br && (globalThis.brCell?.(p) || !globalThis.brReviewed && ["bad", "Not reviewed yet"]), merge = br ? ["local", "Local"] : prState(p) === "merged" ? ["ok", "Merged"] : m === "DIRTY" ? ["bad", "Conflicts"] : m === "BEHIND" ? ["warn", "Behind its base"] : m === "BLOCKED" ? ["warn", "Blocked"] : m === "CLEAN" || m === "UNSTABLE" || m === "HAS_HOOKS" ? ["ok", "Ready"] : ["", "Unknown"];
   const ciUnknown = !br && productCiUnknown([p]);
   const ci = br ? ["local", "Local"] : ciUnknown ? ["", "Unknown"] : !ch.length ? ["", "No checks"] : bad ? ["bad", `${bad} of ${ch.length} failing`] : wait ? ["warn", `${wait} of ${ch.length} running`]
     : !passed ? ["", `${skipped} skipped`] : skipped ? ["ok", `${passed} passed, ${skipped} skipped`] : ["ok", `${passed}/${ch.length} passed`];
@@ -1177,7 +1178,7 @@ function pkTable(groups) {   // a repo per row, opening to a row per PR in merge
     const kids = open ? g.rows.map(([p, how]) => { const c = pkCells(p), s = prState(p);
       return `<tr class="pkt-c"><td><div class="pkt-n"><span class="pkt-ar" aria-hidden="true">↳</span><span class="pkst ${s}" title="${esc(c.br ? "Local branch" : STATE_NAME[s])}">${c.br && globalThis.brIcon?.() || `<svg viewBox="0 0 16 16" role="img" aria-label="${esc(STATE_NAME[s])}">${PRICON[s || "open"]}</svg>`}</span>
         <span><span class="pkt-t">${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener" title="Open on GitHub">${esc(strip(p.title))}</a>` : esc(strip(p.title))}${p.number == null && strip(p.title) === p.head ? "" : `<span class="num">${esc(p.number != null ? "#" + p.number : p.head)}</span>`}</span><em>${[how, p.author].filter(Boolean).map(esc).join(" · ")}</em></span></div></td>
-        <td>${pkDot(c.merge)}</td><td>${c.nr ? pkDot(["bad", "Not reviewed yet"]) : c.open ? pkDot(["warn", String(c.open)]) : c.qualityUnknown ? pkDot(['','Unknown']) : '<span class="pkd">None</span>'}</td><td>${pkDot(c.ci)}</td><td>${pkNum(c.add, c.del)}</td></tr>`; }).join("") : "";
+        <td>${pkDot(c.merge)}</td><td>${c.nr ? pkDot(c.nr) : c.open ? pkDot(["warn", String(c.open)]) : c.qualityUnknown ? pkDot(['','Unknown']) : '<span class="pkd">None</span>'}</td><td>${pkDot(c.ci)}</td><td>${pkNum(c.add, c.del)}</td></tr>`; }).join("") : "";
     return `<tbody>${repoRow}${kids}</tbody>`; }).join("");
   return `<div class="tscroll pkt-w"><table class="pkt-tab">${head}${body}</table></div>`;
 }
@@ -1227,7 +1228,8 @@ const FWD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"
 const prCount = () => { const n = prs().length; return S.pr === "all" ? "" : `${n} of ${C.prs.length} PR${C.prs.length === 1 ? "" : "s"}`; };
 const wpkMeta = (s) => {   // the package in counts: PRs, repos and stacks, no names
   const repos = s.repos ?? new Set(s.prs.map((k) => String(k).split(/[#@]/)[0])).size;
-  return [pl1(s.prs.length, "PR"), pl1(repos, "repo"), pl1(s.stacks || 0, "stack")].join(" · ");
+  const b = s.branches || 0, n = s.prs.length - b;   // branches counted apart ("1 PR · 1 local branch")
+  return [(n || !b) && pl1(n, "PR"), b && `${b} local branch${b === 1 ? "" : "es"}`, pl1(repos, "repo"), pl1(s.stacks || 0, "stack")].filter(Boolean).join(" · ");
 };
 function wpkMenu() {   // hovering the current package flies out its PR filter
   const local = WPKS.length === 1 && WPKS[0].local;

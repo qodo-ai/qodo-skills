@@ -230,7 +230,7 @@ const C = { session: '20261129-000000-abcd', prs: [P, Q] }, prs = () => C.prs;
         self.assertIn('Local review failed', html)
         self.assertIn('1 of 2 failed · 1 not run yet', html)
         self.assertIn('>Review failed<', html)   # a short status; the reason is on the title icon's hover
-        self.assertIn('1 failed · 1 to run', html)
+        self.assertIn('1 failed · 1 not reviewed yet', html)
         stale = stub.replace("prs: [P, Q] }", "prs: [{ ...P, local_review: { commit: 'old', at_head: false } }] }")
         self.assertEqual([h.count('data-brcopy') for h in run(stale, '[brTriage(), brVerdict(C.prs)]')], [1, 1])   # a review of an older commit: copy the prompt again
         ok = stub.replace("prs: [P, Q] }", "prs: [{ ...P, local_review: { commit: 'c', at_head: true } }] }")
@@ -362,6 +362,7 @@ const KIT = {{ served: false, host: {{ widget_data: {json.dumps(wd)} }} }}, C = 
             shutil_rm = [p.unlink() for p in store.glob('*.json')]
             qodo_local.add(good, cwd=str(self.repo), commit='0' * 40)   # reviewed an older commit
             self.assertEqual(branch_findings(e2, {}), [])   # an older commit's findings aren't counted as the branch tip's
+            self.assertEqual([f['title'] for f in e2['local_review']['older_findings']], ['Off by one'])   # but kept apart, to show as that commit's
         stale = widget_schema._local_review('pr.findings', e2)
         self.assertEqual(stale['state'], 'awaiting_local')   # a review of an older commit asks for a new one
         self.assertEqual(B.remote_repo('https://dev.azure.com/org/proj/_git/r'), ('dev.azure.com', 'org/proj/r'))   # as qodo names it
@@ -544,3 +545,74 @@ const KIT = {{ served: false, host: {{ widget_data: {json.dumps(wd)} }} }}, C = 
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class PrePrDisplayTests(unittest.TestCase):
+    """The Pre-PR e2e run's display bugs: Merge status counts, failure hovers, source chips, no-remote branches, wording."""
+    STUB = ('globalThis.document = { addEventListener() {}, head: { insertAdjacentHTML() {} }, body: {} }; globalThis.MutationObserver = class { observe() {} };'
+            'const pl = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`, esc = (s) => String(s), isOpen = (f) => !f.status, prOn = () => true, VDICON = { no: "", ok: "" }, vrBlocks = () => false;'
+            'const KIT = { host: { widget_data: WDATA }, openFindings: (c) => c.prs.flatMap((p) => (p.findings || []).filter(isOpen)) };')
+
+    def run_js(self, prs, wdata, expr):
+        from cockpit import styles
+        code = (f'const WDATA = {json.dumps(wdata)}, C = {{ prs: {json.dumps(prs)}, session: "s1" }}, prs = () => C.prs;' + self.STUB
+                + (styles.STYLES_DIR / 'widgetdata.js').read_text() + '\n' + (styles.STYLES_DIR / 'scope.js').read_text() + f'\nconsole.log(JSON.stringify({expr}))')
+        done = subprocess.run(['node', '-e', code], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return json.loads(done.stdout)
+
+    def test_when_one_branch_failed_and_another_has_findings_then_merge_status_counts_them(self):
+        ok = {'key': 'o/a@feat/a', 'kind': 'branch', 'repo': 'o/a', 'head': 'feat/a', 'local_review': {'commit': 'c', 'at_head': True}, 'findings': [{}, {}, {}]}
+        bad = {'key': 'o/b@feat/b', 'kind': 'branch', 'repo': 'o/b', 'head': 'feat/b', 'local_review': {'commit': 'c', 'failed': {'message': 'x'}}, 'findings': []}
+        html = self.run_js([ok, bad], None, 'brVerdict(C.prs)')
+        tile = html[html.index('Open findings'):html.index('Local reviews current')]
+        self.assertIn('>3<', tile)   # the findings that exist, not "—"
+        self.assertIn('1 failed', tile)   # and the branch still without a review
+
+    def test_when_a_branch_has_no_remote_then_the_page_says_it_needs_one_instead_of_the_prompt(self):
+        p = {'key': 'local/room@e2e/x', 'kind': 'branch', 'repo': 'local/room', 'head': 'e2e/x', 'local_review': {'commit': 'c', 'failed': {'message': 'could not determine the repository'}}, 'findings': []}
+        got = self.run_js([p], None, '[brTodo().length, brVerdict(C.prs).includes("Needs an origin remote"), brAction(), brTriage().includes("git remote add origin")]')
+        self.assertEqual(got, [0, True, '', True])
+
+    def test_when_a_local_review_failed_without_a_code_then_the_hover_says_its_message_and_the_full_branch(self):
+        msg = 'could not determine the repository - run inside a git repo with an `origin` remote, or pass --repo <repository>'
+        wd = {'widgets': {'triage': {'state': 'unavailable', 'fields': [{'field': 'pr.findings', 'pr': 'local/room@e2e/prepr-room-start', 'state': 'unavailable',
+                                                                       'attempts': [{'via': 'local', 'ok': False, 'error': msg}]}]}},
+              'fields': {'pr.findings': {'label': 'Findings', 'fill': [{'via': 'qodo'}]}}}
+        p = {'key': 'local/room@e2e/prepr-room-start', 'kind': 'branch', 'repo': 'local/room', 'head': 'e2e/prepr-room-start'}
+        text = self.run_js([p], wd, 'wdReason("triage").text')
+        self.assertEqual(text, f'the local Qodo review of room · e2e/prepr-room-start failed: {msg}')
+
+    def test_when_a_branch_review_supplied_its_findings_then_no_extra_local_source_chip_shows(self):
+        wd = {'widgets': {'merge': {'state': 'valid', 'fields': [{'field': 'pr.findings', 'pr': 'o/r@feat/x', 'state': 'valid', 'supplied_by': 'local', 'attempts': []}]}},
+              'fields': {'pr.findings': {'label': 'Findings', 'fill': [{'via': 'qodo'}]}}}
+        p = {'key': 'o/r@feat/x', 'kind': 'branch', 'repo': 'o/r', 'head': 'feat/x', 'local_review': {'commit': 'c', 'at_head': True}, 'findings': []}
+        self.assertEqual(self.run_js([p], wd, 'wdSrc("merge")'), '')   # the header's Local chip already says it
+
+    def test_when_a_review_is_out_of_date_then_its_findings_show_marked_with_their_commit(self):
+        p = {'key': 'o/r@feat/x', 'kind': 'branch', 'repo': 'o/r', 'head': 'feat/x', 'findings': [],
+             'local_review': {'commit': 'abc1234def', 'at_head': False, 'older_findings': [{'title': 'Off by one', 'path': 'a.py', 'line': 2}]}}
+        chip, triage, tile = self.run_js([p], None, '[brChips(C.prs[0]), brTriage(), brVerdict(C.prs)]')
+        self.assertIn('Out of date: 1 finding on abc1234', chip)
+        self.assertIn('On abc1234', triage); self.assertIn('Off by one', triage); self.assertIn('a.py:2', triage)
+        self.assertIn('1 out of date', tile)
+
+    def test_when_a_package_holds_branches_then_counts_and_names_say_branches(self):
+        from cockpit import server as srv, util as U2, view
+        a = {'key': 'o/a@feat/a', 'kind': 'branch', 'repo': 'o/a', 'head': 'feat/a', 'title': 'feat/a', 'additions': 1, 'deletions': 0}
+        b = {**a, 'key': 'o/b@feat/b', 'repo': 'o/b', 'head': 'feat/b', 'title': 'feat/b'}
+        pr = {'key': 'o/b#3', 'repo': 'o/b', 'number': 3, 'title': 'Add x', 'additions': 2, 'deletions': 1}
+        self.assertEqual(view.blurb_of({'prs': [a, b]}), '2 local branches in 2 repos · 2 changed lines')
+        self.assertEqual(view.blurb_of({'prs': [pr, a]}), '1 PR · 1 local branch in 2 repos · 4 changed lines')
+        with tempfile.TemporaryDirectory() as t:
+            base = Path(t) / 'sessions'
+            for n, ps in (('pkg-one', [a]), ('pkg-two', [a, b])):
+                (base / n).mkdir(parents=True); (base / n / 'review-data.json').write_text(json.dumps({'prs': ps, 'created': n}))
+            with mock.patch.object(srv, 'SESSIONS', base), mock.patch.object(U2, 'HOME', Path(t)):
+                got = {s['id']: s for s in srv.list_sessions()}
+        self.assertEqual((got['pkg-one']['title'], got['pkg-two']['title']), ('feat/a', 'feat/a + 1 more'))   # two packages never share a name
+        self.assertEqual(got['pkg-two']['branches'], 2)
+        from cockpit import styles
+        js = (styles.STYLES_DIR / 'package.js').read_text()
+        self.assertIn('`${b} local branch${b === 1 ? "" : "es"}`, pl1(repos, "repo")', js)   # the switcher
+        self.assertIn('"Local branches"', js[js.index('const RLEG'):])   # Merge risk's legend

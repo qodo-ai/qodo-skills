@@ -186,10 +186,12 @@ def title_of(data: dict) -> str:
 def blurb_of(data: dict) -> str:
     prs = data.get("prs", [])
     repos = sorted({p["repo"] for p in prs})
-    n = len(prs)
+    b = sum(p.get("kind") == "branch" for p in prs)
+    n = len(prs) - b
     lines = sum(p.get("additions", 0) + p.get("deletions", 0) for p in prs)
     where = repos[0] if len(repos) == 1 else f"{len(repos)} repos"
-    return f"{n} PR{'s' if n != 1 else ''} in {where} · {lines:,} changed lines"
+    what = " · ".join(x for x in ((n or not b) and f"{n} PR{'s' if n != 1 else ''}", b and f"{b} local branch{'es' if b != 1 else ''}") if x)
+    return f"{what} in {where} · {lines:,} changed lines"
 
 
 def _prefs(sdir: Path) -> dict:
