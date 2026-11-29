@@ -140,11 +140,35 @@ class ReapplyTests(unittest.TestCase):
         self.assertIn('raise ValueError("Invalid rollback; saved review unchanged: "', source)   # a fresh enrich still rejects it
         self.assertEqual(source.count('if enabled() and w and not reapply:'), 2)
 
+    def test_when_every_pr_a_rollback_step_undoes_is_dropped_then_the_step_and_its_covers_are_left_out(self):
+        from cockpit.rollback import normalize
+        plan, w = normalize({'steps': [{'text': 'Revert', 'prs': ['o/a#9'], 'covers': ['infra/**']}, {'text': 'Keep', 'prs': ['o/a#1']}]}, {'o/a#1'})
+        self.assertEqual([s['text'] for s in plan['steps']], ['Keep'])
+        self.assertIn('left out', w[0])
+
+    def test_when_a_refresh_drops_an_enriched_pr_then_it_warns(self):
+        from cockpit import enrich
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(enrich, 'session_config', return_value={'memory': {k: f'{d}/{k}' for k in ('okf', 'prefs', 'repo')}}):
+            (Path(d) / 'review-data.json').write_text(json.dumps({'prs': [{'key': 'o/a#1', 'repo': 'o/a', 'number': 1, 'files': []}], 'okf': {}}))
+            w = enrich._enrich(Path(d), {'prs': {'o/b#2': {'summary': 'gone'}}}, 'agent', reapply=True)['warnings']
+        self.assertTrue(any('o/b#2 is no longer in the package' in x for x in w))
+
 
 class RescopeTests(unittest.TestCase):
     def test_when_into_spells_the_repo_in_another_case_then_saved_finding_ids_carry_over(self):
         from cockpit import managed_work as mw
-        old = {'prs': [{'repo': 'o/a', 'number': 1, 'key': 'K1', 'identity': {'repo': 'o/a', 'provider_host': 'github.com'}, 'agent_finding_ids': {'f:0': 'F1'}}],
+        built = self.rescope('github', 'O/A#1')
+        self.assertEqual(built[0]['key'], 'K1')
+        self.assertEqual(built[0]['agent_finding_ids'], {'f:0': 'F1'})
+
+    def test_when_another_provider_spells_the_repo_in_another_case_then_it_is_a_different_repo(self):
+        built = self.rescope('gitlab', 'O/A#1')
+        self.assertEqual(built[0]['key'], 'new')
+        self.assertNotIn('agent_finding_ids', built[0])
+
+    def rescope(self, provider, ref):
+        from cockpit import managed_work as mw
+        old = {'prs': [{'repo': 'o/a', 'number': 1, 'key': 'K1', 'identity': {'repo': 'o/a', 'provider': provider, 'provider_host': 'h'}, 'agent_finding_ids': {'f:0': 'F1'}}],
                'collection': {'requested_refs': ['o/a#1'], 'collected_refs': ['o/a#1']}}
         client, built = mock.Mock(), []
         client.change.return_value = {'repo': 'O/A', 'number': 1, 'key': 'new'}
@@ -154,9 +178,8 @@ class RescopeTests(unittest.TestCase):
                 mock.patch.object(c, 'build', side_effect=build), mock.patch.object(c, '_events', return_value=[]):
             (Path(d) / 'review-data.json').write_text('{}')
             with self.assertRaises(RuntimeError):
-                mw._refresh(Path(d), old, {}, refs=['O/A#1'])
-        self.assertEqual(built[0]['key'], 'K1')
-        self.assertEqual(built[0]['agent_finding_ids'], {'f:0': 'F1'})
+                mw._refresh(Path(d), old, {}, refs=[ref])
+        return built
 
 
 if __name__ == '__main__':
