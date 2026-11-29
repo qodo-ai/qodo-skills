@@ -34,3 +34,20 @@ qodo-agent-session-review explicitly if another installed skill owns that name.
 Generation/resource retention is tested for advertised hosts; real browser/process lifetime
 acceptance must be reported per host. Optional Ask Qodo requires an already available supported
 host adapter; never silently install or launch another coding agent during setup.
+
+## Offer reminder per host
+
+The skill's description is the trigger on every host. Where the package can ship a hook,
+`scripts/offer_hook.py` also reminds the agent after a PR opens or a push reaches an open
+GitHub PR (and, at the end of the turn, if the question was never asked). It never starts the
+review; `QODO_AGENT_SESSION_REVIEW_OFFER=off` silences it.
+
+| Host | Offer reminder |
+|---|---|
+| Claude Code plugin | `hooks/hooks.json`, loaded with the plugin: `PostToolUse` on Bash, `Stop`, and `UserPromptSubmit` (so a push made before the turn began never counts). |
+| Codex plugin | The same `hooks/hooks.json`, listed in `.codex-plugin/plugin.json`. Codex skips plugin hooks until the user reviews and trusts them in `/hooks`; tell the user, never bypass trust. |
+| Kiro Power, Antigravity plugin, skills-only installs | Description only. These packages ship no hooks. |
+
+Hook commands run in the host's shell (Git Bash on Windows) with the first of `python3`, `python` or
+`py` that is Python 3.9 or newer, so a Windows install with only `python` works; with none, they do
+nothing.

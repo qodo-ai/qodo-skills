@@ -18,3 +18,20 @@ export function parseSkillFrontmatter(text) {
   }
   return result;
 }
+
+/**
+ * Reads a one-line YAML scalar the way a host's YAML loader does. A plain scalar ends at ` #`
+ * (a comment) and rejects `: `, so `value` can be shorter than the text or `error` set.
+ */
+export function readYamlScalar(raw) {
+  const text = raw.trim();
+  if (text.startsWith('"')) {
+    try { return { value: JSON.parse(text) }; } catch { return { error: 'invalid double-quoted scalar' }; }
+  }
+  const single = text.match(/^'((?:[^']|'')*)'$/);
+  if (single) return { value: single[1].replace(/''/g, "'") };
+  if (/^[,[\]{}#&*!|>'"%@`]|^[-?:](\s|$)/.test(text)) return { error: 'plain scalar starts with a YAML indicator' };
+  const value = text.split(/\s#/)[0].trimEnd();
+  if (/:(\s|$)/.test(value)) return { error: 'plain scalar contains ": "' };
+  return { value };
+}
