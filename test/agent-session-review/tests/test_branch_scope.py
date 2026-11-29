@@ -380,9 +380,14 @@ const KIT = {{ served: false, host: {{ widget_data: {json.dumps(wd)} }} }}, C = 
         ident = {'repo': 'o/r', 'provider': 'github'}
         with mock.patch('cockpit.adapters.managed.Client') as client:
             client.return_value.read.return_value = {'pull_requests': [{'number': i, 'head_branch': 'other'} for i in range(B.LIST_CAP)]}
-            self.assertIsNone(B.open_pr({**e, 'identity': ident}))   # a full page can't prove the branch's PR is absent or unique
-            client.return_value.read.return_value = {'pull_requests': [{'number': 7, 'head_branch': 'feat/x'}], 'next_page_token': 't'}
-            self.assertIsNone(B.open_pr({**e, 'identity': ident}))
+            with self.assertRaises(B.PrLookupError):
+                B.open_pr({**e, 'identity': ident})   # a full page can't prove the branch has no PR: unknown, said so
+            for more in ({'has_more': True}, {'total_count': 250}, {'next_page_token': 't'}):
+                client.return_value.read.return_value = {'pull_requests': [{'number': 1, 'head_branch': 'other'}], **more}
+                with self.assertRaises(B.PrLookupError):
+                    B.open_pr({**e, 'identity': ident})
+            client.return_value.read.return_value = {'pull_requests': [{'number': 7, 'head_branch': 'feat/x'}] + [{'number': i, 'head_branch': 'other'} for i in range(10, 10 + B.LIST_CAP)]}
+            self.assertEqual(B.open_pr({**e, 'identity': ident})['number'], 7)   # a match in a capped list is used; pr_relation then checks it
         old = {'collection': {'requested_branches': [e['spec']]}, 'prs': [{**e, 'key': 'o/r@feat/x'}]}
         with mock.patch.object(B, 'open_pr', return_value={'number': 7, 'head_branch': 'feat/x'}):   # a list row without html_url
             self.assertEqual(M._branches(old, [], [], False)[1], ['o/r#7'])
@@ -675,3 +680,17 @@ class PrePrReviewRoundSevenTests(unittest.TestCase):
         part = ev[ev.index('const evCommitsUrl'):ev.index('\n', ev.index('const evCommitsUrl'))]
         done = subprocess.run(['node', '-e', part + '\nconsole.log(JSON.stringify([evCommitsUrl({ kind: "branch", url: "https://github.com/o/r/tree/feat/x" }), evCommitsUrl({ url: "https://github.com/o/r/pull/7" }), evCommitsUrl({ kind: "branch" })]))'], capture_output=True, text=True)
         self.assertEqual(json.loads(done.stdout or 'null'), ['https://github.com/o/r/commits/feat/x', 'https://github.com/o/r/pull/7/commits', '#'], done.stderr)
+
+
+    def test_when_a_changed_file_has_a_space_in_its_name_then_it_keeps_its_hunks(self):
+        with tempfile.TemporaryDirectory() as t:
+            repo = Path(t)
+            for cmd in (['init', '-q', '-b', 'main'], ['config', 'user.email', 't@e'], ['config', 'user.name', 'T']):
+                subprocess.run(['git', '-C', t, *cmd], check=True)
+            (repo / 'base').write_text('1'); subprocess.run(['git', '-C', t, 'add', '.'], check=True); subprocess.run(['git', '-C', t, 'commit', '-qm', 'a'], check=True)
+            base = subprocess.run(['git', '-C', t, 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
+            (repo / 'a b.txt').write_text('x\ny\n'); (repo / 'tab\tq.txt').write_text('z\n')
+            subprocess.run(['git', '-C', t, 'add', '.'], check=True); subprocess.run(['git', '-C', t, 'commit', '-qm', 'b'], check=True)
+            files = {f['path']: f for f in B._files(t, base, 'HEAD')}
+        self.assertTrue(files['a b.txt']['hunks'])   # git doesn't quote a space in its diff header, so the header still matches
+        self.assertTrue(files['tab\tq.txt']['hunks'])   # a tab it does quote, as _gq does

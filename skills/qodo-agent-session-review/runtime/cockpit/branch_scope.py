@@ -323,6 +323,7 @@ def open_pr(pr: dict) -> dict | None:
     if not ident:
         return None
     from .adapters.managed import Client
+    capped = False
     for base in dict.fromkeys([pr.get("base"), None]):
         try:
             got = Client().read("codebase", "list-prs", repo=ident.get("repository_url") or pr["repo"], state="open",
@@ -330,9 +331,12 @@ def open_pr(pr: dict) -> dict | None:
         except Exception as e:
             raise PrLookupError(str(e).splitlines()[0][:200] if str(e) else type(e).__name__) from e
         rows = got.get("pull_requests") or []
-        if len(rows) >= LIST_CAP or got.get("truncated") or got.get("next_page_token") or got.get("next_cursor"):
-            continue   # a capped list can't show the branch's PR is absent or unique
+        total = got.get("total_count")
+        capped = capped or len(rows) >= LIST_CAP or bool(got.get("truncated") or got.get("has_more") or got.get("next_page_token")
+                                                         or got.get("next_cursor")) or (isinstance(total, int) and total > len(rows))
         hits = [r for r in rows if r.get("head_branch") == pr.get("head") and r.get("number")]
-        if hits:
+        if hits:   # one match: refresh still checks it holds the branch's commits (pr_relation), so a fork's can't take its place
             return hits[0] if len(hits) == 1 else None
+    if capped:   # more open PRs than the list returns: the branch's PR may be among them
+        raise PrLookupError(f"the open-PR list stopped at {LIST_CAP}, so a PR for this branch may not be listed")
     return None
