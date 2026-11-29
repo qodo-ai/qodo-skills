@@ -413,6 +413,26 @@ const KIT = {{ served: false, host: {{ widget_data: {json.dumps(wd)} }} }}, C = 
             self.assertEqual([p['key'] for p in built[0]], ['o/r@feat/x'])
             self.assertEqual(built[0][0].get('promoted_from'), 'o/r@feat/x')   # now the PR, under the branch's key
 
+    def test_when_the_package_asked_for_the_pr_and_the_branch_then_refresh_keeps_both_until_the_pr_covers_it(self):
+        spec = {'checkout': str(self.repo), 'branch': 'feat/x'}
+        opened = B.collect(spec, resolve=False)['head_sha']
+        git(self.repo, 'commit', '-qam', 'more, not pushed yet')
+        sdir = self.root / 'sessions' / '20261129-000000-abcd'; sdir.mkdir(parents=True)
+        url = 'https://github.com/o/r/pull/7'
+        pr7 = {'key': 'o/r#7', 'repo': 'o/r', 'number': 7, 'head_sha': opened, 'url': url}
+        old = {'collection': {'requested_branches': [spec], 'requested_refs': [url]},
+               'prs': [{**B.collect(spec, resolve=False), 'key': 'o/r@feat/x'}]}
+        (sdir / 'review-data.json').write_text(json.dumps(old))
+        built = []
+        with mock.patch.object(B, 'open_pr', return_value={'number': 7, 'head_branch': 'feat/x', 'html_url': url}), \
+             mock.patch.object(M, 'Client') as client, mock.patch.object(M, 'validate_identities'), \
+             mock.patch('cockpit.collect.build', side_effect=lambda prs, cfg, **k: built.append((prs, k['collection_meta']))):
+            client.return_value.change.return_value = dict(pr7)
+            M._refresh(sdir, old, {})
+        prs, meta = built[0]
+        self.assertEqual(sorted((p['key'], p.get('kind')) for p in prs), [('o/r#7', None), ('o/r@feat/x', 'branch')])   # the asked-for PR stays, under its own key
+        self.assertIn(url, meta['requested_refs'])
+
     def test_when_the_budget_cuts_prs_short_then_branches_dont_count_as_collected_refs(self):
         from cockpit.adapters.managed import BudgetExceeded
         spec = {'checkout': str(self.repo)}

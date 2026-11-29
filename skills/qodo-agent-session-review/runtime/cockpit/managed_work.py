@@ -129,7 +129,7 @@ def _branches(old, requested, branches, scoped, default=None):
                 keys[ref] = (before or entry)['key']
                 if (before or entry).get('identity'):
                     ids[ref] = (before or entry)['identity']
-            origin[ref] = {**entry, 'key': (before or entry)['key']}   # kept if the PR turns out not to be this branch's work
+            origin[ref] = ({**entry, 'key': (before or entry)['key']}, same is not None)   # kept if the PR isn't this branch's work; and was the PR asked for itself
             continue
         if before:
             entry['key'] = before['key']
@@ -166,16 +166,23 @@ def _refresh(sdir, old, cfg, refs=None, default_repo=None, branches=None):
         pr = client.change(repo, number, host, identity=previous.get('identity') or promoted_ids.get(ref))
         if pr.get('collection_error'):   # neither Qodo nor GitHub could read it: keep the saved snapshot rather than replace it with nothing
             raise ReadError(pr['collection_error'])
+        own = False   # a PR the package asked for itself keeps its own key when the branch stays beside it
         if ref in origin:
             from .branch_scope import pr_relation
-            rel = pr_relation(origin[ref], pr.get('head_sha'))
+            entry, asked = origin[ref]
+            rel = pr_relation(entry, pr.get('head_sha'))
             if rel != 'covers':   # behind: unpushed local commits stay in the review; None: a fork's same-named branch, say
-                local.append(origin[ref]); skipped.add(ref)
-                gone.append(f"{origin[ref]['key']}: " + (f"has local commits {ref} doesn't have yet; kept as the local branch until they're pushed"
-                                                       if rel == 'behind' else f"{ref} isn't this branch's work; kept as the local branch"))
-                continue
-            pr['promoted_from'] = origin[ref]['key']
-        pr['key'] = kept_keys.get(ref) or previous.get('key') or pr['key']
+                local.append(entry)
+                gone.append(f"{entry['key']}: " + (f"has local commits {ref} doesn't have yet; kept as the local branch until they're pushed"
+                                                   if rel == 'behind' else f"{ref} isn't this branch's work; kept as the local branch")
+                            + (f", and {ref} stays as asked" if asked else ""))
+                if not asked:   # added only to promote the branch: dropped again
+                    skipped.add(ref)
+                    continue
+                own = True
+            else:
+                pr['promoted_from'] = entry['key']
+        pr['key'] = (None if own else kept_keys.get(ref)) or previous.get('key') or pr['key']
         if previous.get('agent_finding_ids') or any(f.get('source') == 'agent' for f in previous.get('findings', [])):
             from .agent_findings import remembered
             pr['agent_finding_ids'] = remembered(previous)
