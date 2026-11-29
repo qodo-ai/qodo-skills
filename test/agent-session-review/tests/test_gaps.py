@@ -31,7 +31,7 @@ class GapsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             rows = gaps(session(tmp, {'prs': PRS}))
         names = [r['widget'] for r in rows]
-        for w in ('Product summary', 'Primary behaviors', 'Human decisions', 'Contract changes', 'System', 'Qodo risk assessment',
+        for w in ('Product summary', 'Primary behaviors', 'Human decisions', 'Contract changes', 'System', 'Qodo risk assessment (o/a#1)',
                   'Execution paths', 'Code changes', 'Agent decisions (o/a#1)', 'Guided reading (o/b#2)', 'Findings review (o/b#2)'):
             self.assertIn(w, names)
         self.assertTrue(next(r for r in rows if r['widget'] == 'Product assets')['optional'])   # only if the sources have links

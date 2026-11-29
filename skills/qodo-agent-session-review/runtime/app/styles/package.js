@@ -392,7 +392,7 @@ function bRisk() {   // Merge Risk on top, then Quality, then plan alignment: Hu
   const help = riskHelp();
   const levels = S.rhelp && RK.meanings ? `<div class="rlevels" role="note">${["low", "medium", "high", "unknown"].map((l) => `<p><b class="rlvl ${rtone(l)}">${esc(RW(l))}</b> ${esc(RK.meanings[l])}.</p>`).join("")}<p class="muted">The level comes from the riskiest scenario, through two fixed tables (How it was decided, below).</p></div>` : "";
   const head = (SECS && !range && !none ? "" : `<div class="ih chead"><b class="rtitle"><span class="rtname">Merge Risk </span>${SECS ? "" : rchip(RK.level) + help}${range}${none}</b></div>`) + levels
-    + riskHeadline();
+    + riskHeadline() + rkSrc();
   return `<section class="card impact risk">${head}${riskAssess()}<div class="rwide">${riskRadar()}<p class="muted rnote">The chart shows each factor's highest level across the scenarios. It's a picture; the two tables in How it was decided decide.</p></div>${riskFolds()}</section>`;
 }
 /* Merge Risk as five widgets: the assessment with its chart, one per factor, then Go deeper */
@@ -403,7 +403,7 @@ const rCard = (h) => h ? `<section class="card impact risk">${h}</section>` : ""
 function bRiskSum() {   // what would go wrong across the top, then the level's range and the chart of each factor's highest level
   if (!rOn()) return bRisk();
   const range = RK.range ? `<p class="muted">Could be ${esc(RW(RK.range[0]))}–${esc(RW(RK.range[1]))}.</p>` : "";
-  return rCard((RK.headline ? `<div class="rtop">${riskHeadline(true)}</div>` : "") + range + `<div class="rwide">${riskRadar()}</div>`);
+  return rCard((RK.headline ? `<div class="rtop">${riskHeadline(true)}</div>` : "") + range + rkSrc() + `<div class="rwide">${riskRadar()}</div>`);
 }
 const bRiskText = () => (rOn() && RK.headline ? rCard(riskHeadline(true)) : "");   // what would go wrong, in a widget of its own
 const bRiskAxis = (w) => rOn() ? rCard(riskAxis(RFX[w])) : "";
@@ -2415,7 +2415,7 @@ function bVerdict() {   // the bottom line: does the package meet every merge th
   const sev = ["high", "medium", "low"].map((k) => [k, fs.filter((f) => vrSev(f) === k).length]).filter(([, n]) => n), offT = ` title="Not a merge threshold: change it in Customize › Verdict settings"`;
   return `<div class="vd ${st[0]}"><div class="vd-st"${why.length ? ` title="${esc(why.join(" · "))}"` : ""}><svg viewBox="0 0 24 24" aria-hidden="true">${VDICON[st[0]]}</svg><div><b>${st[1]}</b><span>${esc(st[2])}</span></div></div>
     <div class="vd-t${VR.sev.length ? "" : " off"}"${VR.sev.length ? "" : offT}><span class="vd-k">Open findings</span><b class="vd-n${bf.length ? " block" : " none"}">${fs.length}${vdOf(KIT.allFindings({ ...C, prs: ps }).length)}</b>
-      <span class="vd-sev">${fdKnown ? "" : `<span class="vd-s">coverage unknown</span>`}${sev.length ? sev.map(([k, n]) => `<span class="vd-s ${k}${VR.sev.length && !VR.sev.includes(k) ? " off" : ""}">${n} ${k}</span>`).join("") : `<span class="vd-s none">none open</span>`}</span></div>
+      <span class="vd-sev">${fdKnown ? "" : vdStale(ps)}${sev.length ? sev.map(([k, n]) => `<span class="vd-s ${k}${VR.sev.length && !VR.sev.includes(k) ? " off" : ""}">${n} ${k}</span>`).join("") : `<span class="vd-s none">none open</span>`}</span></div>
     ${vdPrs("PRs failing CI", ci, ciKnown, ps.length, "high", "/checks", !VR.ci, P)}
     ${vdPrs("PRs with merge conflicts", cf, cfKnown, ps.length, "high", "", !VR.conflicts)}
     ${vdPrs("PRs awaiting human review", aw, rvKnown, ps.length, "medium", "", !VR.review, P)}

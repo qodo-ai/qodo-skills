@@ -179,16 +179,18 @@ def main(argv=None):
         if not a.collect_only:
             serve(sdir, a.port, not a.no_open, a.style)
     elif a.cmd == "gaps":
-        from .gaps import gaps
-        rows = gaps(_session_dir(a.session))
+        from .gaps import gaps, unavailable
+        sd = _session_dir(a.session)
+        rows, missing = gaps(sd), unavailable(sd)
         if a.json:
-            print(json.dumps(rows, indent=2, ensure_ascii=False))
-        elif not rows:
-            print("Every widget in the default layout has content.")
+            print(json.dumps(rows + missing, indent=2, ensure_ascii=False))
         else:
-            for r in rows:
-                print(f"{r['page']} › {r['widget']}{' (if the sources have it)' if r['optional'] else ''}: {r['write']}  [{r['via']}]")
-        sys.exit(1 if any(not r["optional"] for r in rows) else 0)
+            print("Every widget in the default layout has content." if not rows else "\n".join(
+                f"{r['page']} › {r['widget']}{' (if the sources have it)' if r['optional'] else ''}: {r['write']}  [{r['via']}]" for r in rows))
+            for r in missing:   # not the agent's to write: each read step tried, and why it failed
+                why = "; ".join(f"{x.get('via')}: {x.get('error')}" for x in r["attempts"] if not x.get("ok")) or "not recorded; refresh the session"
+                print(f"Unavailable: {r['page']} › {r['widget']}: {why}")
+        sys.exit(1 if any(r["blocking"] for r in rows) else 0)
     elif a.cmd == "packages":
         from .server import list_sessions
         print(json.dumps([{k: s[k] for k in ("id", "title", "prs", "created")} for s in list_sessions() if not (s["demo"] or s["dummy"])], indent=2, ensure_ascii=False))
@@ -223,7 +225,14 @@ def main(argv=None):
         f = Path(a.file)
         if not f.exists() and (HOME / f).exists():   # sessions/<id>/enrich.json, written in the data home
             f = HOME / f
-        print(json.dumps(enrich(_session_dir(a.session), json.load(open(f))), indent=2))
+        try:
+            payload = json.load(open(f))
+        except ValueError as e:
+            sys.exit(f"enrich: {f} is not valid JSON ({e}); nothing was saved")
+        try:
+            print(json.dumps(enrich(_session_dir(a.session), payload), indent=2))
+        except ValueError as e:   # a rejected section (agent findings; in product mode also decisions, rollback): its message, not a traceback
+            sys.exit(f"enrich: {e}")
     elif a.cmd == "reviewers":
         from .reviewers import suggest, basis
         from .session_writer import session_writer
@@ -367,4 +376,8 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    main()
+    from .adapters.managed import PermissionDenied, ReadError
+    try:
+        main()
+    except (ReadError, PermissionDenied) as e:   # a read Qodo and its fallbacks couldn't make: the reason, not a traceback
+        sys.exit(f"cockpit: {e}")
