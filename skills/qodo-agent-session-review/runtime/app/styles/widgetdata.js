@@ -63,7 +63,7 @@ function wdReason(b) {   // the most important reason a widget's data isn't comp
   rs = bad.filter((r) => r.state === "unrecorded" || (r.fallback_of && r.fallback_of.state === "unrecorded")); if (rs.length) return { text: `this package was collected before the ${wdLabels(rs)} ${new Set(rs.map((r) => r.field)).size > 1 ? "were" : "was"} recorded` };   // the verb counts the names, not the PRs
   return { text: `the coding agent hasn't written the ${wdLabels(bad)} yet` };
 }
-/* the error's one action: a slot another part fills, e.g. WDACT.local = { label: "Run local reviews", run: () => Promise } (the local-review request) */
+/* the error's one action: a slot another part fills, e.g. WDACT.local = { label: "Copy prompt", run: (button) => Promise, once: false } (once: false stays clickable) */
 const WDACT = {}, WDDONE = {};
 const wdActHtml = (k) => WDDONE[k] && WDACT[k] ? `<button type="button" class="btn sm" disabled title="Queued for the agent, will run on its next turn">${esc(WDACT[k].label)} <span class="chip act-st">Queued</span></button>`   // a state on the button, as Finding review's (scope.js), never a sentence
   : WDACT[k] ? `<button type="button" class="btn sm" data-wdact="${k}">${esc(WDACT[k].label)}</button>` : "";
@@ -114,7 +114,7 @@ document.addEventListener("click", (e) => { const t = e.target.closest ? e.targe
   const bell = document.getElementById("wdn"), m = bell && bell.querySelector(".wdn-m"), bb = t.closest(".wdn-b");
   if (bb) return wdBell(true);   // a click opens it too (hover or focus usually has already)
   const a = t.closest("[data-wdact]"); if (a) { const k = a.dataset.wdact, A = WDACT[k]; if (!A) return; a.disabled = true;
-    return Promise.resolve(A.run()).then(() => { WDDONE[k] = true; document.querySelectorAll(`[data-wdact="${k}"]`).forEach((x) => { x.outerHTML = wdActHtml(k); }); document.querySelectorAll(".wd-tipw").forEach((x) => x.remove()); wdDecorate(); },
+    return Promise.resolve(A.run(a)).then(() => { if (A.once === false) { a.disabled = false; return; } WDDONE[k] = true; document.querySelectorAll(`[data-wdact="${k}"]`).forEach((x) => { x.outerHTML = wdActHtml(k); }); document.querySelectorAll(".wd-tipw").forEach((x) => x.remove()); wdDecorate(); },
       (err) => { a.disabled = false; toast(`Couldn't queue it: ${(err && err.message) || err}`); }); }
   const go = t.closest("[data-wdgo]");
   if (go) { e.preventDefault(); m.hidden = true; const b = go.dataset.wdgo, pg = go.dataset.wdpg;   // open its page, then go to the widget as the nav's sub-menu does: unfold, scroll
