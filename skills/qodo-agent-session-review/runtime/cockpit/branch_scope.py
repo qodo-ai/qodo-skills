@@ -312,6 +312,23 @@ def pr_relation(pr: dict, sha: str | None) -> str | None:
     return "behind" if _is_ancestor(co, sha, head) else None
 
 
+def _covering(pr: dict, hits: list[dict], ident: dict) -> dict:
+    """Of several open PRs named for this branch, the one whose head holds every local commit; PrLookupError when
+    none or more than one does (the branch stays, and refresh says why)."""
+    from .adapters.managed import Client
+    ok = []
+    for r in hits:
+        try:
+            sha = r.get("head_sha") or (Client().change(pr["repo"], r["number"], ident.get("provider_host"), identity=ident) or {}).get("head_sha")
+        except Exception as e:
+            raise PrLookupError(f"couldn't read PR #{r['number']}: {str(e).splitlines()[0][:160] if str(e) else type(e).__name__}") from e
+        if pr_relation(pr, sha) == "covers":
+            ok.append(r)
+    if len(ok) == 1:
+        return ok[0]
+    raise PrLookupError(f"{len(hits)} open PRs use this branch's name and {len(ok) or 'none'} of them hold its commits")
+
+
 class PrLookupError(Exception):
     """Qodo couldn't list the repository's open PRs: whether the branch has one is unknown, not "no"."""
 
@@ -323,6 +340,7 @@ def open_pr(pr: dict) -> dict | None:
     if not ident:
         return None
     from .adapters.managed import Client
+    from .managed_work import cut_short
     capped = False
     for base in dict.fromkeys([pr.get("base"), None]):
         try:
@@ -331,12 +349,12 @@ def open_pr(pr: dict) -> dict | None:
         except Exception as e:
             raise PrLookupError(str(e).splitlines()[0][:200] if str(e) else type(e).__name__) from e
         rows = got.get("pull_requests") or []
-        total = got.get("total_count")
-        capped = capped or len(rows) >= LIST_CAP or bool(got.get("truncated") or got.get("has_more") or got.get("next_page_token")
-                                                         or got.get("next_cursor")) or (isinstance(total, int) and total > len(rows))
+        capped = capped or cut_short(got, rows, LIST_CAP)   # its cap, a next page, or Qodo's truncation marker
         hits = [r for r in rows if r.get("head_branch") == pr.get("head") and r.get("number")]
-        if hits:   # one match: refresh still checks it holds the branch's commits (pr_relation), so a fork's can't take its place
-            return hits[0] if len(hits) == 1 else None
+        if len(hits) == 1:   # refresh still checks it holds the branch's commits (pr_relation), so a fork's can't take its place
+            return hits[0]
+        if hits:   # several share the name (a fork's, say): the one whose head holds the branch tip
+            return _covering(pr, hits, ident)
     if capped:   # more open PRs than the list returns: the branch's PR may be among them
         raise PrLookupError(f"the open-PR list stopped at {LIST_CAP}, so a PR for this branch may not be listed")
     return None

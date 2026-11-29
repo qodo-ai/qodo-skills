@@ -665,6 +665,31 @@ class PrePrReviewRoundSevenTests(unittest.TestCase):
             with self.assertRaises(B.PrLookupError):
                 B.open_pr(e)   # unknown, not "no PR"
 
+    def test_when_qodo_marks_the_pr_list_truncated_then_the_lookup_is_inconclusive(self):
+        e = {'identity': {'repo': 'o/r'}, 'repo': 'o/r', 'head': 'feat/x', 'base': 'main'}
+        with mock.patch('cockpit.adapters.managed.Client') as client:
+            for got in ({'qar_operation_result_truncated': True},   # the marker alone
+                        {'pull_requests': [{'number': 1, 'head_branch': 'other'}], 'qar_operation_result_truncated': True}):   # with a short list
+                client.return_value.read.return_value = got
+                with self.assertRaises(B.PrLookupError):
+                    B.open_pr(e)   # warned, not taken as "no PR"
+
+    def test_when_a_fork_pr_shares_the_branch_name_then_the_one_holding_its_commits_is_chosen(self):
+        e = {'identity': {'repo': 'o/r', 'provider_host': 'github.com'}, 'repo': 'o/r', 'head': 'feat/x', 'base': 'main'}
+        rows = {'pull_requests': [{'number': 7, 'head_branch': 'feat/x'}, {'number': 8, 'head_branch': 'feat/x'}]}   # own repo's, a fork's
+        heads = {7: 'own', 8: 'fork'}
+        with mock.patch('cockpit.adapters.managed.Client') as client, \
+             mock.patch.object(B, 'pr_relation', side_effect=lambda pr, sha: 'covers' if sha == 'own' else None):
+            client.return_value.read.return_value = rows
+            client.return_value.change.side_effect = lambda repo, n, host=None, identity=None: {'head_sha': heads[n]}
+            self.assertEqual(B.open_pr(e)['number'], 7)
+            heads[8] = 'own'   # both hold the commits: can't tell, so the branch stays and refresh says why
+            with self.assertRaises(B.PrLookupError):
+                B.open_pr(e)
+            heads.update({7: 'fork', 8: 'fork'})   # neither does
+            with self.assertRaisesRegex(B.PrLookupError, 'none of them hold'):
+                B.open_pr(e)
+
     def test_when_the_pr_lookup_fails_then_refresh_says_so_and_keeps_the_branch(self):
         with tempfile.TemporaryDirectory() as t:
             repo = Path(t) / 'r'; repo.mkdir()
