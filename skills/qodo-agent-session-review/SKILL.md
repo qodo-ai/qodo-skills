@@ -10,9 +10,7 @@ metadata:
   package: "qodo-agent-session-review"
   distribution: "skills-sh"
 arguments:
-  - name: autoopen
-    description: Optional shorthand for opening the session review at the next trigger without asking. An explicit request to open it also skips the question.
-    optional: true
+  - autoopen
 ---
 
 # Agent Session Review
@@ -55,8 +53,10 @@ as one question, not two.
   **Nothing is pre-selected.**
 - Nothing launches, no server starts and no browser opens before the user says yes.
 - Ask at most once per trigger. After "not now", don't ask again for the same change; ask at the
-  next distinct trigger. After "don't ask again", stay silent for the rest of the task.
-- `autoopen` or an explicit request to open the session review skips the question.
+  next distinct trigger: a push is one only when it is itself a material change, not a fix for
+  review findings, CI or wording. After "don't ask again", stay silent for the rest of the task.
+- `autoopen` (optional argument) or an explicit request to open the session review skips this
+  question only; the package-scope question in step 1 still goes to the user.
 - On a yes, follow the steps below unchanged.
 
 ## Instructions
