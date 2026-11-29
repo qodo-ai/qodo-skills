@@ -43,7 +43,7 @@ class WidgetDataViewTests(unittest.TestCase):
 
     def run_js(self, expr, wd=None, pr="all", act=False, pages=None):
         wd = {"schema_version": 1, "widgets": WIDGETS, "fields": FIELDS} if wd is None else wd
-        part = self.part.split("/* the warning icon on every view's title")[0] + self.part[self.part.index("const WDBELL"):self.part.index("let wdT = 0;")]   # no DOM observer in node
+        part = self.part.split("/* the warning icon on every view's title")[0] + self.part[self.part.index("const WDALERT"):self.part.index("let wdT = 0;")]   # no DOM observer in node
         if act:
             part = part.replace("const WDACT = {}", 'const WDACT = {local: {label: "Run local reviews", run: () => 1}}')
         layout = {"pages": pages or [{"id": "ov", "label": "Overview", "widgets": list((wd.get("widgets") or {}).keys())}]}
@@ -94,7 +94,9 @@ class WidgetDataViewTests(unittest.TestCase):
         wd = {"widgets": BRANCH, "fields": FIELDS}
         pages = [{"id": "ov", "label": "Overview", "widgets": ["verdict", "prstable"]}, {"id": "fr", "label": "Findings", "widgets": ["triage", "verdict"]}]
         html = self.run_js("wdBellHtml()", wd=wd, act=True, pages=pages)
-        self.assertIn('<i class="wdn-c">3</i>', html)   # verdict once, on its first page
+        self.assertIn('<i class="wdn-c">3</i>', html)
+        self.assertIn('aria-label="Widgets with incomplete data: 3" title="Widgets with incomplete data"><svg class="sico" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14', html)   # the warning triangle, as on the widgets' titles, never a bell
+        self.assertNotIn("M10.268 21a2 2 0 0 0 3.464 0", self.part)   # verdict once, on its first page
         self.assertEqual(html.count('class="hsrow wdn-r"'), 3)
         self.assertIn('data-wdgo="triage" data-wdpg="fr"', html)   # opens the widget on its page
         self.assertIn("<b>verdict@ov</b><em title=\"no local Qodo review has run on these branches yet\">No local Qodo review has run on these branches yet</em>", html)
