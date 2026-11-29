@@ -75,6 +75,10 @@ class WidgetDataViewTests(unittest.TestCase):
         self.assertEqual(self.run_js("wdReason('system').text"), "the coding agent hasn't written the system yet")
         self.assertEqual(self.run_js("wdReason('rsum').text"), "this package was collected before the Qodo risk assessment was recorded")
         self.assertIsNone(self.run_js("wdReason('prstable')"))   # complete: no line, no icon
+        wd["widgets"]["x"]["fields"][0]["attempts"][0]["error"] = "codebase/x: MT-AUTH-FORBIDDEN"
+        self.assertEqual(self.run_js("wdReason('x').text", wd=wd), "Qodo doesn't have permission to read the CI checks")   # forbidden is access, not sign-in
+        wd["widgets"]["x"]["fields"][0]["attempts"][0]["error"] = "codebase/x: MT-REPO-NO-CREDENTIAL"
+        self.assertEqual(self.run_js("wdReason('x').text", wd=wd), "the repository isn't connected to Qodo")
 
     def test_a_branch_package_names_the_local_review_with_one_action(self):
         wd = {"widgets": BRANCH, "fields": FIELDS}
@@ -116,6 +120,8 @@ class WidgetDataViewTests(unittest.TestCase):
                  "review failed: repo_not_connected": "repository not connected to Qodo (repo_not_connected)",
                  "review failed: a2a_passthrough_failed: remote terminal_state=failed: {\"error\":\"'o/web-room' isn't con\u2026": "repository not connected to Qodo (repo_not_connected)",   # cut at 120 characters: the specific cause still wins
                  "codebase/x: MT-AUTH-EXPIRED; a2a_passthrough_failed": "Qodo couldn't sign in; log in to Qodo again (MT-AUTH-EXPIRED)",
+                 "codebase/x: MT-AUTH-FORBIDDEN": "your Qodo account doesn't have access to it (MT-AUTH-FORBIDDEN)",   # signed in, without access: never "sign in"
+                 "codebase/x: MT-REPO-NO-CREDENTIAL": "repository not connected to Qodo (MT-REPO-NO-CREDENTIAL)",
                  "review failed: a2a_passthrough_failed: remote terminal_state=failed": "Qodo's review service failed (a2a_passthrough_failed)"}
         out = self.run_js("[" + ",".join(f"wdPlain({{via:'codebase',error:{json.dumps(e)}}})" for e in cases) + "]")
         self.assertEqual(out, list(cases.values()))
@@ -135,6 +141,8 @@ class WidgetDataViewTests(unittest.TestCase):
         css = (util.ROOT / "app/styles/package.html").read_text()
         self.assertIn(".wdn-c{position:absolute; top:-6px; right:-6px;", css)   # the count on the bell's top-right corner
         self.assertIn('box.querySelector("h2")', self.part)   # the warning icon on the title of the page, Reader or full-screen view
+        self.assertIn('document.querySelectorAll(".wtab[data-wtab]")', self.part)   # Tabs view has no h2: the icon goes on the tab
+        self.assertIn('t.setAttribute("aria-describedby", `wdt-tab-${b}`); t.title = w;', self.part)   # its reason for keyboard and pointer
         self.assertIn('if (t.closest(".wd-tipw")) return e.preventDefault();', self.part)   # a click on the icon never folds the widget
         self.assertIn("new MutationObserver(", self.part)   # after every redraw
         self.assertIn("x.dataset.toc = b;", self.part)   # a jump goes the way the nav's sub-menu does: unfold, scroll

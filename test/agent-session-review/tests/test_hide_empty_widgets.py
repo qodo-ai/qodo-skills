@@ -50,6 +50,11 @@ class HideEmptyWidgetsTests(unittest.TestCase):
         self.assertIn("cockpit:hide-empty", APP_KEYS)   # kept with the other app settings
         self.assertEqual(self.run_js("[wdShown('assets'), wdShown('verdict'), wdShown('summary')]"), [False, True, True])   # the Reader's list follows the preference
         self.assertTrue(self.run_js("wdShown('assets')", saved=False)); self.assertTrue(self.run_js("wdShown('assets')", edit=True))
+        empty = [{"id": "sys", "label": "System", "dividers": [], "blocks": ["system"]}, {"id": "req", "label": "Requirements", "dividers": [], "blocks": ["assets"]}]
+        lay = [{"id": "sys", "widgets": ["system"]}, {"id": "req", "widgets": ["assets"]}]
+        self.assertEqual(len(self.run_js(f"wdHide({json.dumps(empty)})", saved=True, layout=lay)), 2)   # every widget empty: none hidden
+        self.assertEqual(self.run_js("[wdShown('system'), wdShown('assets')]", saved=True, layout=lay), [True, True])   # and the Reader agrees with the pages
+        self.assertIn("cockpit:hdecision-filter", APP_KEYS)   # the Human decisions filter carries across reviews, as Agent decisions' does
 
     def test_nothing_to_collect_is_not_a_data_warning(self):
         self.assertEqual(self.run_js("wdReason('verdict').text"), "Qodo doesn't have permission to read the CI checks")   # the none field isn't the reason

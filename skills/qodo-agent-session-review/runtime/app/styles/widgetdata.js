@@ -11,9 +11,10 @@ const wdRows = (b) => { const w = WD && WD.widgets && WD.widgets[b]; if (!w) ret
   return rs.concat(rs.flatMap((r) => (r.needs || []).map((n) => ({ ...n, pr: n.pr || r.pr, need: true }))).filter(wdOn)); };   // and the Qodo fields an agent field builds on
 const WDQ = ["codebase", "qodo"];   // Qodo's own steps: the managed read and Qodo's saved results
 const WDWHY = [   // a recorded error in words, keeping its code: [pattern, words, code from the match]
-  [/repo_not_connected|'[^']+' isn.?t con|isn.?t connected to (this )?Qodo/i, "repository not connected to Qodo", () => "repo_not_connected"],   // inside the wrapped remote message too, even cut short
+  [/repo_not_connected|MT-REPO-NO-CREDENTIAL|'[^']+' isn.?t con|isn.?t connected to (this )?Qodo/i, "repository not connected to Qodo", (m) => /^MT-/i.test(m[0]) ? "MT-REPO-NO-CREDENTIAL" : "repo_not_connected"],   // inside the wrapped remote message too, even cut short
   [/provider permission limited \((\d+)\)/i, "Qodo's app on the git provider doesn't have permission to read it", (m) => m[1]],
   [/MT-AUTH-(MISSING|EXPIRED|INVALID)/i, "Qodo couldn't sign in; log in to Qodo again", (m) => m[0]],
+  [/MT-AUTH-FORBIDDEN/i, "your Qodo account doesn't have access to it", (m) => m[0]],   // signed in, but not allowed
   [/CLI authentication or permission unavailable/i, "the Qodo CLI isn't signed in or lacks permission", () => "auth"],
   [/rate.?limit/i, (a) => `${wdVia(a.via)}'s rate limit was reached`, (m, e) => (/\b(4\d\d)\b/.exec(e) || [, "rate limit"])[1]],
   [/budget exhausted|time ran out/i, "the review's read limit ran out before this", () => "read budget"],
@@ -48,8 +49,9 @@ function wdReason(b) {   // the most important reason a widget's data isn't comp
   const hit = (re) => bad.filter((r) => errs(r).some((e) => re.test(e)));
   const local = bad.filter((r) => wdBranch(r.pr) && /^pr\.(findings|triage)$/.test(r.field));
   if (local.length) return { text: "no local Qodo review has run on these branches yet", act: "local" };   // the one with an action
-  let rs = hit(/MT-AUTH-|CLI authentication|not_logged_in|token_expired/i); if (rs.length) return { text: "Qodo isn't signed in on this machine" };
-  rs = hit(/permission limited|\b40[13]\b|forbidden|denied/i); if (rs.length) return { text: `Qodo doesn't have permission to read the ${wdLabels(rs)}` };
+  let rs = hit(/MT-AUTH-(MISSING|EXPIRED|INVALID)|CLI authentication|not_logged_in|token_expired/i); if (rs.length) return { text: "Qodo isn't signed in on this machine" };
+  rs = hit(/permission limited|\b40[13]\b|forbidden|denied/i); if (rs.length) return { text: `Qodo doesn't have permission to read the ${wdLabels(rs)}` };   // MT-AUTH-FORBIDDEN: signed in, without access
+  rs = hit(/repo_not_connected|MT-REPO-NO-CREDENTIAL/i); if (rs.length) return { text: "the repository isn't connected to Qodo" };
   rs = hit(/rate.?limit|budget exhausted|time ran out/i); if (rs.length) return { text: `the read limit ran out before the ${wdLabels(rs)}` };
   rs = hit(/not_applicable/i); if (rs.length && rs.every((r) => wdBranch(r.pr))) return { text: `local branches have no pull request yet, so there are no ${wdLabels(rs)} to read` };
   rs = bad.filter((r) => r.state === "unavailable"); if (rs.length) { const q = (wdQodo(rs[0].attempts) || wdTried(rs[0].attempts)).split("; ")[0]; return { text: `the agent couldn't fetch the ${wdLabels(rs)} from Qodo${q ? ` (${q})` : ""}` }; }
@@ -91,6 +93,10 @@ function wdDecorate() {   // after any redraw: the bell beside Refresh, and the 
     if (bell.dataset.h !== h) { bell.dataset.h = h; bell.innerHTML = h; if (open) { bell.querySelector(".wdn-m").hidden = false; bell.querySelector(".wdn-b").setAttribute("aria-expanded", "true"); } } }
   document.querySelectorAll(".wd-mark[data-wd]").forEach((n) => { const box = n.closest(".rpart, .rd-w, .wfm-c, .wtabs-w"), h = box && box.querySelector("h2"), r = wdReason(n.dataset.wd);
     if (h && r && !h.querySelector(".wd-tipw")) h.insertAdjacentHTML("beforeend", wdTipHtml(n.dataset.wd, r)); });   // the reason on hover or keyboard focus
+  document.querySelectorAll(".wtab[data-wtab]").forEach((t) => { const b = t.dataset.wtab, r = wdReason(b), w = r ? `${r.text.charAt(0).toUpperCase() + r.text.slice(1)}.` : "";   // Tabs view has no h2: the icon on the tab, the reason as its description and tooltip
+    if ((t.dataset.wdw || "") === w) return; t.dataset.wdw = w; t.querySelectorAll(".wd-tabw").forEach((x) => x.remove());
+    if (w) { t.insertAdjacentHTML("beforeend", `<span class="wd-tabw">${WDWARN}<span hidden id="wdt-tab-${esc(b)}">${esc(w)}</span></span>`); t.setAttribute("aria-describedby", `wdt-tab-${b}`); t.title = w; }
+    else { t.removeAttribute("aria-describedby"); t.removeAttribute("title"); } });
 }
 new MutationObserver(() => { if (!wdT) wdT = requestAnimationFrame(wdDecorate); }).observe(document.body, { childList: true, subtree: true });
 document.addEventListener("click", (e) => { const t = e.target.closest ? e.target : null; if (!t || !WD) return;
@@ -124,14 +130,16 @@ const wdIsDef = () => JSON.stringify(LAYOUT.pages.map((p) => [p.id, p.widgets]))
 const wdHideOn = () => { const v = store.get(WDHKEY, null); return typeof v === "boolean" ? v : wdIsDef(); };   // no choice yet: on for the default layout, off for your own
 const wdNoneByDef = (b) => { const w = (WD && WD.widgets && WD.widgets[b]) || {}, rs = w.fields || [];   // nothing to show and nothing wrong: every field none, or optional and unwritten
   return rs.length > 0 && w.state !== "gap" && w.state !== "unavailable" && rs.every((r) => r.state === "none" || (r.optional && r.state === "gap")); };
-const wdShown = (b) => EDIT || !WD || !wdHideOn() || !wdNoneByDef(b);   // the Reader, like the pages, leaves out what the preference hides
+const wdAllNone = () => LAYOUT.pages.every((p) => p.widgets.every(wdNoneByDef));   // every widget empty: hide none, so the pages and the Reader agree
+const wdHiding = () => !EDIT && !!WD && wdHideOn() && !wdAllNone();
+const wdShown = (b) => !wdHiding() || !wdNoneByDef(b);   // the Reader, like the pages, leaves out what the preference hides
 function wdHide(tabs) {   // the layout's pages without those widgets; a page left empty goes, its dividers move to the next page
-  if (EDIT || !WD || !wdHideOn()) return tabs;
+  if (!wdHiding()) return tabs;
   let carry = []; const out = [];
   tabs.forEach((t) => { const blocks = t.blocks.filter((b) => !wdNoneByDef(b));
     if (!blocks.length) { carry = carry.concat(t.dividers || []); return; }
     out.push({ ...t, blocks, dividers: carry.concat(t.dividers || []) }); carry = []; });
-  return out.length ? out : tabs;
+  return out;
 }
 const wdPrefRow = () => `<button class="hsrow htg vw-r" role="menuitemcheckbox" aria-checked="${wdHideOn()}" data-wdhide><span><b>Hide empty widgets</b><em>Widgets with no data to show</em></span><i class="hsw" aria-hidden="true"></i></button>`;
 document.addEventListener("click", (e) => { const t = e.target.closest && e.target.closest("[data-wdhide]"); if (!t) return;

@@ -264,10 +264,10 @@ def render(style: str, sdir: Path, *, mode: str = "snapshot", title: str | None 
     if mode == "serve" and access_link:   # served to a browser that already holds access: Open in external browser asks the server to open a one-time link (never in a snapshot, never a key in the page)
         host['access_link'] = True
     gap = collection_gap(data) if enabled(data) else None
-    if gap:   # in the page's flow, never above <body> where the fixed header and nav cover it
+    if gap:   # Work Package draws it in its own flow, under its fixed header and nav; the other styles' headers are sticky
         host['collection_gap'] = gap
-        if '{{PACKAGE_SCRIPT}}' not in (STYLES_DIR / meta['template']).read_text():
-            tpl = re.sub(r'(<body[^>]*>)', lambda m: m.group(1) + gap_block(gap), tpl, count=1)
+        if '{{PACKAGE_SCRIPT}}' not in (STYLES_DIR / meta['template']).read_text():   # a fragment has no <body>: first in the body as_document makes
+            tpl = tpl.replace('</title>', '</title>' + gap_block(gap), 1)
     html = tpl.replace("{{TITLE}}", _esc(page_title), 1)
     extra = ""
     if "{{WALKTHROUGH}}" in html:   # Execution paths, Code changes and Finding review: always drawn, with data only when the session has their files

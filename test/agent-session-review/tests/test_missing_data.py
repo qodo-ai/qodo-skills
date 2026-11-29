@@ -1,6 +1,9 @@
 import json
+import shutil
 import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 
 from cockpit import util
 from cockpit.styles import collection_gap, gap_block, section_words
@@ -62,9 +65,24 @@ class MissingDataTests(unittest.TestCase):
         self.assertIn('$("#panel").innerHTML = EDIT ? editHtml() : gapHtml() + (', self.package)   # inside main, above each page's widgets
         self.assertIn("2 of 3 requested PRs are in this review.", gap_block(gap))
         styles = (util.ROOT / "cockpit/styles.py").read_text()
-        self.assertNotIn("tpl.replace('</title>', '</title><div role=\"status\"", styles)   # a div before <body> lands under the fixed header and nav
         css = (util.ROOT / "app/styles/package.html").read_text()
         self.assertIn("body:has(#ck-notice:not([hidden])) main.wrap{padding-bottom:120px}", css)   # the page's end scrolls clear of the product notice
+
+    def test_older_styles_show_the_missing_prs_notice_in_the_page(self):
+        from cockpit import collect as C
+        from cockpit.styles import as_document, render
+        tmp, sessions = Path(tempfile.mkdtemp()), C.SESSIONS
+        try:
+            C.SESSIONS = tmp / "sessions"; cfg = util.load_config(); cfg["memory"]["enabled"] = False
+            _, sdir = C.build(json.loads((util.ROOT / "fixtures/demo-prs.json").read_text())["prs"], cfg, demo=True, session="gap", reviewer_login="x")
+            data = {**json.loads((sdir / "review-data.json").read_text()), "product": True, "collection": GAP}
+            for style in ("focus", "decisions"):
+                doc = as_document(render(style, sdir, data=data))
+                body = doc[doc.index("<body>"):]
+                self.assertIn("2 of 3 requested PRs are in this review.", body)   # a fragment has no <body> of its own: the notice is the body's first block
+                self.assertLess(body.index('class="ck-gap"'), body.index("<main"))
+        finally:
+            C.SESSIONS = sessions; shutil.rmtree(tmp)
 
 
 if __name__ == "__main__":

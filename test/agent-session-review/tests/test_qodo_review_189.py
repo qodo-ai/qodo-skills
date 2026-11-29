@@ -44,7 +44,7 @@ class QodoReview189Tests(unittest.TestCase):
     def test_the_reader_leaves_out_hidden_widgets(self):
         s = (util.ROOT / "app/styles/package.js").read_text()
         self.assertIn("p.widgets.filter((w) => BLOCKS[w] && wdShown(w))", s[s.index("const wseq = "):s.index("const wseq = ") + 200])
-        self.assertIn("const wdShown = (b) => EDIT || !WD || !wdHideOn() || !wdNoneByDef(b);", (util.ROOT / "app/styles/widgetdata.js").read_text())
+        self.assertIn("const wdShown = (b) => !wdHiding() || !wdNoneByDef(b);", (util.ROOT / "app/styles/widgetdata.js").read_text())
 
 
 if __name__ == "__main__":
