@@ -98,10 +98,14 @@ class LegacyStylesRemovedTests(unittest.TestCase):
         for part in ('KIT.recipes().map(cleanRecipe)', 'data-ck-recipe="${esc(r.id)}"', 'data-ck-recipe="package-layout">Your layout', 'data-ck="create">＋ Create your style'):
             self.assertIn(part, gal)   # the Marketplace lists your styles, goes back to your layout and opens the wizard
         self.assertIn("RECIPE = findRecipe(store.get(KIT.ACTIVE, null)) || layoutRecipe(); TABS = tabsOf(RECIPE);", s)   # a reload keeps the style you picked
-        self.assertIn('RECIPE = findRecipe(e.detail) || layoutRecipe(); store.set(KIT.ACTIVE, RECIPE.id === "package-layout" ? null : RECIPE.id);', s)
-        self.assertIn('window.addEventListener("ck:create", () => { if (LD) lDialog(null); openWizard(); });', s)
+        own = (util.ROOT / "app/styles/ownstyles.js").read_text()   # the wizard and the Marketplace's picks, inlined at package.js's OWNSTYLES marker
+        self.assertIn("('/*@OWNSTYLES@*/', 'ownstyles.js')", (util.ROOT / "cockpit/styles.py").read_text())
+        self.assertIn("/*@OWNSTYLES@*/", s)
+        self.assertIn('RECIPE = findRecipe(e.detail) || layoutRecipe(); store.set(KIT.ACTIVE, RECIPE.id === "package-layout" ? null : RECIPE.id);', own)
+        self.assertIn('window.addEventListener("ck:create", () => { if (LD) lDialog(null); openWizard(); });', own)
+        self.assertIn("It's under Your own styles in the Layout Marketplace.", own)
         self.assertIn("store.set(LKEY, LAYOUT); store.set(KIT.ACTIVE, null); RECIPE = layoutRecipe();", s)   # using or changing a layout leaves it
-        self.assertNotIn("It's in the Style menu", s)
+        self.assertNotIn("It's in the Style menu", s + own)
 
     def test_a_saved_recipe_names_only_blocks_the_page_draws(self):
         import re
