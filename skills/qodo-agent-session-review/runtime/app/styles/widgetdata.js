@@ -74,12 +74,12 @@ function wdSrc(b) {   // a value a later step supplied: "Commit statuses via Git
   return seen.size ? `<p class="wd-src" title="Qodo's read fell short, so a later step in the chain supplied these">${[...seen].map(esc).join(" · ")}${[...why].map((w) => `<span class="wd-why">${esc(w)}</span>`).join("")}</p>` : "";
 }
 /* the warning icon on every view's title (page, Reader, full screen) and the notification center beside Refresh */
-const WDBELL = '<svg class="sico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>';
+const WDALERT = '<svg class="sico" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>';   // Lucide triangle-alert, as on the widgets' titles: it only ever lists errors
 const wdList = () => WD ? LAYOUT.pages.flatMap((p) => p.widgets.filter((b, i, a) => a.indexOf(b) === i).map((b) => [b, p, wdReason(b)])).filter((x, i, a) => x[2] && a.findIndex((y) => y[0] === x[0]) === i) : [];   // one per widget, on the first page that holds it
 function wdBellHtml() {
   const L = wdList(), rows = L.map(([b, p, r]) => `<a class="hsrow wdn-r" role="menuitem" href="#blk-${esc(b)}" data-wdgo="${esc(b)}" data-wdpg="${esc(p.id)}">${WDWARN}<span><b>${esc(wname(b, p))}</b><em title="${esc(r.text)}">${esc(r.text.charAt(0).toUpperCase() + r.text.slice(1))}</em></span></a>`).join("");
   const acts = [...new Set(L.map((x) => x[2].act).filter(Boolean))].map(wdActHtml).filter(Boolean).join("");
-  return `<button type="button" class="hbtn wdn-b" aria-haspopup="menu" aria-expanded="false" aria-label="Data warnings: ${L.length}" title="Data warnings">${WDBELL}${L.length ? `<i class="wdn-c">${L.length}</i>` : ""}</button>`
+  return `<button type="button" class="hbtn wdn-b" aria-haspopup="menu" aria-expanded="false" aria-label="Widgets with incomplete data: ${L.length}" title="Widgets with incomplete data">${WDALERT}${L.length ? `<i class="wdn-c">${L.length}</i>` : ""}</button>`
     + `<div class="sh-m wdn-m" role="menu" aria-label="Data warnings" hidden><p class="vw-h">Data warnings</p>${rows || `<p class="wdn-none">All widget data was collected.</p>`}${acts ? `<div class="wdn-a">${acts}</div>` : ""}</div>`;
 }
 let wdT = 0;
