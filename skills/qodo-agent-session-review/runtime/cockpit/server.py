@@ -251,8 +251,8 @@ class Handler(SimpleHTTPRequestHandler):
         from .styles import APP, as_document, render, require
         try:
             name = require(name)
-        except ValueError:   # an old review style's link: those styles are gone, so it opens Work Package
-            self.send_response(302); self.send_header("Location", "/"); self.end_headers()
+        except ValueError:   # an old review style's link: those styles are gone, so it opens Work Package, whichever page / serves
+            self.send_response(302); self.send_header("Location", "/s/package"); self.end_headers()
             return
         if name == APP:
             self.send_response(302); self.send_header("Location", "/index.html"); self.end_headers()

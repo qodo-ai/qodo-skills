@@ -3118,7 +3118,7 @@ async function saveStyle() {
   if (!kept) { const local = store.get(KIT.RECIPES, []).filter((x) => x && x.id !== r.id); local.push(r); store.set(KIT.RECIPES, local); }
   S.bview = undefined; save();
   RECIPE = r; DRAFT = null; store.set(KIT.ACTIVE, r.id);
-  W.step = "saved"; W.msg = `**${r.name}** is saved ${where}. It's in the Style menu.`;
+  W.step = "saved"; W.msg = `**${r.name}** is saved ${where}. It's under Your own styles in the Layout Marketplace.`;
   W.ask = kept ? "" : `/review-prs save my review style: ${JSON.stringify(r)}`;
   if (W.ask) W.msg += " To keep it for every review, paste this into Claude Code:";
   render(); drawHead(); drawWz();
@@ -3174,8 +3174,8 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); return closeWizard(); }
   if (e.key === "Enter" && !e.shiftKey && e.target.dataset && e.target.dataset.wzText !== undefined) { e.preventDefault(); make(); }
 }, true);
-window.addEventListener("ck:create", openWizard);
-window.addEventListener("ck:recipe", (e) => { RECIPE = findRecipe(e.detail) || FOCUS; store.set(KIT.ACTIVE, RECIPE.id === "focus" ? null : RECIPE.id); S.bview = undefined; save(); render(); drawHead(); window.scrollTo({ top: 0 }); });
+window.addEventListener("ck:create", () => { if (LD) lDialog(null); openWizard(); });
+window.addEventListener("ck:recipe", (e) => { if (LD) lDialog(null); RECIPE = findRecipe(e.detail) || layoutRecipe(); store.set(KIT.ACTIVE, RECIPE.id === "package-layout" ? null : RECIPE.id); S.bview = undefined; save(); render(); drawHead(); window.scrollTo({ top: 0 }); });
 {{WALKTHROUGH}}
 /* ---------- layout: the pages and their widgets; Edit adds, removes and orders them, saved in this browser ---------- */
 SICON.builder = '<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>';   // a route: how the code runs, start to end
@@ -3582,7 +3582,8 @@ function lgalHtml() {
       <span class="lg-pages">${g.pages.map((x) => esc(x.label) + (x.widgets.length > 1 && LGMODE[lgMode(x, g.views)] ? ` <em>(${LGMODE[lgMode(x, g.views)]})</em>` : "")).join(" · ")}</span>
       <span class="wt-f"><span class="wt-s">${pl(g.pages.length, "page")}, ${pl(nw, "widget")}</span><button class="btn sm" data-ly="lgal-use" data-lyv="${esc(g.id)}" aria-label="Use the ${esc(g.name)} layout">Use</button></span></div>`; };
   const sec = (title, sub, list) => list.length ? `<section class="wgal-sec"><p class="wgal-h">${title}<span>${sub}</span></p><div class="wgal">${list.map(card).join("")}</div></section>` : "";
-  const cards = sec("Layouts", "Ready-made ways to lay out a review", LGAL);
+  const own = KIT.recipes().map(cleanRecipe).filter(Boolean), on = (id) => (RECIPE.id === id ? " pri" : "");   // your own styles: made with Create your style, kept until a layout is used
+  const cards = sec("Layouts", "Ready-made ways to lay out a review", LGAL) + `<section class="wgal-sec"><p class="wgal-h">Your own styles<span>Describe how you like to review, or arrange the parts yourself</span></p><div class="wz-row"><button class="btn${on("package-layout")}" data-ck-recipe="package-layout">Your layout</button>${own.map((r) => `<button class="btn${on(r.id)}" data-ck-recipe="${esc(r.id)}">${esc(r.name)}</button>`).join("")}<button class="btn" data-ck="create">＋ Create your style</button></div></section>`;
   return `<div class="lmod-c" role="dialog" aria-modal="true" aria-label="Layout Marketplace"><div class="lmod-h">${LD.back ? `<button class="wz-ic" data-ly="close" aria-label="Back to Build your own review" title="Back">←</button>` : ""}<b>Layout Marketplace</b><button class="wz-ic" data-ly="close" aria-label="${LD.back ? "Back to Build your own review" : "Close"}">✕</button></div>
     <p class="lmod-p">Using a layout replaces your pages and widgets; change them after with Customize in the More menu.</p>${cards}${LD.back ? `<div class="lmod-f"><button class="btn" data-ly="close">← Back to the questions</button><span></span></div>` : ""}</div>`;
 }
@@ -3590,7 +3591,7 @@ setTimeout(wcAuto, 0);   // the first open, or a regenerated review, opens on th
 const lDraw = () => { const ps = LAYOUT.pages; (LAYOUT.dividers || []).forEach((d) => { let i = ps.findIndex((x) => x.id === d.at); while (i >= 0 && i < ps.length && !ps[i].widgets.length) i++; d.at = i >= 0 && i < ps.length ? ps[i].id : null; });   // a divider above a page that goes moves to the next page
   LAYOUT.pages = ps.filter((x) => x.widgets.length);   // a page whose last widget moved or went is gone
   if (!LAYOUT.pages.some((x) => x.id === S.tab)) S.tab = LAYOUT.pages[0].id;
-  store.set(LKEY, LAYOUT); RECIPE = layoutRecipe(); save(); render(); drawHead(); };
+  store.set(LKEY, LAYOUT); store.set(KIT.ACTIVE, null); RECIPE = layoutRecipe(); save(); render(); drawHead(); };   // a layout change leaves your own style
 document.addEventListener("click", (e) => {
   if (LD && e.target.id === "ldlg") return lDialog(LD.back || null);   // a click beside the dialog closes it (back to the one it came from)
   const b = e.target.closest && e.target.closest("[data-ly]"); if (!b) return;
@@ -3683,7 +3684,7 @@ document.addEventListener("keydown", (e) => {   // on a handle, the arrow keys m
 document.addEventListener("keydown", (e) => { if (!LD) return;
   if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); lDialog(LD.back || null); }
   else if (e.key === "Enter" && e.target.matches && e.target.matches("[data-ly-name]")) { e.preventDefault(); document.querySelector('[data-ly="page-save"], [data-ly="div-save"], [data-ly="w-save"], [data-ly="my-save"], [data-ly="wpk-ren-save"], [data-ly="mine-ren-save"]').click(); } }, true);
-RECIPE = layoutRecipe(); TABS = tabsOf(RECIPE);
+RECIPE = findRecipe(store.get(KIT.ACTIVE, null)) || layoutRecipe(); TABS = tabsOf(RECIPE);   // your own style, if you picked one, survives a reload
 const hasPlan = TABS.some(([id]) => id === "plan");   // Code map's page is "plan" here; only older styles fold a "plan" tab into the walkthrough
 const h0 = ((location.hash || "").slice(1) || "").replace(/^plan$/, hasPlan ? "plan" : "walk");
 if (S.tab === "plan" && !hasPlan) S.tab = "walk";

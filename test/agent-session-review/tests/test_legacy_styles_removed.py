@@ -86,7 +86,37 @@ class LegacyStylesRemovedTests(unittest.TestCase):
         page = mock.Mock()
         srv.Handler._style(page, "focus")
         page.send_response.assert_called_once_with(302)
-        page.send_header.assert_called_once_with("Location", "/")
+        page.send_header.assert_called_once_with("Location", "/s/package")   # Work Package itself, even when / serves the notes app
+
+    def test_work_package_hosts_your_own_styles(self):
+        kit = (util.ROOT / "app/styles/kit.js").read_text()
+        self.assertNotIn('"focus"', kit)   # the menu no longer waits for a Focus page
+        self.assertIn('const activeRecipe = () => (host.style === "package" ?', kit)
+        self.assertIn('here = host.style === "package"', kit)
+        s = (util.ROOT / "app/styles/package.js").read_text()
+        gal = s[s.index("function lgalHtml()"):s.index("setTimeout(wcAuto")]
+        for part in ('KIT.recipes().map(cleanRecipe)', 'data-ck-recipe="${esc(r.id)}"', 'data-ck-recipe="package-layout">Your layout', 'data-ck="create">＋ Create your style'):
+            self.assertIn(part, gal)   # the Marketplace lists your styles, goes back to your layout and opens the wizard
+        self.assertIn("RECIPE = findRecipe(store.get(KIT.ACTIVE, null)) || layoutRecipe(); TABS = tabsOf(RECIPE);", s)   # a reload keeps the style you picked
+        self.assertIn('RECIPE = findRecipe(e.detail) || layoutRecipe(); store.set(KIT.ACTIVE, RECIPE.id === "package-layout" ? null : RECIPE.id);', s)
+        self.assertIn('window.addEventListener("ck:create", () => { if (LD) lDialog(null); openWizard(); });', s)
+        self.assertIn("store.set(LKEY, LAYOUT); store.set(KIT.ACTIVE, null); RECIPE = layoutRecipe();", s)   # using or changing a layout leaves it
+        self.assertNotIn("It's in the Style menu", s)
+
+    def test_a_saved_recipe_names_only_blocks_the_page_draws(self):
+        import re
+        from cockpit import recipes
+        s = (util.ROOT / "app/styles/package.js").read_text()
+        body = s[s.index("const BLOCKS = {"):s.index("\n};", s.index("const BLOCKS = {"))]
+        self.assertEqual(set(re.findall(r"^  (\w+): \{", body, re.M)), set(recipes.BLOCKS) | set(recipes.PACKAGE_BLOCKS))
+        self.assertIn("Work Package", recipes.__doc__)
+
+    def test_the_docs_keep_the_default_layout_for_product_reviews(self):
+        skill = (util.ROOT.parent / "SKILL.md").read_text()
+        self.assertIn("Keep its default layout for product reviews and\n   exports", skill)
+        ref = (util.ROOT.parent / "references/review-content.md").read_text()
+        self.assertIn("Keep the default Work Package layout for\nproduct reviews and exports.", ref)
+        self.assertIn("leaves out evidence such as Product assets and Product summary", ref)
 
 
 if __name__ == "__main__":

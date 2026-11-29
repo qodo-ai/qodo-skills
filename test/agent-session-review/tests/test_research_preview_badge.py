@@ -28,9 +28,11 @@ class ResearchPreviewBadgeTests(unittest.TestCase):
         self.assertEqual(h.count("--rp-bg1:#16132A; --rp-bg2:#1D1838; --rp-line:#2E2659; --rp-icon:#A8A1FD;"), 2)   # dark: system and chosen
         self.assertNotIn("--chip-rp-", h)
 
-    def test_the_collapsed_menu_keeps_only_the_icon(self):
+    def test_the_collapsed_menu_shows_only_the_icon_and_keeps_the_label(self):
         h = self.html
-        self.assertIn(".nv-mini .rp-t{display:none}", h)
+        self.assertIn(".nv-mini .rp-t{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}", h)   # out of sight, still read out
+        self.assertNotIn(".nv-mini .rp-t{display:none}", h)
+        self.assertIn('<div class="rp-ban" role="note"', h)   # a note, not a control: no tabindex, no button
         self.assertIn(".nv-mini .rp-ban{justify-content:center; padding:8px 0}", h)
         self.assertIn('title="Research preview: features may change"', h)   # the rail's icon still says what it is
 
