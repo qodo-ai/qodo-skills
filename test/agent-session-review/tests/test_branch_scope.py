@@ -616,3 +616,7 @@ class PrePrDisplayTests(unittest.TestCase):
         js = (styles.STYLES_DIR / 'package.js').read_text()
         self.assertIn('`${b} local branch${b === 1 ? "" : "es"}`, pl1(repos, "repo")', js)   # the switcher
         self.assertIn('"Local branches"', js[js.index('const RLEG'):])   # Merge risk's legend
+        self.assertIn('ps = prs()', js[js.index('const RLEG'):js.index('const RLEG') + 200])   # after the PR filter
+        part = js[js.index('const pkNr = '):js.index('function pkCells')]
+        done = subprocess.run(['node', '-e', part + 'console.log(JSON.stringify([pkNr([{ nr: ["bad", "Review failed"] }, { nr: null }]), pkNr([{ nr: ["bad", "Review failed"] }, { nr: ["warn", "Local review out of date"] }])]))'], capture_output=True, text=True)
+        self.assertEqual(json.loads(done.stdout or 'null'), [['bad', 'Review failed'], ['bad', '2 branches without a current review']], done.stderr)   # a repo row keeps the branch's state
