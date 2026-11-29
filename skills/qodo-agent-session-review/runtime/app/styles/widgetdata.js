@@ -122,7 +122,8 @@ document.addEventListener("focusout", (e) => { if (!wdOut(e.target) && wdOut(e.r
 const WDHKEY = "cockpit:hide-empty";
 const wdIsDef = () => JSON.stringify(LAYOUT.pages.map((p) => [p.id, p.widgets])) === JSON.stringify(LDEF().pages.map((p) => [p.id, p.widgets]));
 const wdHideOn = () => { const v = store.get(WDHKEY, null); return typeof v === "boolean" ? v : wdIsDef(); };   // no choice yet: on for the default layout, off for your own
-const wdNoneByDef = (b) => { const rs = ((WD && WD.widgets && WD.widgets[b]) || {}).fields || []; return rs.length > 0 && rs.every((r) => r.state === "none"); };
+const wdNoneByDef = (b) => { const w = (WD && WD.widgets && WD.widgets[b]) || {}, rs = w.fields || [];   // nothing to show and nothing wrong: every field none, or optional and unwritten
+  return rs.length > 0 && w.state !== "gap" && w.state !== "unavailable" && rs.every((r) => r.state === "none" || (r.optional && r.state === "gap")); };
 const wdShown = (b) => EDIT || !WD || !wdHideOn() || !wdNoneByDef(b);   // the Reader, like the pages, leaves out what the preference hides
 function wdHide(tabs) {   // the layout's pages without those widgets; a page left empty goes, its dividers move to the next page
   if (EDIT || !WD || !wdHideOn()) return tabs;
@@ -132,6 +133,6 @@ function wdHide(tabs) {   // the layout's pages without those widgets; a page le
     out.push({ ...t, blocks, dividers: carry.concat(t.dividers || []) }); carry = []; });
   return out.length ? out : tabs;
 }
-const wdPrefRow = () => `<button class="hsrow htg vw-r" role="menuitemcheckbox" aria-checked="${wdHideOn()}" data-wdhide><span><b>Hide widgets with nothing to show</b><em>Widgets whose data doesn't exist for this package, like product assets when there are none. A widget whose data failed to load always shows.</em></span><i class="hsw" aria-hidden="true"></i></button>`;
+const wdPrefRow = () => `<button class="hsrow htg vw-r" role="menuitemcheckbox" aria-checked="${wdHideOn()}" data-wdhide><span><b>Hide empty widgets</b><em>Widgets with no data to show</em></span><i class="hsw" aria-hidden="true"></i></button>`;
 document.addEventListener("click", (e) => { const t = e.target.closest && e.target.closest("[data-wdhide]"); if (!t) return;
   store.set(WDHKEY, !wdHideOn()); t.setAttribute("aria-checked", String(wdHideOn())); RECIPE = layoutRecipe(); render(); });

@@ -79,6 +79,7 @@ class WorkPackagePrFilterTests(unittest.TestCase):
         self.assertTrue(head.rstrip().endswith('refreshHtml();   // Share, then Refresh, the primary action, on the far right'))
         self.assertNotIn('data-nvmore', head)
         foot = self.source[self.source.index('function freshHtml()'):self.source.index('function refreshHtml()')]
+        self.assertIn('<span class="hago snav-ago">${C.reviewed_at ? "Refreshed " + esc(agoText(C.reviewed_at)) : ""}</span>', foot)   # "Refreshed 4 min ago"
         self.assertLess(foot.index('snav-ago'), foot.index('data-nvmore')); self.assertLess(foot.index('data-nvmore'), foot.index('data-settings-open'))   # last refresh time, More, Settings
         self.assertNotIn('data-ck="refresh"', foot)
         tip = self.source[self.source.index('function freshTip()'):self.source.index('const SRV =')]
