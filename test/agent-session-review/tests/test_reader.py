@@ -24,7 +24,7 @@ class ReaderTests(unittest.TestCase):
         return json.loads(result.stdout)
 
     def test_reader_lists_every_widget_with_its_page_name_above_the_first(self):
-        stubs = ("const navItems=()=>[{label:'Review'},...LAYOUT.pages],esc=String,sico=()=>'',widgetHtml=(w)=>'<p>'+w+'</p>',wname=(w,p)=>((p&&p.names)||{})[w]||w.toUpperCase(),"
+        stubs = ("const navItems=()=>[{label:'Review'},...LAYOUT.pages],esc=String,sico=()=>'',widgetHtml=(w)=>'<p>'+w+'</p>',wBody=(w)=>'<p>'+w+'</p>',wname=(w,p)=>((p&&p.names)||{})[w]||w.toUpperCase(),"
                  "BLOCKS={a:{},b:{sub:()=>'2 open'},c:{}},LAYOUT={pages:[{id:'one',label:'Overview',widgets:['a','b']},{id:'two',label:'Risk',names:{c:'Blast'},widgets:['c']}]},"
                  "GLASSES='<svg class=\"g24\"></svg>',svg=(p,c='')=>'<svg class=\"'+c+'\">'+p+'</svg>',WDONE='_done',wseq=()=>[['a','one'],['b','one'],['c','two']],wpos=(q)=>q.findIndex(([w])=>w===WFULL),store={get:(k,d)=>d,set(){}},document={documentElement:{style:{setProperty(){}}},querySelectorAll:()=>[]};let READER='scroll',RDAT=0,WFULL='b';")
         code = stubs + cut(self.source, 'const RDICON = ', 'function rdOpen(')
@@ -97,7 +97,7 @@ class ReaderTests(unittest.TestCase):
 
     def test_expand_opens_reader_in_stepper_and_scrolling_never_moves_the_focus(self):
         self.assertIn('READER = "step"; WFULL = b.dataset.wfull;', self.source)
-        self.assertIn('${rdHead(true)}<div class="wfm-b sbody">${done ? wdoneHtml(seq) : rdTitle(WFULL, WFPAGE) + widgetHtml(WFULL)}', self.source)
+        self.assertIn('${rdHead(true)}<div class="wfm-b sbody">${done ? wdoneHtml(seq) : rdTitle(WFULL, WFPAGE) + wBody(WFULL)}', self.source)   # an empty widget says why, as on its page
         self.assertNotIn('addEventListener("scroll"', self.source[self.source.index('function rdDraw()'):])
         self.assertNotIn('class="wfm-b rd-b"', self.source)   # Scroll's body doesn't take the single-widget stepper's rules
 

@@ -63,6 +63,12 @@ def names(ready_only: bool = True) -> list[str]:
     return [k for k, v in STYLES.items() if v["ready"] or not ready_only]
 
 
+def saved_style(cfg: dict) -> str:
+    """The style a saved config opens: always Work Package. An older install may have saved another review style in
+    config "style"; the Layout Marketplace replaced them, so that choice never brings one back (--style still opens one)."""
+    return DEFAULT
+
+
 def require(style: str | None) -> str:
     style = (style or DEFAULT).lower()
     if style not in STYLES:
@@ -88,6 +94,41 @@ def _json_tag(obj, **attrs) -> str:
     return f'<script type="application/json"{a}>' + json.dumps(obj, ensure_ascii=False).replace("<", "\\u003c") + "</script>"
 
 
+# what a managed read gap means, in words: the part that wasn't read, why, and what the reader can do
+SECTION_NAMES = {"files": "Changed-file list", "comments": "PR comments", "inline_comments": "Inline comments", "reviews": "Reviews",
+                 "threads": "Review threads", "checks": "CI checks", "statuses": "Commit statuses", "annotations": "Check annotations",
+                 "readiness": "Merge readiness", "history": "Commit history"}
+SECTION_STATUS = {
+    "unavailable": ("Qodo can't read this from the git provider for this repository.", "Nothing to do here; the review works without it, but can't call this part clean."),
+    "permission_limited": ("Qodo's app doesn't have the permission to read this, so reading again won't change it.", "Give Qodo's app that permission on the repository, then use Refresh."),
+    "bounded": ("Reading stopped at its size limit before the end.", "Use Refresh to read it again."),
+    "malformed": ("Qodo returned something the review couldn't read.", "Use Refresh; if it happens again, report it."),
+}
+SECTION_UNCONFIRMED = ("It was read, but not confirmed complete.", "Use Refresh to read it again.")
+
+
+SECTION_FAILED = ("Qodo couldn't read it when the package was collected.", "Use Refresh to read it again.")   # unavailable with an error: a gateway or transport failure, not a missing capability
+
+
+def section_words(name: str, status: str, error: str = "") -> dict:
+    """One gap as words: {label, why, fix}; the raw name and status stay with it as the detail. An `unavailable`
+    read that recorded an error failed this time (Refresh may fix it); without one, the read isn't offered."""
+    why, fix = SECTION_FAILED if status == "unavailable" and error else SECTION_STATUS.get(status, SECTION_UNCONFIRMED)
+    return {"label": SECTION_NAMES.get(name, name.replace("_", " ").capitalize()), "why": why, "fix": fix}
+
+
+def collection_gap(data: dict) -> dict | None:
+    """The PRs asked for that didn't make it into the package, as {collected, requested, omitted, why, fix}; None when it's whole."""
+    coll = data.get("collection") or {}
+    if coll.get("complete") is not False:
+        return None
+    why = ("Collection stopped at its read limit before every PR was read." if coll.get("reason") == "budget_exhausted"
+           else "Some PRs couldn't be read.")
+    return {"collected": len(coll.get("collected_refs") or []), "requested": len(coll.get("requested_refs") or []),
+            "omitted": [str(r) for r in coll.get("omitted_refs") or []], "why": why,
+            "fix": "Use Refresh to try again, or start a review of the missing PRs on their own."}
+
+
 def evidence_limits(data: dict) -> dict:
     """What the managed reads couldn't confirm, per PR: sections not read in full, a changed-file list not confirmed complete,
     changed files missing from the review, patches not confirmed complete, overlap read warnings and a Qodo read error. `recorded` is false when the PR carries no completeness records at all (a package
@@ -100,7 +141,7 @@ def evidence_limits(data: dict) -> dict:
         listed = pr.get('files_complete', ((read.get('sections') or {}).get('files') or {}).get('complete'))
         prs.append({'key': pr.get('key', ''), 'title': pr.get('title', ''), 'recorded': bool(read) or any(f.get('patch_evidence') for f in files),
                     'files_list_complete': listed is True, 'files_missing': max(0, int(pr.get('files_missing') or 0)),
-                    'sections': [{'name': k, 'status': str(v.get('status') or ''), 'complete': v.get('complete') is True, 'source': str(v.get('source') or ''),
+                    'sections': [{'name': k, 'status': str(v.get('status') or ''), 'complete': v.get('complete') is True, 'source': str(v.get('source') or ''), **section_words(k, str(v.get('status') or ''), str(v.get('error') or '')),
                                   **({'capability': True, 'note': str(v.get('note') or '')} if v.get('status') == 'permission_limited' else {}),   # a permission Qodo's access lacks
                                   'tried': [{'via': str(a.get('via') or ''), 'error': str(a.get('error') or '')} for a in (v.get('attempts') or [])[1:]
                                             if isinstance(a, dict) and not a.get('ok')]}   # the fallback steps that failed after Qodo's read, each fixable here
@@ -114,25 +155,35 @@ def evidence_limits(data: dict) -> dict:
 
 
 def limits_block(lim: dict) -> str:
-    """Evidence limits for a style without the Work Package script (which shows them in its refresh details): one folded block, a line per PR."""
+    """Evidence limits for a style without the Work Package script (which shows them in its refresh details): one folded block, a line per PR,
+    each gap in words (what wasn't read, why, what to do); the raw section and status stay in a tooltip."""
     rows = []
     for p in lim['prs']:
         if not p['recorded']:
-            gaps = ['no completeness recorded, so no read can be confirmed complete']
+            gaps = ['This PR was collected before reads recorded whether they were complete, so none of them can be confirmed complete. Use Refresh to read it again.']
         else:
-            gaps = [f"{s['name']} not readable with Qodo's access (permission, not a read failure)" if s.get('capability') else
-                    f"{s['name']} not read in full ({s['status'] or 'unknown'})" for s in p['sections'] if not s['complete']]
+            gaps = [f"<span title=\"{_esc(s['name'])}: {_esc(s['status'] or 'unknown')}\">{_esc(s.get('label') or s['name'])}</span> "
+                    + ("isn't readable with Qodo's access. " if s.get('capability') else "wasn't read in full. ") + f"{_esc(s.get('note') or s.get('why') or '')} {_esc(s.get('fix') or '')}".strip()
+                    for s in p['sections'] if not s['complete']]
             if not p['files_list_complete'] and not any(s['name'] == 'files' and not s['complete'] for s in p['sections']):
-                gaps.append('changed-file list not confirmed complete')
+                gaps.append('The changed-file list isn\'t confirmed complete, so some changed files may be missing.')
             if p['files_missing']:
-                gaps.append(f"{p['files_missing']} changed file(s) missing from the review")
+                gaps.append(f"{p['files_missing']} changed file{'' if p['files_missing'] == 1 else 's'} the PR reports {'is' if p['files_missing'] == 1 else 'are'} missing from the review.")
             if p['files_open'] or p['files_unrecorded']:
-                gaps.append(f"patches confirmed complete: {p['files'] - len(p['files_open']) - p['files_unrecorded']} of {p['files']}")
-        gaps += [f'overlapping work: {w}' for w in p.get('overlaps') or []] + ([f"Qodo findings: {p['qodo_error']}"] if p.get('qodo_error') else [])   # read failures show with or without completeness records
-        rows.append(f"<li><b>{_esc(p['key'])}</b>: {_esc('; '.join(gaps) or 'every section and patch read in full')}</li>")
+                gaps.append(f"The full patch was confirmed for {p['files'] - len(p['files_open']) - p['files_unrecorded']} of {p['files']} changed files.")
+        gaps += [f"Couldn't read overlapping work: {_esc(w)}" for w in p.get('overlaps') or []] + ([f"Couldn't read Qodo's findings: {_esc(p['qodo_error'])}"] if p.get('qodo_error') else [])   # read failures show with or without completeness records
+        items = ''.join(f'<li>{g}</li>' for g in gaps) or '<li>Every part was read in full.</li>'
+        rows.append(f"<li><b>{_esc(p['key'])}</b><ul>{items}</ul></li>")
     return ('<details class="ck-limits" style="margin:16px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-size:13px">'
             '<summary style="cursor:pointer;font-weight:600">Fetch requests</summary><p style="color:var(--muted)">Each PR is read through Qodo\'s managed tools, a page at a time. '
-            'Unread or unconfirmed evidence never counts as a clean review. Diagrams and fonts load from their public CDNs.</p><ul>' + ''.join(rows) + '</ul></details>')
+            'A part that wasn\'t read in full never counts as a clean review. Diagrams and fonts load from their public CDNs.</p><ul>' + ''.join(rows) + '</ul></details>')
+
+
+def gap_block(gap: dict) -> str:
+    """The missing PRs, in the page's flow for a style without the Work Package script (Work Package draws it above each page)."""
+    return ('<div role="status" class="ck-gap" style="margin:16px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-size:13px">'
+            f"<b>{gap['collected']} of {gap['requested']} requested PRs are in this review.</b> {_esc(gap['why'])} "
+            f"Missing: {_esc(', '.join(gap['omitted']) or 'unknown')}. {_esc(gap['fix'])}</div>")
 
 
 def _esc(s: str) -> str:
@@ -196,7 +247,7 @@ def render(style: str, sdir: Path, *, mode: str = "snapshot", title: str | None 
     tpl = (STYLES_DIR / meta["template"]).read_text()
     if '{{PACKAGE_SCRIPT}}' in tpl:
         script = (STYLES_DIR / 'package.js').read_text()
-        for mark, part in (('/*@READER@*/', 'reader.js'), ('/*@EVIDENCE@*/', 'evidence.js'), ('/*@WELCOME@*/', 'welcome.js'), ('/*@NAV@*/', 'nav.js')):   # parts in their own files keep package.js under the 512 KiB limit
+        for mark, part in (('/*@READER@*/', 'reader.js'), ('/*@EVIDENCE@*/', 'evidence.js'), ('/*@WIDGETDATA@*/', 'widgetdata.js'), ('/*@HUMANDEC@*/', 'humandec.js'), ('/*@WELCOME@*/', 'welcome.js'), ('/*@NAV@*/', 'nav.js')):   # parts in their own files keep package.js under the 512 KiB limit
             script = script.replace(mark, (STYLES_DIR / part).read_text(), 1)
         tpl = tpl.replace('{{PACKAGE_SCRIPT}}', (STYLES_DIR / 'product-state.js').read_text() + '\n' + script)
     kit = (STYLES_DIR / "kit.js").read_text()
@@ -212,10 +263,11 @@ def render(style: str, sdir: Path, *, mode: str = "snapshot", title: str | None 
             tpl += limits_block(host['limits'])
     if mode == "serve" and access_link:   # served to a browser that already holds access: Open in external browser asks the server to open a one-time link (never in a snapshot, never a key in the page)
         host['access_link'] = True
-    if enabled(data) and (data.get('collection') or {}).get('complete') is False:
-        coll = data['collection']
-        gap = f"Work package collection incomplete: {len(coll.get('collected_refs') or [])} of {len(coll.get('requested_refs') or [])} requested changes retained. Omitted: {', '.join(coll.get('omitted_refs') or []) or 'some source evidence'}."
-        tpl = tpl.replace('</title>', '</title><div role="status" style="padding:12px;background:var(--surface);color:var(--ink);border:1px solid var(--line)">' + _esc(gap) + '</div>', 1)
+    gap = collection_gap(data) if enabled(data) else None
+    if gap:   # Work Package draws it in its own flow, under its fixed header and nav; the other styles' headers are sticky
+        host['collection_gap'] = gap
+        if '{{PACKAGE_SCRIPT}}' not in (STYLES_DIR / meta['template']).read_text():   # a fragment has no <body>: first in the body as_document makes
+            tpl = tpl.replace('</title>', '</title>' + gap_block(gap), 1)
     html = tpl.replace("{{TITLE}}", _esc(page_title), 1)
     extra = ""
     if "{{WALKTHROUGH}}" in html:   # Execution paths, Code changes and Finding review: always drawn, with data only when the session has their files

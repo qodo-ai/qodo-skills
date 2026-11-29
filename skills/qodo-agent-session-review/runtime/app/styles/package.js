@@ -386,7 +386,8 @@ function riskHeadline(own = false) {   // own: inside the Risk assessment widget
 }
 const riskHelp = () => (RK && RK.meanings ? `<button class="rhelp" data-rhelp="1" aria-expanded="${!!S.rhelp}" aria-label="What the levels mean" title="What the levels mean">?</button>` : "");
 function bRisk() {   // Merge Risk on top, then Quality, then plan alignment: Hussam's order
-  if (!RK || !RK.scenarios.length) return `<section class="card impact"><div class="ih chead"><b>Merge Risk ${rchip("unknown")}</b></div><p class="muted" style="margin:6px 0 0">${C.risk && C.risk.error ? esc(C.risk.error) : "No failure scenarios to assess yet: the review writes them as parts, each with its three factors."}</p>${riskNoScenarioFolds()}</section>`;
+  if (!RK || !RK.scenarios.length) return `<section class="card impact"><div class="ih chead"><b>Merge Risk ${rchip("unknown")}</b></div>${C.risk && C.risk.error ? missHtml({ what: "Merge Risk couldn't be worked out from this review's data.", fix: "Use Refresh to try again; if it happens again, report it with the details below.", detail: C.risk.error })
+    : `<p class="muted" style="margin:6px 0 0">No failure scenarios to assess yet: the review writes them as parts, each with its three factors.</p>`}${riskNoScenarioFolds()}</section>`;
   const range = RK.range ? ` <span class="muted">could be ${esc(RW(RK.range[0]))}–${esc(RW(RK.range[1]))}</span>` : "";
   const none = RK.source === "none" ? ` <span class="muted">· not assessed yet: the review hasn't written the factors</span>` : "";
   const help = riskHelp();
@@ -516,8 +517,7 @@ function bIssues() {
   const dRow = (d) => `<li><span><b>${md(d.text)}</b><span class="muted">${esc(shortPr(d.pr))}${(d.effects || []).length ? ` · silent: ${esc(d.effects.join(", "))}` : ""}</span>${d.why ? `<span class="qwhy">${md(d.why)}</span>` : ""}${d.status !== "planned" ? decCalls(d) : ""}</span></li>`;
   const plan = DECS.length || HEADSUP.length ? `<p class="bkick">Plan alignment</p><div class="bfolds qfolds">` + KIND.filter(([st]) => nd(st).length).map(([st, name, tone]) => flowFold("qp:" + st, name, chipOf(tone, String(nd(st).length)), `<ul class="qlist qdec">${nd(st).map(dRow).join("")}</ul>`, false, st === "planned" ? "ci" : "dec", "chip")).join("")
     + (HEADSUP.length ? flowFold("qp:heads", "Heads-ups still open", chipOf("medium", String(HEADSUP.length)), `<ul class="qlist">${HEADSUP.map((h) => `<li><span><b>${md(h.text)}</b>${h.why ? `<span class="qwhy">${md(h.why)}</span>` : ""}</span></li>`).join("")}</ul>`, false, "flag", "chip") : "") + `</div>` : "";
-  const dr = ((KIT.host.styles || []).find((x) => x.id === "decisions") || {}).url;
-  const more = `<div class="rcopyrow qmore">${hasQuality() ? `<button class="btn sm" data-qsec="findings" data-qall="1">All of it in the Quality tab →</button>` : ""}${dr ? ` <a class="btn sm" href="${esc(dr)}">Decision Review →</a>` : ""}</div>`;
+  const more = `<div class="rcopyrow qmore">${hasQuality() ? `<button class="btn sm" data-qsec="findings" data-qall="1">All of it in the Quality tab →</button>` : ""}</div>`;
   return `<section class="card issues">${summary}${found}${plan}${more}</section>`;
 }
 function productToolsRow(list) {
@@ -623,21 +623,25 @@ function dRefs(d) {   // where the human instruction lives: the decision's own l
 function decSub() { const ds = allDecisions().filter((d) => DATTN.includes(d.status)); if (!ds.length) return ""; const R = drec(), n = (s) => ds.filter((d) => d.status === s).length, ok = ds.filter((d) => R.calls[d.pr + "|" + d.id] === "accept").length;
   const c = (tone, t) => chip(tone ? pkDot([tone, t]) : esc(t), "pkn");   // the header's counts as chips, as Package contents has them
   return [n("unplanned") && c("bad", `${n("unplanned")} unplanned`), n("changed") && c("warn", `${n("changed")} deviation${n("changed") === 1 ? "" : "s"}`), c("", `${ok} of ${ds.length} accepted`)].filter(Boolean).join(""); }
-function decRow(d, R) {   // a row per decision, as Package contents has them; a click opens its full text and the answer
-  const uid = d.pr + "|" + d.id, call = R.calls[uid], ok = call === "accept", dir = (R.dirs || {})[uid] || "", open = DOPEN[uid] ?? false, [pl, tone] = DPLAN[d.status], k = dKind(d), refs = dRefs(d);
+function dRowHtml(uid, n, title, cells, body, ok, qa) {   // a decision row, as Package contents has them: a click opens its body. Agent and human decisions share it
+  const open = DOPEN[uid] ?? false, row = `<tr class="pkt-r dtr${ok ? " ok" : ""}" data-dtog="${esc(uid)}"${qa ? ` data-qa="${esc(qa)}"` : ""} aria-expanded="${open}" tabindex="0"><td><div class="pkt-n"><span class="pkt-cv" aria-hidden="true"></span><span class="dnum">${n}</span><b class="dtitle" title="${esc(title)}">${md(title)}</b></div></td>${cells.map((c) => `<td>${c}</td>`).join("")}</tr>`;
+  return open ? `<tbody>${row}<tr class="dtx"><td colspan="${cells.length + 1}"><div class="dbody">${body()}</div></td></tr></tbody>` : `<tbody>${row}</tbody>`;
+}
+const dTab = (heads, rows) => `<div class="tscroll pkt-w"><table class="pkt-tab dtab"><thead><tr>${heads.map((h) => `<th>${h}</th>`).join("")}</tr></thead>${rows}</table></div>`;
+const dAllBtn = (uids) => { const on = uids.some((u) => DOPEN[u]), t = on ? "Collapse all" : "Expand all"; return uids.length ? `<button class="btn sm trall" data-dall="${on ? "close" : "open"}" aria-expanded="${on}" aria-label="${t}" title="${t}">${svg(BARICON[on ? "collapse" : "expand"])}</button>` : ""; };
+function decRow(d, R) {   // a row per decision; a click opens its full text and the answer
+  const uid = d.pr + "|" + d.id, call = R.calls[uid], ok = call === "accept", dir = (R.dirs || {})[uid] || "", [pl, tone] = DPLAN[d.status], k = dKind(d), refs = dRefs(d);
   const said = d.plan ? md(d.plan) : "The human instructions say nothing about this.";
   const rp = /^[^/]+\/([^#]+)#(\d+)$/.exec(String(d.pr || "")), pu = (C.prs.find((x) => x.key === d.pr) || {}).url;   // the repo and the PR number, each in its own column
   const ans = ok ? pkDot(["ok", "Accepted"]) : call === "fix" ? pkDot(["warn", "Revision asked"]) : '<span class="pkd">Open</span>';
-  const row = `<tr class="pkt-r dtr${ok ? " ok" : ""}" data-dtog="${esc(uid)}" data-qa="ad:${esc(uid)}" aria-expanded="${open}" tabindex="0"><td><div class="pkt-n"><span class="pkt-cv" aria-hidden="true"></span><span class="dnum">${d.n}</span><b class="dtitle" title="${esc(d.text)}">${md(d.text)}</b></div></td>
-    <td>${pkDot([{ high: "bad", medium: "warn" }[tone] || "ok", pl])}</td><td><span class="dkind ${k}">${k === "product" ? "Behavior" : "Technical"}</span></td><td><span class="pkd">${esc(rp ? rp[1] : "")}</span></td><td>${rp ? (pu ? `<a class="dpr" href="${esc(pu)}" target="_blank" rel="noopener" title="Open on GitHub">#${esc(rp[2])}</a>` : `#${esc(rp[2])}`) : esc(d.pr)}</td><td>${ans}</td></tr>`;
-  if (!open) return `<tbody>${row}</tbody>`;
-  return `<tbody>${row}<tr class="dtx"><td colspan="6"><div class="dbody"><section class="dsec"><h4>Human instruction</h4><p>${said}</p>${DSRC[d.source] ? `<p class="dfrom">From ${esc(DSRC[d.source])}</p>` : ""}
+  const cells = [pkDot([{ high: "bad", medium: "warn" }[tone] || "ok", pl]), `<span class="dkind ${k}">${k === "product" ? "Behavior" : "Technical"}</span>`, `<span class="pkd">${esc(rp ? rp[1] : "")}</span>`, rp ? (pu ? `<a class="dpr" href="${esc(pu)}" target="_blank" rel="noopener" title="Open on GitHub">#${esc(rp[2])}</a>` : `#${esc(rp[2])}`) : esc(d.pr), ans];
+  return dRowHtml(uid, d.n, d.text, cells, () => `<section class="dsec"><h4>Human instruction</h4><p>${said}</p>${DSRC[d.source] ? `<p class="dfrom">From ${esc(DSRC[d.source])}</p>` : ""}
         ${refs.length ? `<div class="drefs">${refs.map((r) => `<a class="dref" href="${esc(r.url)}" target="_blank" rel="noopener" title="${esc(r.url)}">${esc(r.title || r.url)}</a>`).join("")}</div>` : ""}</section>
       <section class="dsec"><h4>Agent decision</h4>${d.why ? `<p>${md(d.why)}</p>` : ""}${d.pattern ? `<p class="muted">${md(d.pattern)}</p>` : ""}${(d.effects || []).length ? `<p class="gap">Won't fail, behaves differently: ${esc(d.effects.join(", "))}</p>` : ""}${d.notice ? `<p class="dfrom">How we'd notice: ${md(d.notice)}</p>` : ""}</section>
       ${DREV[uid] ? `<div class="drev"><label class="dsec"><h4>New direction</h4><textarea data-drevt="${esc(uid)}" rows="3" placeholder="What should the agent do instead?">${esc(dir)}</textarea></label>
         <div class="drev-b">${call === "fix" ? `<button class="btn" data-drev="${esc(uid)}|withdraw" style="margin-right:auto">Withdraw the revision</button>` : ""}<button class="btn" data-drev="${esc(uid)}|cancel">Cancel</button><button class="btn pri" data-drev="${esc(uid)}|send">Revise decision</button></div></div>`
       : `${call === "fix" && dir ? `<div class="dsec ddir"><h4>Your new direction</h4><p>${esc(dir)}</p></div>` : ""}
-      <div class="dact"><button class="btn pri" data-dcall="${esc(uid)}|accept" aria-pressed="${ok}">${ok ? "✓ Accepted" : "Accept"}</button><button class="btn" data-drev="${esc(uid)}|open" aria-pressed="${call === "fix"}">${call === "fix" ? "Edit the direction" : "Revise decision"}</button></div>`}</div></td></tr></tbody>`;
+      <div class="dact"><button class="btn pri" data-dcall="${esc(uid)}|accept" aria-pressed="${ok}">${ok ? "✓ Accepted" : "Accept"}</button><button class="btn" data-drev="${esc(uid)}|open" aria-pressed="${call === "fix"}">${call === "fix" ? "Edit the direction" : "Revise decision"}</button></div>`}`, ok, "ad:" + uid);
 }
 function bDecisions() {   // the decisions review belongs on the overview
   const all = allDecisions(); if (!all.length) return "";
@@ -648,12 +652,12 @@ function bDecisions() {   // the decisions review belongs on the overview
   const plans = [["attention", "Unplanned and deviations", cnt((d) => DATTN.includes(d.status))], ["all", "Any plan state", all.length]].concat(Object.keys(DSHOW).filter((st) => cnt((d) => d.status === st)).map((st) => [st, DSHOW[st], cnt((d) => d.status === st)]));
   const ds = all.filter((d) => (DF.kind === "all" || dKind(d) === DF.kind) && dPlanOn(d));
   const sel = ddrop("plan", "Against the plan", DF.plan, plans);   // the plan filter as a dropdown, to keep the row short
-  return `<div class="dfilts">${seg("kind", "Decision type", kinds)}${sel}${(() => { const on = ds.some((d) => DOPEN[d.pr + "|" + d.id]), t = on ? "Collapse all" : "Expand all"; return ds.length ? `<button class="btn sm trall" data-dall="${on ? "close" : "open"}" aria-expanded="${on}" aria-label="${t}" title="${t}">${svg(BARICON[on ? "collapse" : "expand"])}</button>` : ""; })()}</div>${ds.length ? `<div class="tscroll pkt-w"><table class="pkt-tab dtab"><thead><tr><th>Decision</th><th>Against the plan</th><th>Type</th><th>Repo</th><th>PR</th><th>Answer</th></tr></thead>${ds.map((d) => decRow(d, R)).join("")}</table></div>` : `<p class="muted">No decision matches these filters.</p>`}`;
+  return `<div class="dfilts">${seg("kind", "Decision type", kinds)}${sel}${dAllBtn(ds.map((d) => d.pr + "|" + d.id))}</div>${ds.length ? dTab(["Decision", "Against the plan", "Type", "Repo", "PR", "Answer"], ds.map((d) => decRow(d, R)).join("")) : `<p class="muted">No decision matches these filters.</p>`}`;
 }
 document.addEventListener("keydown", (e) => { const r = e.target.closest && e.target.closest("[data-dtog]"); if (r && (e.key === "Enter" || e.key === " ") && e.target === r) { e.preventDefault(); r.click(); } });
 document.addEventListener("click", (e) => {
   const x = e.target.closest && e.target.closest("[data-dall]");   // the decisions in view, all at once
-  if (x) { document.querySelectorAll("[data-dtog]").forEach((d) => (DOPEN[d.dataset.dtog] = x.dataset.dall === "open")); return keepScroll(() => {}); }
+  if (x) { (x.closest(".sbody, .wfm-b, .rd-w") || document).querySelectorAll("[data-dtog]").forEach((d) => (DOPEN[d.dataset.dtog] = x.dataset.dall === "open")); return keepScroll(() => {}); }
   const tr = e.target.closest && e.target.closest("[data-dtog]");   // a row opens or closes its detail; its links still work
   if (tr && !e.target.closest("a, button")) { DOPEN[tr.dataset.dtog] = !DOPEN[tr.dataset.dtog]; return keepScroll(() => {}); }
   const f = e.target.closest && e.target.closest("[data-dfilt]");
@@ -674,8 +678,6 @@ function decisionsLine(title = "Agent decisions", planOnly = false) {
   const ds = planOnly ? DECS.filter((d) => d.source && d.source !== "inferred") : DECS;   // plan alignment: only decisions set against a real plan; heads-ups stay
   if (!ds.length && !HEADSUP.length) return "";
   const n = (st) => ds.filter((d) => d.status === st).length, open = !!S.open.dec;
-  const dr = ((KIT.host.styles || []).find((x) => x.id === "decisions") || {}).url;
-  const link = dr ? `<a class="pmap-tog" href="${esc(dr)}" title="Every decision with its code; accept, ask why or ask for a fix">Decision Review →</a>` : "";
   const tog = `<button class="pmap-tog" data-tog="dec" aria-expanded="${open}">${open ? "▾ Fold" : "▸ Details"}</button>`;
   const sum = [n("unplanned") && `<span class="rk high">▲ ${n("unplanned")} ${planOnly ? `coding agent decision${n("unplanned") === 1 ? "" : "s"} not in the plan` : "decided on its own"}</span>`, n("changed") && `<span class="rk medium">● ${n("changed")} done differently${planOnly ? " from the plan" : ""}</span>`,
     n("missing") && `<span class="rk medium">○ ${n("missing")} planned, missing</span>`, HEADSUP.length && `<span class="gap">⚑ ${HEADSUP.length} heads-up${HEADSUP.length === 1 ? "" : "s"} still open</span>`,
@@ -683,8 +685,8 @@ function decisionsLine(title = "Agent decisions", planOnly = false) {
   const MARK = { unplanned: ["high", "▲"], changed: ["medium", "●"], missing: ["medium", "○"] };
   const top = ["unplanned", "changed", "missing"].flatMap((st) => ds.filter((d) => d.status === st)).slice(0, 5);
   const list = open ? `<ul class="declist">${top.map((d) => `<li><span class="rk ${MARK[d.status][0]}">${MARK[d.status][1]}</span> ${md(d.text)} <span class="muted">${esc(shortPr(d.pr))}${(d.effects || []).length ? ` · silent: ${esc(d.effects.join(", "))}` : ""}</span></li>`).join("")}${HEADSUP.slice(0, 3).map((h) => `<li><span class="gap">⚑</span> ${md(h.text)} <span class="muted">heads-up${h.pr ? " · " + esc(shortPr(h.pr)) : ""}</span></li>`).join("")}</ul>${(() => { const more = ds.filter((d) => MARK[d.status]).length - top.length;
-    return more > 0 ? `<p class="inote">${more} more ${dr ? `in <a href="${esc(dr)}">Decision Review</a>` : "in Decision Review"}, each with its code.</p>` : ""; })()}` : "";
-  return `<div class="checks-line"><div class="chead"><b class="ctitle">${title}</b><span class="dacts">${open ? link : ""}${tog}</span></div><div class="srow"><span class="isum">${sum}</span></div>${list}</div>`;
+    return more > 0 ? `<p class="inote">${more} more in the Agent decisions widget, each with its code.</p>` : ""; })()}` : "";
+  return `<div class="checks-line"><div class="chead"><b class="ctitle">${title}</b><span class="dacts">${tog}</span></div><div class="srow"><span class="isum">${sum}</span></div>${list}</div>`;
 }
 const impactRow = (r) => `<div class="ir ${r.risk}"><span class="rk ${r.risk}" title="Regression risk">${RISK[r.risk][0]} ${RISK[r.risk][1]}${r.door === "one-way" ? `<br><span class="door one sm">▲ one-way</span>` : ""}</span>
     <div class="ib"><b>${esc(r.component)}</b>${r.change ? ` <span class="muted">· ${md(r.change)}</span>` : ""}${r.affects.length ? `<div class="ia">→ ${r.affects.map(esc).join(", ")}</div>` : ""}${r.fails ? `<div class="iw"><b>If it breaks:</b> ${md(r.fails)}</div>` : r.why ? `<div class="iw">${md(r.why)}</div>` : ""}${r.notice ? `<div class="iw ${silent(r) ? "gap" : ""}"><b>We'd notice:</b> ${md(r.notice)}</div>` : ""}${r.undo ? `<div class="iw"><b>Undo:</b> ${md(r.undo)}</div>` : ""}</div>
@@ -1322,7 +1324,7 @@ function agoText(iso) {   // "just now", "5 min ago", "3 h ago", "2 days ago"
   return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : pl(Math.round(m / 1440), "day") + " ago";
 }
 function freshHtml() {   // the side nav's foot: how long ago the review's data was read, then More and Settings
-  return `<span class="hago snav-ago">${C.reviewed_at ? esc(agoText(C.reviewed_at)) : ""}</span><button type="button" class="snav-fd snav-more" data-nvmore aria-haspopup="menu" aria-expanded="false" aria-label="More" title="More"><svg class="sico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button><button type="button" class="snav-fd snav-set" data-settings-open aria-haspopup="dialog" aria-label="Settings" title="Settings">${MICON.gear}</button>`;
+  return `<span class="hago snav-ago">${C.reviewed_at ? "Refreshed " + esc(agoText(C.reviewed_at)) : ""}</span><button type="button" class="snav-fd snav-more" data-nvmore aria-haspopup="menu" aria-expanded="false" aria-label="More" title="More"><svg class="sico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button><button type="button" class="snav-fd snav-set" data-settings-open aria-haspopup="dialog" aria-label="Settings" title="Settings">${MICON.gear}</button>`;
 }
 function refreshHtml() {   // the header's primary button: refresh the review; its details (fetch time, the data folder, server, commits, evidence, access) on hover
   const moved = C.prs.some((p) => (LIVE[p.key] || {}).moved), live = KIT.served && !C.demo;
@@ -1330,7 +1332,7 @@ function refreshHtml() {   // the header's primary button: refresh the review; i
 }
 const folderBtn = () => KIT.served ? `<button type="button" class="ft-fold" data-reveal aria-label="${/Mac/.test(navigator.platform) ? "Open the data folder in Finder" : "Open the data folder"}" title="${/Mac/.test(navigator.platform) ? "Open in Finder" : "Open the data folder"}: this review's session folder (sessions/${esc(KIT.host.session || "")})">${MICON.folder}</button>` : "";   // in the refresh details, beside when the data was fetched
 const drawHead = () => { $("#cknav").innerHTML = headActions(); $("#snavfoot").innerHTML = freshHtml(); };   // the header's buttons and the nav's refresh, drawn together
-setInterval(() => { const h = document.querySelector(".hago"); if (h && C.reviewed_at) h.textContent = agoText(C.reviewed_at); }, 60000);   // the label keeps up as time passes
+setInterval(() => { const h = document.querySelector(".hago"); if (h && C.reviewed_at) h.textContent = "Refreshed " + agoText(C.reviewed_at); }, 60000);   // the label keeps up as time passes
 function freshTip() {   // when the data was read and whether the server answers, then the PR commits (in a dialog) and the evidence limits
   const at = C.reviewed_at ? new Date(C.reviewed_at) : null, when = at && !isNaN(at) ? at.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
   const act = C.demo ? "The demo is fixed; there's nothing to re-read." : KIT.served ? ""
@@ -1352,8 +1354,6 @@ async function srvPing() {   // every 15 s: is the local server still answering?
   finally { clearTimeout(t); srvPaint(); }
 }
 if (KIT.served && !C.demo) { srvPing(); setInterval(srvPing, 15000); setInterval(srvPaint, 5000); }   // the "ago" keeps up between pings
-const LAYOUT1 = { cockpit: "Agent Session Review", focus: "Focus", risk: "Briefing", package: "Work Package", guided: "Guided", behavior: "Behavior", console: "Console", onepage: "One-page", decisions: "Decisions" };   // short layout labels
-const oneWord = (s) => LAYOUT1[s.id] || String(s.name || "").split(" ")[0];
 const MICON = {
   gear: '<svg class="sico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>',
   layout: '<svg class="sico" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>',
@@ -1368,9 +1368,9 @@ function keysHtml() {   // the keys for the part of the page being read; clickin
       : `<button class="kd-row" ${a ? `data-kd="${a}"` : "disabled"}><span class="kd-k"><kbd>${esc(k)}</kbd></span><span>${esc(t)}</span></button>`; }).join("")}</div>`;
 }
 function settingsHtml() {   // the Settings modal: its tabs down the left, like a small side menu; the open one on the right
-  const tabs = [["general", "General", MICON.gear], KIT.served && ["packages", "File paths", MICON.folder], ["style", "Review style", MICON.layout], ["keys", "Shortcuts", MICON.keys]].filter(Boolean);
+  const tabs = [["general", "General", MICON.gear], KIT.served && ["packages", "File paths", MICON.folder], ["keys", "Shortcuts", MICON.keys]].filter(Boolean);
   if (!tabs.some((t) => t[0] === SETTAB)) SETTAB = "general";
-  const body = SETTAB === "keys" ? keysHtml() : SETTAB === "style" ? stylesTab()
+  const body = SETTAB === "keys" ? keysHtml()
     : SETTAB === "packages" ? `<p class="smod-k">File paths</p><div class="smod-r smod-src"><span><b>Work package folder</b><em>The Workpackage menu lists the packages in this folder, and new reviews are collected into it</em></span>
         <form class="src-f" data-src-form><input class="src-in" name="path" spellcheck="false" autocomplete="off" placeholder="Loading…" aria-label="Work package folder"><button class="btn pri sm" type="submit">Save</button><button class="wz-ic src-rv" type="button" data-reveal="sessions" aria-label="Show the work package folder in Finder" title="Show in Finder">${MICON.folder}</button></form>
         <p class="src-m" aria-live="polite"></p></div>`
@@ -1406,25 +1406,9 @@ function setOpen(on) {
   if (on) { const vm = document.querySelector(".vw-m"), vb = document.querySelector("[data-vw]"); if (vm) vm.hidden = true; if (vb) vb.setAttribute("aria-expanded", "false"); m.innerHTML = settingsHtml(); m.hidden = false; (m.querySelector(".smod-t[aria-selected=true]") || m).focus(); if (SETTAB === "packages") srcLoad(); } else m.hidden = true;
 }
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.querySelector(".smod:not([hidden])")) { e.stopPropagation(); setOpen(false); } }, true);
-function stylesTab() {   // Settings › Review style: every style and saved layout, one row each with what it is
-  const H = KIT.host, here = H.style === "focus", own = here && RECIPE !== FOCUS ? RECIPE : null;
-  const fUrl = (H.styles.find((s) => s.id === "focus" && s.url && !s.needs) || {}).url;
-  const opt = (tag, attrs, name, on, what, later) => `<${tag} class="hopt vw-r smod-r sty-r${on ? " on" : ""}${later ? " later" : ""}" role="radio" aria-checked="${on}"${attrs}><i class="hrad" aria-hidden="true"></i><span><b>${esc(name)}</b>${what ? `<em title="${esc(what)}">${esc(what)}</em>` : ""}</span>${later ? "<em class=\"sty-ask\">Copy for Claude</em>" : ""}</${tag}>`;
-  const items = H.styles.slice().sort((a, b) => (b.id === "package") - (a.id === "package")).map((s) => s.id === H.style && !own ? opt("div", "", s.name, true, s.what)
-    : s.id === "focus" && here ? opt("button", ` data-ck-recipe="focus"`, s.name, false, s.what)
-    : s.id === H.style || (s.url && !s.needs) ? opt("a", ` href="${esc(s.url)}"`, s.name, false, s.what)
-    : s.ask ? opt("button", ` data-ck-ask="${esc(s.ask)}"`, s.name, false, "Claude Code makes this layout first: copy the request and paste it there", true) : "").join("");
-  const mine = KIT.recipes().map((r) => own && own.id === r.id ? opt("div", "", r.name, true, r.about)
-    : here ? opt("button", ` data-ck-recipe="${esc(r.id)}"`, r.name, false, r.about)
-    : fUrl ? opt("a", ` href="${esc(fUrl)}#style-${esc(r.id)}"`, r.name, false, r.about) : "").join("");
-  const create = here ? `<button class="ck-create" data-ck="create">＋ Create your own</button>` : fUrl ? `<a class="ck-create" href="${esc(fUrl)}#create">＋ Create your own</a>` : "";
-  return `<p class="smod-k">Review styles</p><div class="sty-l" role="radiogroup" aria-label="Review styles">${items}</div>`
-    + (mine || create ? `<p class="smod-k smod-k2">Your styles</p><div class="sty-l" role="radiogroup" aria-label="Your styles">${mine}</div>${create}` : "");
-}
 document.addEventListener("click", (e) => {
   const so = e.target.closest && e.target.closest("[data-settings-open]"); if (so) return setOpen(true);   // the gear opens Settings straight away
   const st = e.target.closest && e.target.closest("[data-settab]"); if (st) { SETTAB = st.dataset.settab; const m = document.querySelector(".smod"); m.innerHTML = settingsHtml(); m.querySelector(`[data-settab="${SETTAB}"]`).focus(); if (SETTAB === "packages") srcLoad(); return; }
-  if (e.target.closest && e.target.closest('.smod [data-ck-recipe], .smod [data-ck="create"]')) return setOpen(false);   // a style picked here: the page re-lays out behind
   const sk = e.target.closest && e.target.closest(".smod [data-kd]"); if (sk) { setOpen(false); return dockGo(sk.dataset.kd); }   // a shortcut clicked does it
   const wd = e.target.closest && e.target.closest("[data-wide]");
   if (wd) { WIDE = !WIDE; viewSet("wide", WIDE); wd.setAttribute("aria-checked", String(WIDE)); document.body.classList.toggle("wide", WIDE); return keepScroll(() => {}); }
@@ -1456,7 +1440,7 @@ function viewMenu() {   // Page view: how a page's widgets open, one mode at a t
   const opt = (k) => `<button class="hopt${VMODE === k ? " on" : ""}" role="menuitemradio" aria-checked="${VMODE === k}" data-vmode="${k}" title="${esc(VMDESC[k][1])}"><i class="hrad" aria-hidden="true"></i><b>${VMDESC[k][0]}</b></button>`;
   return `<p class="vw-h">Page view preferences</p><div class="hlay vw-lay"><button class="hsrow" data-hsub aria-haspopup="menu" aria-expanded="false"><span>Widgets open</span><b class="vw-cur">${VMDESC[VMODE][0]}</b><i class="hchev" aria-hidden="true">›</i></button><div class="hsub" role="menu" aria-label="How widgets open">${VMODES.map(opt).join("")}</div></div>`   // the mode as a sub-menu
     + `<div class="vw-sep"></div><button class="hsrow htg vw-r" role="menuitemcheckbox" aria-checked="${WIDE}" data-wide><span><b>Wide widgets</b><em>Widgets use more of the window's width</em></span><i class="hsw" aria-hidden="true"></i></button>`
-    + `<button class="hsrow htg vw-r" role="menuitemcheckbox" aria-checked="${FIT}" data-fit><span><b>Fit height to content</b><em>An open widget grows to show all of its content instead of scrolling inside its own box</em></span><i class="hsw" aria-hidden="true"></i></button>`;
+    + `<button class="hsrow htg vw-r" role="menuitemcheckbox" aria-checked="${FIT}" data-fit><span><b>Fit height to content</b><em>An open widget grows to show all of its content instead of scrolling inside its own box</em></span><i class="hsw" aria-hidden="true"></i></button>` + wdPrefRow();
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest && e.target.closest("[data-vw]"), m = document.querySelector(".vw-m");
@@ -2061,7 +2045,7 @@ const BLOCKS = {   // kept in step with BLOCKS in cockpit/recipes.py
   bhv: { label: "Primary behaviors", what: "Plain answers to a newcomer's first questions about the change", render: () => behOn() && (FLOW.answers || []).length ? behBody(`<ol class="bdecs">${FLOW.answers.map((a) => `<li><b>${md(a.q)}</b><p>${md(a.a)}</p></li>`).join("")}</ol>`) : "",
     sub: () => behOn() && (FLOW.answers || []).length ? chip(`${FLOW.answers.length} behavior${FLOW.answers.length === 1 ? "" : "s"}`) : "" },
   bdif: { label: "What's different", what: "How this path differs from the usual one, aspect by aspect", render: () => behBody(behPart("dif")?.body), sub: () => behSub("dif") },
-  bdec: { label: "Key decisions", what: "The design decisions behind the change, and what each was chosen over", render: () => behBody(behPart("dec")?.body), sub: () => behSub("dec") },
+  bdec: { label: "Key decisions", what: "The design decisions behind the change, and what each was chosen over", render: bHumanDec, sub: () => behSub("dec") },
   bcon: { label: "Contract changes", what: "The contracts the change alters, and which callers each one reaches", render: () => behBody(behPart("con")?.body), sub: () => behSub("con") },
   bhop: { label: "Hop by hop", what: "One request followed across systems: what each hop carries, returns and does on failure", render: () => { const x = behPart("hop"); return x && x.body ? behBody(`<p class="bhop-t">${x.title}</p>${x.body}`) : ""; }, sub: () => behSub("hop") },
   bwhy: { label: "Why it's being built", what: "The problem the change solves, with its sources", render: () => behOn() ? behBody(behWhy()) : "" },
@@ -2214,7 +2198,7 @@ function wfullDraw() {
   const B = BLOCKS[WFULL], fresh = !m, body = m && m.querySelector(".wfm-b"), top = body && m.dataset.w === WFULL ? body.scrollTop : 0;   // a new widget starts at its top
   const seq = wseq(), done = WFULL === WDONE;
   if (!m) { m = document.createElement("div"); m.id = "wfm"; m.className = "lmod"; document.body.appendChild(m); }
-  m.innerHTML = `<div class="lmod-c wfm-c" role="dialog" aria-modal="true" aria-label="Reader">${rdHead(true)}<div class="wfm-b sbody">${done ? wdoneHtml(seq) : rdTitle(WFULL, WFPAGE) + widgetHtml(WFULL)}</div>${rdFoot(true)}</div>`;   // Reader in Stepper: the header steps, the body holds the widget with its title
+  m.innerHTML = `<div class="lmod-c wfm-c" role="dialog" aria-modal="true" aria-label="Reader">${rdHead(true)}<div class="wfm-b sbody">${done ? wdoneHtml(seq) : rdTitle(WFULL, WFPAGE) + wBody(WFULL)}</div>${rdFoot(true)}</div>`;   // Reader in Stepper: the header steps, the body holds the widget with its title
   if (B && B.after) B.after(m);   // a widget's own setup (Finding review fills its frames here), in this dialog
   if (m.dataset.w === "system" && WFULL !== "system" && BLOCKS.system) BLOCKS.system.after();   // stepping off System hands the map back to the page's copy
   m.querySelector(".wfm-b").scrollTop = top; m.dataset.w = WFULL; if (fresh) m.querySelector("[data-wfm-close]").focus();
@@ -2222,7 +2206,7 @@ function wfullDraw() {
 const WDONE = "_done";   // full screen's last step, after every widget
 const wdoneHtml = (seq) => `<div class="wfm-done"><span class="wfm-done-i">${svg('<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>')}</span><h3>All done</h3><p class="muted">You've been through all ${seq.length} widgets in this review, page by page.</p>
   <div class="wfm-done-a"><button type="button" class="btn" data-wfstart>Start again</button><button type="button" class="btn" data-wfm-close>Close</button></div></div>`;
-const wseq = () => LAYOUT.pages.flatMap((p) => p.widgets.filter((w) => BLOCKS[w]).map((w) => [w, p.id]));   // every widget on every page, top to bottom: a widget on two pages counts twice
+const wseq = () => LAYOUT.pages.flatMap((p) => p.widgets.filter((w) => BLOCKS[w] && wdShown(w)).map((w) => [w, p.id]));   // every widget on every page, top to bottom: a widget on two pages counts twice
 let WFPAGE = null;   // the page of the open full-screen widget, so a widget on two pages keeps its place
 const wpos = (seq) => { const i = seq.findIndex(([w, p]) => w === WFULL && p === WFPAGE); return i >= 0 ? i : seq.findIndex(([w]) => w === WFULL); };
 function wfStep(dir) {   // full screen: the previous or next widget; past the last one, All done
@@ -2247,6 +2231,8 @@ const GLASSES = '<svg class="g24" viewBox="0 0 24 24" aria-hidden="true"><circle
 let READER = null, RDAT = 0;   // READER: "scroll" or "step" while open; RDAT: the widget in focus in Scroll, by its place in wseq()
 /*@READER@*/   // cockpit/styles.py puts app/styles/reader.js here, inside this scope
 /*@EVIDENCE@*/   // and app/styles/evidence.js here
+/*@WIDGETDATA@*/
+/*@HUMANDEC@*/
 /*@WELCOME@*/   // and app/styles/welcome.js
 /*@NAV@*/
 const soloHtml = (s) => `<div class="rpart" id="blk-${s.id}"><div class="sec solo" role="region" aria-label="${esc(s.label)}"><div class="ssum"><span class="stile">${sico(s.icon)}</span><h2>${esc(s.label)}</h2>${s.sub ? `<span class="ssub">${s.sub}</span>` : ""}${wfullBtn(s)}</div><div class="sbody">${s.html}</div></div></div>`;   // a widget that doesn't fold: a page's only one, or every one in Always open
@@ -2516,7 +2502,7 @@ function render() {
   const c = counts(), blocks = curBlocks();
   wpkMark();   // the PR filter (in the work package menu) narrows every widget
   const parts = EDIT ? curPage().widgets.map((w) => ({ id: "w-" + w, label: wname(w), icon: w }))
-    : blocks.map((b) => [b, (has(b) && widgetHtml(b)) || wEmpty(b)]).map(blockSec);
+    : blocks.map((b) => [b, wBody(b)]).map(blockSec);
   SECS = parts.length > 1;   // several widgets: listed in the nav as a sub-menu
   const FOLD = SECS || !OPENV();   // widgets fold by the Page view, however many the page holds
   if (!EDIT) parts.forEach((s) => { if (s.sub) return; const n = c[s.id] || 0, w = PCOUNT[s.id] || (parts.length === 1 && PCOUNT[S.tab]);   // the count lives in the widget's header, never above it
@@ -2524,8 +2510,8 @@ function render() {
   document.body.classList.toggle("tab-system", blocks.includes("system"));
   if (!blocks.includes("system") && typeof CM !== "undefined" && CM.endWalk) CM.endWalk();   // its bar sits on the page, not in the tab
   $("#tabs").innerHTML = navHtml(c, parts);
-  $("#panel").innerHTML = EDIT ? editHtml() : S.pr !== "all" && !S.pr.length ? `<p class="lempty">No PRs are selected. Pick one or more in the Workpackage menu's PR filter, or <button type="button" class="btn sm" data-pr-all>show all PRs</button>.</p>` : !blocks.length ? `<p class="lempty">This page has no widgets yet. Click <b>Edit</b> to add some.</p>` : VMODE === "tabs" ? wtabsHtml(parts) : FOLD ? `<div class="scol">${parts.map((p) => OPENV() ? soloHtml(p) : secHtml(p, SECT[S.tab], parts[0].id)).join("")}</div>`
-    : parts.map(soloHtml).join("");
+  $("#panel").innerHTML = EDIT ? editHtml() : gapHtml() + (S.pr !== "all" && !S.pr.length ? `<p class="lempty">No PRs are selected. Pick one or more in the Workpackage menu's PR filter, or <button type="button" class="btn sm" data-pr-all>show all PRs</button>.</p>` : !blocks.length ? `<p class="lempty">This page has no widgets yet. Click <b>Edit</b> to add some.</p>` : VMODE === "tabs" ? wtabsHtml(parts) : FOLD ? `<div class="scol">${parts.map((p) => OPENV() ? soloHtml(p) : secHtml(p, SECT[S.tab], parts[0].id)).join("")}</div>`
+    : parts.map(soloHtml).join(""));
   document.documentElement.style.setProperty("--hh", headH() + "px"); tocMark(); accFit(); psecFit(); caMark(); pmEyeFit(); unlinkWidgets();   // a full-screen widget follows the page's changes
   if (!EDIT) blocks.forEach((b) => BLOCKS[b] && BLOCKS[b].after && BLOCKS[b].after());   // parts may be a page's own sections now
   if (READER === "scroll") rdDraw();   // Reader's copy follows the page
@@ -3379,13 +3365,12 @@ const navSet = (xs) => { LAYOUT.pages = xs.filter((x) => x.widgets); LAYOUT.divi
 let LAYOUT = cleanLayout(store.get(LKEY, null)) || LDEF(), EDIT = false, LD = null;   // LD: the open dialog (the gallery or the page form)
 const has = (w) => Object.hasOwn(BLOCKS, w);   // Execution paths and Finding review exist only when the session holds their files
 function layoutRecipe() {   // every page and every widget on it, whether or not this review has data for it: an empty widget says so
-  return { ...RISKR, id: "package-layout", tabs: LAYOUT.pages.map((p) => ({ id: p.id, label: p.label, icon: p.icon, dividers: (LAYOUT.dividers || []).filter((d) => d.at === p.id).map((d) => d.label), blocks: p.widgets.slice() })) };
+  return { ...RISKR, id: "package-layout", tabs: wdHide(LAYOUT.pages.map((p) => ({ id: p.id, label: p.label, icon: p.icon, dividers: (LAYOUT.dividers || []).filter((d) => d.at === p.id).map((d) => d.label), blocks: p.widgets.slice() }))) };
 }
 const WEMPTY = { builder: "No execution paths were written for this review. Ask the coding agent for one.",
   codechg: "No code changes tree was written for this review. Ask the coding agent for one.",
   triage: "No findings triage was built for these PRs. Ask the coding agent for one.",
   system: "This review has no system map. It's drawn when the coding agent writes one with the review." };
-const wEmpty = (b) => `<p class="wempty">${esc(WEMPTY[b] || `${(WIDGETS[b] || [b])[0]} has nothing to show for this review yet.`)}</p>`;   // a widget with no data keeps its place and says why
 const curPage = () => LAYOUT.pages.find((p) => p.id === S.tab) || LAYOUT.pages[0];
 const WOPEN = {};   // folding sections (the walkthrough's flows) opened or closed by hand; otherwise they follow EXPAND
 function widgetHtml(b) {   // a page-sized widget shows its own sections one after another
@@ -3429,7 +3414,7 @@ function dialogHtml() {
   if (LD.kind === "mysave") return `<div class="lmod-c sm" role="dialog" aria-modal="true" aria-label="Add to my layouts"><div class="lmod-h"><b>Add to my layouts</b><button class="wz-ic" data-ly="close" aria-label="Close">✕</button></div>
     <p class="lmod-p">Saves your pages, widgets and each page's Page view. Find it in My layouts in the More menu, in any review.</p>
     <label class="wz-l">Layout name<input data-ly-name maxlength="40" value="${esc(LD.name)}" placeholder="e.g. My thorough review"></label>
-    <div class="wz-row"><button class="btn pri" data-ly="my-save">Save</button><button class="btn" data-ly="${LD.back ? "mine" : "close"}">Cancel</button></div></div>`;
+    <div class="wz-row"><button class="btn pri" data-ly="my-save">Save</button><button class="btn" data-ly="close">Cancel</button></div></div>`;
   if (LD.kind === "wname") return `<div class="lmod-c sm" role="dialog" aria-modal="true" aria-label="Rename widget"><div class="lmod-h"><b>Rename widget</b><button class="wz-ic" data-ly="close" aria-label="Close">✕</button></div>
     <label class="wz-l">Name on ${esc(p.label)}<input data-ly-name maxlength="40" value="${esc(LD.name)}" placeholder="${esc((BLOCKS[LD.w] && BLOCKS[LD.w].label) || WIDGETS[LD.w][0])}"></label>
     <div class="wz-row"><button class="btn pri" data-ly="w-save">Save</button><button class="btn" data-ly="close">Cancel</button>${(p.names || {})[LD.w] ? `<button class="btn" data-ly="w-reset" style="margin-left:auto">Use its own name</button>` : ""}</div></div>`;
@@ -3521,10 +3506,8 @@ const LGAL = [
 const lgMode = (p, views) => ((views || {})[p.id] || {}).mode || (p.widgets.length === 1 ? "open" : "accordion");   // a page's Page view in a template: its own, else one widget open, several as an accordion
 function lgViews(pages, views) { pages.forEach((p) => (PV[p.id] = { wide: false, fit: false, ...((views || {})[p.id] || {}), mode: lgMode(p, views) })); store.set(PVKEY, PV); }   // set for every page, so no older choice leaks in
 const MYKEY = "cockpit:my-layouts";   // your saved layouts, kept with the app settings so every review has them
-if (!Array.isArray(store.get(MYKEY, null))) store.set(MYKEY, [{ id: "dana", name: "Dana's layout", from: "Dana's own layout", what: "Two pages: the scope (product, PRs, the verdict and Merge Risk) as tabs, then one review page with the reading, walkthrough, findings, decisions and the system",
-    pages: [{ id: "verdict", label: "Scope", icon: "ovw", names: { verdict: "Merge overview", prstable: "Package contents", summary: "Product overview" }, widgets: ["summary", "prstable", "verdict", "rsum"] },
-      { id: "code-reading", label: "Review", icon: "plan", widgets: ["plan", "builder", "codechg", "triage", "rsum", "decisions", "system", "arch"] }],
-    views: { verdict: { mode: "tabs" }, "code-reading": { mode: "accordion", fit: true, wide: false } } }]);   // the first time: Dana's layout to start from
+const mySeeded = (g) => g && g.id === "dana" && g.from === "Dana's own layout";   // an internal-testing layout older versions seeded; a layout you save never has this from
+{ const l = store.get(MYKEY, null); if (Array.isArray(l) && l.some(mySeeded)) store.set(MYKEY, l.filter((g) => !mySeeded(g))); }   // My layouts starts empty
 const myLayouts = () => (store.get(MYKEY, []) || []).filter((g) => g && g.id && g.name && cleanLayout(g)).map((g) => ({ ...g, mine: true, pages: cleanLayout(g).pages, dividers: cleanLayout(g).dividers, home: cleanLayout(g).home,
   from: g.from || (g.saved ? `Saved ${new Date(g.saved).toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : "Saved"), what: g.what || "Your pages, widgets and Page views, as you saved them" }));
 function mySave(name) {   // the layout and its Page views as they are now, under a name; the same name replaces that one
@@ -3588,11 +3571,11 @@ function lgalHtml() {
   const card = (g) => { const nw = g.pages.reduce((a, x) => a + x.widgets.length, 0);
     return `<div class="wtile lgt">${lgSketch(g)}<span class="wt-n"><b>${esc(g.name)}</b></span><span class="wt-d">${esc(g.what)}</span>
       <span class="lg-pages">${g.pages.map((x) => esc(x.label) + (x.widgets.length > 1 && LGMODE[lgMode(x, g.views)] ? ` <em>(${LGMODE[lgMode(x, g.views)]})</em>` : "")).join(" · ")}</span>
-      <span class="wt-f"><span class="wt-s">${esc(g.from)} · ${pl(g.pages.length, "page")}, ${pl(nw, "widget")}</span><button class="btn sm" data-ly="lgal-use" data-lyv="${esc(g.id)}" aria-label="Use the ${esc(g.name)} layout">Use</button></span></div>`; };
+      <span class="wt-f"><span class="wt-s">${pl(g.pages.length, "page")}, ${pl(nw, "widget")}</span><button class="btn sm" data-ly="lgal-use" data-lyv="${esc(g.id)}" aria-label="Use the ${esc(g.name)} layout">Use</button></span></div>`; };
   const sec = (title, sub, list) => list.length ? `<section class="wgal-sec"><p class="wgal-h">${title}<span>${sub}</span></p><div class="wgal">${list.map(card).join("")}</div></section>` : "";
-  const cards = sec("Review styles", "Each review style rebuilt as a Work Package layout", LGAL);   // the styles, then yours
-  return `<div class="lmod-c" role="dialog" aria-modal="true" aria-label="Layout Marketplace"><div class="lmod-h"><b>Layout Marketplace</b><button class="wz-ic" data-ly="close" aria-label="Close">✕</button></div>
-    <p class="lmod-p">Each review style's parts, in its order, rebuilt as a Work Package layout. Using one replaces your pages and widgets; change them after with Customize in the More menu.</p>${cards}</div>`;
+  const cards = sec("Layouts", "Ready-made ways to lay out a review", LGAL);
+  return `<div class="lmod-c" role="dialog" aria-modal="true" aria-label="Layout Marketplace"><div class="lmod-h">${LD.back ? `<button class="wz-ic" data-ly="close" aria-label="Back to Build your own review" title="Back">←</button>` : ""}<b>Layout Marketplace</b><button class="wz-ic" data-ly="close" aria-label="${LD.back ? "Back to Build your own review" : "Close"}">✕</button></div>
+    <p class="lmod-p">Using a layout replaces your pages and widgets; change them after with Customize in the More menu.</p>${cards}${LD.back ? `<div class="lmod-f"><button class="btn" data-ly="close">← Back to the questions</button><span></span></div>` : ""}</div>`;
 }
 setTimeout(wcAuto, 0);   // the first open, or a regenerated review, opens on the welcome page (welcome.js)
 const lDraw = () => { const ps = LAYOUT.pages; (LAYOUT.dividers || []).forEach((d) => { let i = ps.findIndex((x) => x.id === d.at); while (i >= 0 && i < ps.length && !ps[i].widgets.length) i++; d.at = i >= 0 && i < ps.length ? ps[i].id : null; });   // a divider above a page that goes moves to the next page
@@ -3600,19 +3583,19 @@ const lDraw = () => { const ps = LAYOUT.pages; (LAYOUT.dividers || []).forEach((
   if (!LAYOUT.pages.some((x) => x.id === S.tab)) S.tab = LAYOUT.pages[0].id;
   store.set(LKEY, LAYOUT); RECIPE = layoutRecipe(); save(); render(); drawHead(); };
 document.addEventListener("click", (e) => {
-  if (LD && e.target.id === "ldlg") return lDialog(null);   // a click beside the dialog closes it
+  if (LD && e.target.id === "ldlg") return lDialog(LD.back || null);   // a click beside the dialog closes it (back to the one it came from)
   const b = e.target.closest && e.target.closest("[data-ly]"); if (!b) return;
   const a = b.dataset.ly, v = b.dataset.lyv, p = curPage(), ws = p.widgets, i = +v;
   if (a === "mode") { EDIT = !EDIT; lDraw(); return EDIT || toast("Layout saved"); }   // every change is kept as it's made; Save layout leaves Edit mode
   if (a === "gallery") return lDialog({ kind: "gallery" });
-  if (a === "close") return lDialog(null);
+  if (a === "close") return lDialog(LD && LD.back || null);   // back: the dialog this one came from
   if (a === "add") {
     if (LD.newPage) { let id = rslug(WIDGETS[v][0]); while (LAYOUT.pages.some((x) => x.id === id)) id += "-2";
       LAYOUT.pages.push({ id, label: WIDGETS[v][0], icon: Object.hasOwn(SICON, v) ? v : "ovw", widgets: [v] }); S.tab = id; (LAYOUT.dividers || []).forEach((d) => { if (!LAYOUT.pages.some((x) => x.id === d.at)) d.at = id; }); LD.newPage = false; } else p.widgets.push(v);   // the next picks join the new page; a divider below the last page goes above it
     LD.added = (LD.added || 0) + 1; lDraw(); return lDialog(LD); }   // the gallery stays open: pick more, then Done
   if (a === "rm") { ws.splice(i, 1); return lDraw(); }
   if (a === "tpl") { const m = document.querySelector(".nv-mm"); if (m) m.hidden = true; return lDialog({ kind: "tpl", ...(store.get("cockpit:layout-template:2", null) || { who: "other", depth: "thorough", type: "full" }), kind: "tpl" }); }
-  if (a === "lgal") { const m = document.querySelector(".nv-mm"); if (m) m.hidden = true; return lDialog({ kind: "lgal" }); }
+  if (a === "lgal") { const m = document.querySelector(".nv-mm"); if (m) m.hidden = true; return lDialog({ kind: "lgal", back: LD && LD.kind === "tpl" ? LD : null }); }   // from the questions: back to them
   if (a === "lgal-use") { const g = LGAL.concat(myLayouts()).find((x) => x.id === v); if (!g) return; LAYOUT = cleanLayout({ pages: JSON.parse(JSON.stringify(g.pages)), dividers: JSON.parse(JSON.stringify(g.dividers || [])), home: g.home }) || LDEF(); S.tab = LAYOUT.home || LAYOUT.pages[0].id;
     lgViews(LAYOUT.pages, g.views); EDIT = false; lDialog(null); lDraw(); return toast(`Layout: ${g.name}`); }
   if (a === "tpl-pick") { const [k, val] = v.split(":"); LD[k] = val; return lDialog(LD); }
@@ -3627,9 +3610,9 @@ document.addEventListener("click", (e) => {
   if (a === "mine") { const m = document.querySelector(".nv-mm"); if (m) m.hidden = true; return lDialog({ kind: "mine" }); }
   if (a === "mine-ren-save") { const name = document.querySelector("[data-ly-name]").value.trim().slice(0, 40); if (!name) return document.querySelector("[data-ly-name]").focus();
     store.set(MYKEY, (store.get(MYKEY, []) || []).map((g) => (g && g.id === v ? { ...g, name } : g))); LD.ren = null; lDialog(LD); return toast(`Renamed to ${name}`); }
-  if (a === "my-new") { const m = document.querySelector(".nv-mm"); if (m) m.hidden = true; return lDialog({ kind: "mysave", name: "", back: !!(LD && LD.kind === "mine") }); }   // from My layouts, saving goes back to it
+  if (a === "my-new") { const m = document.querySelector(".nv-mm"); if (m) m.hidden = true; return lDialog({ kind: "mysave", name: "", back: LD && LD.kind === "mine" ? { kind: "mine" } : null }); }   // from My layouts, saving goes back to it
   if (a === "my-save") { const f = document.querySelector("[data-ly-name]"), name = f.value.trim().slice(0, 40); if (!name) return f.focus();
-    const had = (store.get(MYKEY, []) || []).some((g) => g && g.name === name); mySave(name); lDialog(LD.back ? { kind: "mine" } : null); return toast(had ? `Updated in My layouts: ${name}` : `Added to My layouts: ${name}`); }
+    const had = (store.get(MYKEY, []) || []).some((g) => g && g.name === name); mySave(name); lDialog(LD.back || null); return toast(had ? `Updated in My layouts: ${name}` : `Added to My layouts: ${name}`); }
   if (a === "my-rm") { const g = myLayouts().find((x) => x.id === v); store.set(MYKEY, (store.get(MYKEY, []) || []).filter((x) => x && x.id !== v)); LD.rm = null; lDialog(LD); return toast(`Deleted ${g ? g.name : "the layout"}`); }
   if (a === "page-new") return lDialog({ kind: "gallery", newPage: true });
   if (a === "div-new" || a === "div-edit") { const d = (LAYOUT.dividers || []).find((x) => x.id === v); return lDialog({ kind: "div", id: d && d.id, name: d ? d.label : "" }); }
@@ -3689,14 +3672,13 @@ document.addEventListener("keydown", (e) => {   // on a handle, the arrow keys m
   [xs[i], xs[j]] = [xs[j], xs[i]]; if (DRAGS[k].set) DRAGS[k].set(xs); lDraw(); const h = document.querySelector(`[data-grip="${k}:${j}"]`); if (h) h.focus();
 }, true);
 document.addEventListener("keydown", (e) => { if (!LD) return;
-  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); lDialog(null); }
+  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); lDialog(LD.back || null); }
   else if (e.key === "Enter" && e.target.matches && e.target.matches("[data-ly-name]")) { e.preventDefault(); document.querySelector('[data-ly="page-save"], [data-ly="div-save"], [data-ly="w-save"], [data-ly="my-save"], [data-ly="wpk-ren-save"], [data-ly="mine-ren-save"]').click(); } }, true);
 RECIPE = layoutRecipe(); TABS = tabsOf(RECIPE);
 const hasPlan = TABS.some(([id]) => id === "plan");   // Code map's page is "plan" here; only older styles fold a "plan" tab into the walkthrough
 const h0 = ((location.hash || "").slice(1) || "").replace(/^plan$/, hasPlan ? "plan" : "walk");
 if (S.tab === "plan" && !hasPlan) S.tab = "walk";
-if (/^style-/.test(h0)) { const r = findRecipe(h0.slice(6)); if (r) { RECIPE = r; store.set(KIT.ACTIVE, r.id); } }   // a link from another style's menu
-else if (TABS.some(([id]) => id === h0) || Object.hasOwn(BLOCKS, h0)) S.tab = h0;   // render() finds the tab holding a block
+if (TABS.some(([id]) => id === h0) || Object.hasOwn(BLOCKS, h0)) S.tab = h0;   // render() finds the tab holding a block
 else if (C.system && /^[cn]-/.test(h0)) S.tab = "system";   // a link to one contract or part opens the Contract Map (#system opens the tab)
 if (LAYOUT.home && TABS.some(([id]) => id === LAYOUT.home) && !/^style-/.test(h0) && !(C.system && /^[cn]-/.test(h0))) { S.tab = LAYOUT.home; save(); try { history.replaceState(null, "", "#" + LAYOUT.home); } catch (_) {} }   // a home page wins on every load
 render();
