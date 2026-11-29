@@ -192,6 +192,8 @@ def _local_review(fid: str, pr: dict) -> dict | None:
         why = ': '.join(x for x in (lr['failed'].get('code'), msg) if x) or 'the local review failed'
         return {'state': 'unavailable', 'supplied_by': None, 'fill': LOCAL_REVIEW_FILL,
                 'attempts': [{'via': 'local', 'read': 'qodo review --json', 'ok': False, 'error': why}]}
+    if not lr.get('at_head'):   # ran on an older commit: its findings may not match the branch tip, so a new review is due
+        return {'state': 'awaiting_local', 'supplied_by': None, 'attempts': [], 'fill': LOCAL_REVIEW_FILL, 'stale_commit': lr.get('commit')}
     return {'state': 'valid', 'supplied_by': 'local', 'attempts': []} if fid == 'pr.findings' else None
 
 

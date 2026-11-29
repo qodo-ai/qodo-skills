@@ -201,7 +201,7 @@ const CM = (() => {
     config: "Config", cli: "CLI", file: "File", budget: "Budget", capability: "Capability" };
   const TIER = ["Read these first", "Then these", "The rest of the changes", "Unchanged, for context"];
   const RISK = { high: "High risk", medium: "Medium risk", low: "Low risk" };
-  const short = (k) => String(k).includes("#") ? "#" + String(k).split("#").pop() : String(k).split("@").slice(1).join("@");
+  const short = (k) => { const PS = typeof C === "object" && C ? C.prs : null; const p = (PS || []).find((x) => x && x.key === k), m = /^[^/]+\/[^#@]+([#@])(.*)$/.exec(String(k)); return p ? (p.number != null ? "#" + p.number : String(p.head || "")) : m ? (m[1] === "#" ? "#" + m[2] : m[2]) : String(k); };   // #42, or a branch's name (see kit.js)
   const plain = (s) => String(s || "").replace(/`/g, "");
   const safeUrl = (u) => /^https?:\/\//.test(String(u || "")) ? u : null;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;

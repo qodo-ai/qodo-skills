@@ -149,6 +149,9 @@ def add(result: dict, *, pr: str | None = None, repo: str | None = None, branch:
            "commit": commit, "ran_at": _ran_at(result), "added_at": now_iso(), "result": result}
     if rec["branch"] == "HEAD":   # detached: no branch to match a PR by
         rec["branch"] = None
+    if not rec["repo"] and not rec["pr"] and cwd:   # no remote: the name branch collection gives the checkout (local/<folder>)
+        from ..branch_scope import checkout_repo
+        rec["repo"] = checkout_repo(cwd, rec["branch"])
     if not rec["pr"] and not (rec["repo"] and rec["branch"]):
         raise ValueError("can't tell which PR this review is for: pass --pr owner/repo#n, or --dir with the checkout on the PR's branch")
     if rec["local_review_id"].startswith("noid-"):   # no id of its own: one per branch and commit, never shared with another branch's identical output

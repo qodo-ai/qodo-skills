@@ -21,15 +21,18 @@ function brLocal(p) {   // the branch's local Qodo review: [state, words]; ok (a
 }
 const brReviewed = (p) => !!p.local_review && !p.local_review.failed;   // a local review ran (Package contents' Open findings)
 const brTodo = () => prs().filter((p) => isBr(p) && brLocal(p)[0] !== "ok");
+const sq = (s) => `'${String(s).replace(/'/g, "'\\''")}'`;   // one shell word, whatever the folder is called: quotes, $( ) and backticks stay text
 function brPrompt() {   // what Copy prompt copies: the local Qodo review of each branch that needs one, kept in this package
-  const L = "<session-review>", rows = brTodo().map((p, i) => { const co = (p.local || {}).checkout || "<checkout>", out = `local-review-${i + 1}.json`;
-    return [`- Branch \`${p.head}\` in "${co}" (base ${p.base_sha || p.base}):`,
-      `  1. Check that \`git -C "${co}" rev-parse --abbrev-ref HEAD\` prints \`${p.head}\` and \`git -C "${co}" status --porcelain --untracked-files=no\` prints nothing. Never switch branches; if either check fails, stop and tell me why.`,
-      `  2. In "${co}", run the local Qodo review of the whole branch as the qodo-review skill does: \`qodo review --base ${p.base_sha || p.base} --json > ${out}\`.`,
-      `  3. Keep it in the package, even if the review failed, so the page says why: \`${L} local add ${out} --dir "${co}" --commit "$(git -C "${co}" rev-parse HEAD)"\`.`].join("\n"); });
+  const L = "<session-review>", rows = brTodo().map((p, i) => { const co = sq((p.local || {}).checkout || "<checkout>"), base = String(p.base_sha || p.base || "").replace(/[^\w./-]/g, "");
+    const out = `"\${TMPDIR:-/tmp}/asr-local-review-${String(C.session).replace(/[^\w-]/g, "")}-${i + 1}.json"`, head = String(p.head).replace(/`/g, "");   // the result outside the checkout: an untracked file there would be reviewed
+    return [`- Branch \`${head}\` in ${co} (base ${base}):`,
+      `  1. Check that \`git -C ${co} rev-parse --abbrev-ref HEAD\` prints \`${head}\` and \`git -C ${co} status --porcelain\` prints nothing (no uncommitted or untracked files: the review would include them, and this package reviews the commits only). Never switch branches; if either check fails, stop and tell me why.`,
+      `  2. Run the local Qodo review of the whole branch as the qodo-review skill does, with your session context: \`(cd ${co} && qodo review --base ${base} --json) > ${out}\`.`,
+      `  3. Keep it in the package, even if the review failed, so the page says why: \`${L} local add ${out} --dir ${co} --commit "$(git -C ${co} rev-parse HEAD)"\`.`].join("\n"); });
   return [`Run a local Qodo review for Agent Session Review work package ${C.session}, one per branch below, with the qodo-agent-session-review skill (${L} is its launcher):`,
     ...rows, `Then run \`${L} refresh --session ${C.session}\` and tell me in one line what each review found.`].join("\n");
 }
+const brNotReady = (B) => B.filter((p) => brLocal(p)[0] !== "ok" || KIT.openFindings({ ...C, prs: [p] }).some(vrBlocks)).length;   // a mixed package's merge verdict counts these too
 function brCopy(btn) {   // copy the prompt; "Copied" for a moment, or the text selected when the clipboard is refused
   const text = brPrompt(), box = btn && btn.closest(".act, .wdn-a") || document.body;
   const shown = () => { if (!btn) return; const was = btn.textContent; btn.textContent = "Copied"; setTimeout(() => { btn.textContent = was; }, 1600); };
@@ -86,4 +89,4 @@ svg.br-pc{fill:none!important;stroke:currentColor!important}
 .vd-br>.act{grid-column:1/-1;margin:4px 0 0}
 </style>`);
 if (typeof WDACT === "object") WDACT.local = { label: "Copy prompt", run: brCopy, once: false, when: () => brTodo().length > 0 };   // the notification center's action slot: the same prompt, and it can be copied again
-Object.assign(globalThis, { isBr, scopeCount, brIcon, brChip, brHead, brHost, brReviewed, brCopy, brPrompt, brAction });   // package.js reaches these through globalThis, so its functions also run without this part
+Object.assign(globalThis, { isBr, scopeCount, brIcon, brChip, brHead, brHost, brReviewed, brCopy, brPrompt, brAction, brNotReady });   // package.js reaches these through globalThis, so its functions also run without this part

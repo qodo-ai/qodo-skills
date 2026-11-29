@@ -122,16 +122,18 @@ class BranchScopeTests(unittest.TestCase):
             found, similar = c.existing_sessions(['o/r#9'], None, [dict(spec)])
         self.assertIsNone(found)
         self.assertEqual((similar[0]['held'], similar[0]['missing']), (['o/r@feat/x'], ['o/r#9']))
+        with mock.patch.object(c, 'SESSIONS', sessions), mock.patch.dict(os.environ, {'REVIEW_COCKPIT_PRODUCT': '1'}):
+            self.assertIsNone(c.existing_sessions([], None, [{**spec, 'base': 'develop'}])[0])   # another --base is another review, not a quiet refresh
 
     def test_when_a_pr_opens_for_the_branch_then_the_package_continues_as_that_pr_under_the_same_key(self):
         spec = {'checkout': str(self.repo), 'branch': 'feat/x'}
         old = {'collection': {'requested_branches': [spec]}, 'prs': [{**B.collect(spec, resolve=False), 'key': 'o/r@feat/x'}]}
         row = {'number': 7, 'head_branch': 'feat/x', 'html_url': 'https://github.com/o/r/pull/7'}
         with mock.patch.object(B, '_identity', return_value=None), mock.patch.object(B, 'open_pr', return_value=row):
-            local, refs, keys, ids = M._branches(old, [], [], False)
+            local, refs, keys, ids, _ = M._branches(old, [], [], False)
         self.assertEqual((local, refs, keys), ([], ['https://github.com/o/r/pull/7'], {'https://github.com/o/r/pull/7': 'o/r@feat/x'}))
         with mock.patch.object(B, '_identity', return_value=None), mock.patch.object(B, 'open_pr', return_value=None):
-            local, refs, _, _ = M._branches(old, [], [], False)
+            local, refs, _, _, _ = M._branches(old, [], [], False)
         self.assertEqual(([p['key'] for p in local], refs), (['o/r@feat/x'], []))
         ident = {'repo': 'o/r', 'provider': 'github', 'provider_host': 'github.com'}
         old['prs'][0]['identity'] = ident
@@ -139,7 +141,7 @@ class BranchScopeTests(unittest.TestCase):
             self.assertEqual(M._branches(old, [], [], False)[3], {'https://github.com/o/r/pull/7': ident})   # the PR read keeps the saved identity
             self.assertEqual(M._branches(old, ['o/r#7'], [], False)[:2], ([], []))   # already in scope as o/r#7: not collected twice, the branch goes
             self.assertEqual(M._branches(old, ['https://github.com/o/r/pull/7'], [], False)[:2], ([], []))
-            self.assertEqual(M._branches(old, ['o/r#7'], [], False)[2:], ({'o/r#7': 'o/r@feat/x'}, {'o/r#7': ident}))   # asked for as o/r#7: it takes the branch's key and identity
+            self.assertEqual(M._branches(old, ['o/r#7'], [], False)[2:4], ({'o/r#7': 'o/r@feat/x'}, {'o/r#7': ident}))   # asked for as o/r#7: it takes the branch's key and identity
             had = {**old, 'prs': old['prs'] + [{'key': 'o/r#7', 'repo': 'o/r', 'number': 7, 'url': 'https://github.com/o/r/pull/7'}]}
             self.assertEqual(M._branches(had, ['o/r#7'], [], False)[2], {})   # already in the package: it keeps its own key and notes
 
@@ -149,7 +151,7 @@ class BranchScopeTests(unittest.TestCase):
         old = {'collection': {'requested_branches': [spec]}, 'prs': [{**B.collect(spec, identity=ident, resolve=False), 'key': 'o/r@feat/x'}]}
         git(self.repo, 'remote', 'set-url', 'origin', 'git@github.com:o/other.git')
         with mock.patch.object(B, '_identity', return_value=None), mock.patch.object(B, 'open_pr', return_value=None):
-            local, _, _, _ = M._branches(old, [], [], False)
+            local, _, _, _, _ = M._branches(old, [], [], False)
         self.assertEqual((local[0]['key'], local[0]['repo'], local[0].get('identity')), ('o/other@feat/x', 'o/other', None))
         self.assertTrue(B._same_repo({'repo': 'org/proj/_git/r', 'provider_host': 'dev.azure.com'}, 'org/proj/r', 'dev.azure.com'))
 
@@ -158,7 +160,7 @@ class BranchScopeTests(unittest.TestCase):
         old = {'collection': {'requested_branches': [spec]}, 'prs': [{**B.collect(spec, resolve=False), 'key': 'o/r@feat/x'}]}
         git(self.repo, 'checkout', '-qf', 'main'); git(self.repo, 'branch', '-qD', 'feat/x')
         with mock.patch.object(B, 'open_pr', return_value=None):
-            local, refs, _, _ = M._branches(old, [], [], False)
+            local, refs, _, _, _ = M._branches(old, [], [], False)
         self.assertEqual((len(local), local[0]['key'], refs), (1, 'o/r@feat/x', []))
         self.assertIn("no local branch 'feat/x'", local[0]['collection_warning'])
         with self.assertRaises(B.BranchError):   # a branch asked for now, never collected: the user hears why
@@ -202,11 +204,20 @@ const C = { session: '20261129-000000-abcd', prs: [P, Q] }, prs = () => C.prs;
         self.assertEqual(html.count('data-brcopy'), 2)   # one per widget: Finding review's empty state, and Merge status after a failed review
         self.assertIn('>Copy prompt</button>', html)   # on an exported page too: nothing is sent anywhere
         self.assertEqual((slot['label'], slot['once']), ('Copy prompt', False))   # the notification center's slot: the same prompt, copied again at will
-        for need in ('work package 20261129-000000-abcd', 'Branch `feat/x` in "/work/r"', 'Branch `feat/x` in "/work/s"',
-                     'git -C "/work/r" rev-parse --abbrev-ref HEAD', 'status --porcelain --untracked-files=no', 'qodo review --base ' + 'b' * 40 + ' --json > local-review-1.json',
-                     '<session-review> local add local-review-2.json --dir "/work/s" --commit "$(git -C "/work/s" rev-parse HEAD)"',
+        out2 = '"${TMPDIR:-/tmp}/asr-local-review-20261129-000000-abcd-2.json"'   # outside the checkout: an untracked result would be reviewed
+        for need in ('work package 20261129-000000-abcd', "Branch `feat/x` in '/work/r'", "Branch `feat/x` in '/work/s'",
+                     "git -C '/work/r' rev-parse --abbrev-ref HEAD", "git -C '/work/r' status --porcelain` prints nothing (no uncommitted or untracked files",
+                     "(cd '/work/r' && qodo review --base " + 'b' * 40 + ' --json) > "${TMPDIR:-/tmp}/asr-local-review-20261129-000000-abcd-1.json"',
+                     f"<session-review> local add {out2} --dir '/work/s' --commit \"$(git -C '/work/s' rev-parse HEAD)\"",
                      '<session-review> refresh --session 20261129-000000-abcd', 'Never switch branches'):
             self.assertIn(need, prompt)
+        self.assertNotIn('--untracked-files=no', prompt)
+        import shlex
+        odd = '/w/a\'b"$(touch x)`id`'   # a real folder name with quotes, $( ) and backticks
+        bad = run(stub.replace("checkout: '/work/r'", "checkout: " + json.dumps(odd)), 'brPrompt()')
+        line = next(l for l in bad.splitlines() if 'rev-parse --abbrev-ref' in l)
+        cmd = 'git -C ' + line.split('git -C ', 1)[1].split(' rev-parse --abbrev-ref HEAD', 1)[0] + ' rev-parse --abbrev-ref HEAD'
+        self.assertEqual(shlex.split(cmd), ['git', '-C', odd, 'rev-parse', '--abbrev-ref', 'HEAD'])   # one shell word, run as text, never as commands
         self.assertNotIn('repo_not_connected', prompt)
         for gone in ('ACTS', 'brLive', 'actLoad', 'brRunAll', 'data-actall', '/api/action', 'Queued', 'Running'):
             self.assertNotIn(gone, js)   # the queue lives in its own layer now
@@ -336,6 +347,85 @@ const KIT = {{ served: false, host: {{ widget_data: {json.dumps(wd)} }} }}, C = 
         self.assertEqual((e['qodo_source'], e['local_review']['at_head'], e['local_review']['failed']['code']), ('none', False, 'repo_not_connected'))
         with self.assertRaises(ValueError):
             qodo_local.add({'something': 'else'}, cwd=str(self.repo))   # neither findings nor a failure: refused as before
+
+    def test_qodo_review_findings_on_branch_reviews_runs_and_promotion(self):
+        from cockpit import widget_schema, impact
+        e = B.collect({'checkout': str(self.repo)}, resolve=False)
+        store = self.root / 'local-findings'
+        good = {'findings': [{'id': 'f1', 'title': 'Off by one', 'file_path': 'a.py', 'line': 2, 'side': 'right', 'action_level': 'high'}],
+                'meta': {'run': {'timing': {'finished_at': '2026-01-01T00:00:00Z'}}}}   # ran before the failed run
+        with mock.patch.object(qodo_local, 'STORE', store):
+            qodo_local.add(good, cwd=str(self.repo), commit=e['head_sha'])
+            qodo_local.add({'error': {'code': 'repo_not_connected', 'message': 'x'}}, cwd=str(self.repo), commit=e['head_sha'])
+            self.assertEqual(branch_findings(e, {}), [])   # the latest run failed: the earlier run's findings don't stand in for it
+            e2 = {**B.collect({'checkout': str(self.repo)}, resolve=False)}
+            shutil_rm = [p.unlink() for p in store.glob('*.json')]
+            qodo_local.add(good, cwd=str(self.repo), commit='0' * 40)   # reviewed an older commit
+            branch_findings(e2, {})
+        stale = widget_schema._local_review('pr.findings', e2)
+        self.assertEqual(stale['state'], 'awaiting_local')   # a review of an older commit asks for a new one
+        self.assertEqual(B.remote_repo('https://dev.azure.com/org/proj/_git/r'), ('dev.azure.com', 'org/proj/r'))   # as qodo names it
+        self.assertEqual(B.web_url('dev.azure.com', 'org/proj/r'), 'https://dev.azure.com/org/proj/_git/r')
+        git(self.repo, 'update-ref', 'refs/remotes/origin/feat/x', e['head_sha'])   # pushed, no upstream configured
+        self.assertTrue(B.local_state(str(self.repo), 'feat/x', e['head_sha'], 'main')['pushed'])
+        self.assertFalse(B.same_lineage(e, 'f' * 40))   # a fork's commit isn't this branch's work
+        self.assertTrue(B.same_lineage(e, e['base_sha']))
+        ident = {'repo': 'o/r', 'provider': 'github'}
+        with mock.patch('cockpit.adapters.managed.Client') as client:
+            client.return_value.read.return_value = {'pull_requests': [{'number': i, 'head_branch': 'other'} for i in range(B.LIST_CAP)]}
+            self.assertIsNone(B.open_pr({**e, 'identity': ident}))   # a full page can't prove the branch's PR is absent or unique
+            client.return_value.read.return_value = {'pull_requests': [{'number': 7, 'head_branch': 'feat/x'}], 'next_page_token': 't'}
+            self.assertIsNone(B.open_pr({**e, 'identity': ident}))
+        old = {'collection': {'requested_branches': [e['spec']]}, 'prs': [{**e, 'key': 'o/r@feat/x'}]}
+        with mock.patch.object(B, 'open_pr', return_value={'number': 7, 'head_branch': 'feat/x'}):   # a list row without html_url
+            self.assertEqual(M._branches(old, [], [], False)[1], ['o/r#7'])
+        from cockpit import adapters
+        with mock.patch.object(adapters.qodo_local, 'collect', return_value=[{'id': 'L1', 'source': 'qodo-local'}]) as local:
+            got = adapters.collect_findings({'key': 'o/r@feat/x', 'repo': 'o/r', 'number': 7, 'promoted_from': 'o/r@feat/x'}, {'adapters': []})
+        self.assertEqual(([f['id'] for f in got], local.called), (['L1'], True))   # the branch's local findings stay after its PR opens
+        prs = {'o/r@feat/x': {'number': 7}, 'o/r@fix/#123': {'number': None}}
+        self.assertEqual((impact._pr_key('7', prs), impact._pr_key('#123', prs)), ('o/r@feat/x', '#123'))   # by number, not by the key's text
+        no_remote = self.root / 'bare'
+        no_remote.mkdir(); git(no_remote, 'init', '-q', '-b', 'main'); git(no_remote, 'config', 'user.email', 't@e'); git(no_remote, 'config', 'user.name', 'T')
+        (no_remote / 'f').write_text('1'); git(no_remote, 'add', 'f'); git(no_remote, 'commit', '-qm', 'one')
+        with mock.patch.object(qodo_local, 'STORE', store):
+            rec = qodo_local.add(dict(good), cwd=str(no_remote), commit='c')
+        self.assertEqual(rec['repo'], 'local/bare')   # the name branch collection gives a checkout with no remote
+
+    def test_when_the_budget_cuts_prs_short_then_branches_dont_count_as_collected_refs(self):
+        from cockpit.adapters.managed import BudgetExceeded
+        spec = {'checkout': str(self.repo)}
+        pr1 = {'key': 'o/r#1', 'repo': 'o/r', 'number': 1, 'identity': {'repo': 'o/r', 'provider_host': 'github.com'}}
+        with mock.patch.object(M, 'Client') as client, mock.patch('cockpit.collect.build', side_effect=lambda prs, cfg, collection_meta: collection_meta), \
+             mock.patch.object(M, 'validate_identities'):
+            client.return_value.change.side_effect = [pr1, BudgetExceeded('out of reads')]
+            meta = M.collect(['o/r#1', 'o/r#2', 'o/r#3'], None, {}, branches=[spec])
+        self.assertEqual((meta['collected_refs'], meta['omitted_refs']), (['o/r#1'], ['o/r#2', 'o/r#3']))   # the branch isn't one of the PR refs
+
+    def test_when_local_add_gets_something_that_isnt_a_review_then_nothing_is_kept(self):
+        runtime = Path(__file__).resolve().parents[3] / 'skills' / 'qodo-agent-session-review' / 'runtime'
+        env = {**os.environ, 'QODO_AGENT_SESSION_REVIEW_HOME': str(self.root / 'home'), 'PYTHONPATH': str(runtime)}
+        def add(text):
+            f = self.root / 'in.txt'; f.write_text(text)
+            return subprocess.run([os.sys.executable, '-B', '-m', 'cockpit', 'local', 'add', str(f), '--dir', str(self.repo), '--commit', 'c'],
+                                  capture_output=True, text=True, env=env, cwd=str(runtime))
+        for junk in ('{"findings": [{"id": "f1"', 'INFO starting review\n{"findings": []}', 'just some notes'):   # cut-off JSON, log lines, another file
+            done = add(junk)
+            self.assertNotEqual(done.returncode, 0, junk)
+            self.assertIn('nothing kept', done.stderr)
+        done = add('Error: repo_not_connected: the repository is not connected\n')   # what a failed run prints
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_when_the_page_labels_a_key_then_the_package_entry_decides(self):
+        from cockpit import styles
+        js = (styles.STYLES_DIR / 'package.js').read_text()
+        part = js[js.index('const shortPr = '):js.index('\n', js.index('return (multiRepo'))]
+        prs = [{'key': 'o/r@feat/x', 'number': 42, 'head': 'feat/x'}, {'key': 'o/r@fix/#123', 'number': None, 'head': 'fix/#123'}]
+        done = subprocess.run(['node', '-e', f'const C = {{ prs: {json.dumps(prs)} }}, multiRepo = false;' + part + '\nconsole.log(JSON.stringify([shortPr("o/r@feat/x"), shortPr("o/r@fix/#123"), shortPr("o/r#9"), shortPr("o/r@new")]))'], capture_output=True, text=True)
+        self.assertEqual(json.loads(done.stdout or 'null'), ['#42', 'fix/#123', '#9', 'new'], done.stderr)   # a promoted PR shows its number; a branch's "#" stays its name
+        for f, needle in (('kit.js', 'p.number != null ? "#" + p.number'), ('contract-map.js', 'p.number != null ? "#" + p.number'), ('evidence.js', 'p.number != null ? "#" + p.number')):
+            self.assertIn(needle, (styles.STYLES_DIR / f).read_text())
+        self.assertIn('globalThis.brNotReady?.(B)', js)   # a mixed package isn't ready while a branch isn't
 
     def test_when_two_branches_fail_the_same_way_then_each_keeps_its_own_review(self):
         git(self.repo, 'commit', '-qam', 'more on x'); git(self.repo, 'checkout', '-qb', 'feat/y', 'main')

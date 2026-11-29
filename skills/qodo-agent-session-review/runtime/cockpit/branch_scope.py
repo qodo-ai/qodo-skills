@@ -64,12 +64,16 @@ def remote_repo(url: str | None) -> tuple[str | None, str | None]:
     path = m["path"].strip("/")
     if m["host"] == "ssh.dev.azure.com" and path.startswith("v3/"):
         path = path[3:]
+    path = re.sub(r"/_git/", "/", path)   # Azure's HTTPS form: org/project/_git/repo is the repository org/project/repo, as qodo names it
     return m["host"].lower(), path
 
 
 def web_url(host: str | None, repo: str | None, branch: str | None = None) -> str | None:
     if not host or not repo:
         return None
+    if "azure" in host or "visualstudio" in host:   # the web address puts /_git/ back
+        parts = repo.split("/")
+        repo = "/".join(parts[:-1] + ["_git", parts[-1]]) if len(parts) > 2 and "_git" not in parts else repo
     base = f"https://{host}/{repo}"
     if not branch:
         return base
@@ -161,17 +165,27 @@ def _commits(cwd: str, base_sha: str, head_sha: str) -> list[dict]:
     return out
 
 
+def checkout_repo(cwd: str, branch: str | None = None) -> str | None:
+    """The repo a checkout's branch belongs to, as branch collection names it: its remote's path, else local/<folder>."""
+    top = _try(cwd, "rev-parse", "--show-toplevel")
+    if not top:
+        return None
+    remote = (_try(top, "config", f"branch.{branch}.remote") if branch else None) or "origin"
+    return remote_repo(_try(top, "remote", "get-url", remote))[1] or f"local/{Path(top).name}"
+
+
 def local_state(cwd: str, branch: str, head_sha: str, base_ref: str) -> dict:
     upstream = _try(cwd, "rev-parse", "--abbrev-ref", f"{branch}@{{upstream}}")
     up_sha = _try(cwd, "rev-parse", f"{branch}@{{upstream}}") if upstream else None
     unpushed = int(_try(cwd, "rev-list", "--count", f"{up_sha}..{head_sha}") or 0) if up_sha else None
     current = _try(cwd, "rev-parse", "--abbrev-ref", "HEAD")
     remote = _try(cwd, "config", f"branch.{branch}.remote") or "origin"
-    on_remote = upstream == f"{remote}/{branch}" or bool(_try(cwd, "rev-parse", "--verify", "--quiet", f"refs/remotes/{remote}/{branch}"))
+    tracked = _try(cwd, "rev-parse", "--verify", "--quiet", f"refs/remotes/{remote}/{branch}")   # pushed or fetched, upstream configured or not
+    on_remote = upstream == f"{remote}/{branch}" or bool(tracked)
     dirty = git(cwd, "status", "--porcelain").splitlines() if current == branch else []
     return {"checkout": cwd, "checked_out": current == branch, "upstream": upstream,
             "on_remote": on_remote,   # the branch exists on the remote (an upstream of origin/main doesn't count): only then a web link
-            "pushed": on_remote and bool(up_sha) and up_sha == head_sha, "unpushed": unpushed,
+            "pushed": on_remote and head_sha in ((up_sha if upstream == f"{remote}/{branch}" else None), tracked), "unpushed": unpushed,
             "behind_base": int(_try(cwd, "rev-list", "--count", f"{head_sha}..{base_ref}") or 0),
             "uncommitted": sum(not l.startswith("??") for l in dirty),   # tracked files changed or staged
             "untracked": sum(l.startswith("??") for l in dirty)}   # new files git doesn't track (a dependency symlink, say): counted apart
@@ -276,6 +290,17 @@ def live(pr: dict) -> dict:
             "approved_head": [], "changes_requested": [], "checked_at": now_iso()}
 
 
+LIST_CAP = 100   # open PRs read per repository when looking for a branch's PR
+
+
+def same_lineage(pr: dict, sha: str | None) -> bool:
+    """A PR's head commit is this branch's work: one of the two contains the other (a fork's same-named branch doesn't)."""
+    co, head = (pr.get("local") or {}).get("checkout"), pr.get("head_sha")
+    if not co or not sha or not head:
+        return False
+    return sha == head or _is_ancestor(co, sha, head) or _is_ancestor(co, head, sha)
+
+
 def open_pr(pr: dict) -> dict | None:
     """The open PR whose head is this branch, through Qodo's bounded list; None when there is none (or no answer)."""
     ident = pr.get("identity")
@@ -283,9 +308,12 @@ def open_pr(pr: dict) -> dict | None:
         return None
     try:
         from .adapters.managed import Client
-        rows = (Client().read("codebase", "list-prs", repo=ident.get("repository_url") or pr["repo"], state="open",
-                              base_branch=pr.get("base"), max_results=50) or {}).get("pull_requests") or []
+        got = Client().read("codebase", "list-prs", repo=ident.get("repository_url") or pr["repo"], state="open",
+                            base_branch=pr.get("base"), max_results=LIST_CAP) or {}
     except Exception:
         return None
+    rows = got.get("pull_requests") or []
+    if len(rows) >= LIST_CAP or got.get("truncated") or got.get("next_page_token") or got.get("next_cursor"):
+        return None   # a capped list can't show the branch's PR is absent or unique
     hits = [r for r in rows if r.get("head_branch") == pr.get("head") and r.get("number")]
     return hits[0] if len(hits) == 1 else None

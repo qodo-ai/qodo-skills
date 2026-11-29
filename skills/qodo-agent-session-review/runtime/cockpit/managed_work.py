@@ -59,10 +59,11 @@ def collect(refs, default_repo, cfg, branches=()):
                 raise
             omitted = requested[index:]
             break
+    kept = len(prs)   # PRs collected before the budget ran out; branches come after and aren't refs
     for spec in branches:   # local git only: never cut short by the read budget
         prs.append(branch(spec))
         validate_identities(prs)
-    meta = {'complete': not omitted, 'requested_refs': requested, 'collected_refs': requested[:len(prs)],
+    meta = {'complete': not omitted, 'requested_refs': requested, 'collected_refs': requested[:kept],
             'omitted_refs': omitted, 'default_repo': default_repo,
             'reason': 'budget_exhausted' if omitted else None,
             **({'requested_branches': [p['spec'] for p in prs if p.get('kind') == 'branch']} if branches else {})}
@@ -101,7 +102,7 @@ def _branches(old, requested, branches, scoped, default=None):
     from .branch_scope import BranchError, collect as branch, open_pr, same_spec
     saved = [p for p in old.get('prs') or [] if p.get('kind') == 'branch']
     specs = list(branches) if scoped else (old.get('collection') or {}).get('requested_branches') or [p['spec'] for p in saved if p.get('spec')]
-    out, refs, keys, ids = [], [], {}, {}
+    out, refs, keys, ids, origin = [], [], {}, {}, {}
     for spec in specs:
         before = next((p for p in saved if p.get('spec') and same_spec(p['spec'], spec)), None)
         try:
@@ -115,7 +116,9 @@ def _branches(old, requested, branches, scoped, default=None):
             before = None
         found = open_pr(entry)
         url = (found or {}).get('html_url') or ''
-        if found and url.startswith(('https://', 'http://')):
+        if found and not url.startswith(('https://', 'http://')):
+            url = f"{entry['repo']}#{found['number']}"   # a list row without a link: the repo and number name it as well
+        if found:
             same = next((r for r in list(requested) + refs if _same_change(r, url, default)), None)
             had = any(p.get('number') is not None and _same_change(p.get('url') or f"{p['repo']}#{p['number']}", url, default)
                       for p in old.get('prs') or [])   # the PR was already in the package, with its own key and notes
@@ -126,11 +129,12 @@ def _branches(old, requested, branches, scoped, default=None):
                 keys[ref] = (before or entry)['key']
                 if (before or entry).get('identity'):
                     ids[ref] = (before or entry)['identity']
+            origin[ref] = {**entry, 'key': (before or entry)['key']}   # kept if the PR turns out not to be this branch's work
             continue
         if before:
             entry['key'] = before['key']
         out.append(entry)
-    return out, refs, keys, ids
+    return out, refs, keys, ids, origin
 
 
 def _refresh(sdir, old, cfg, refs=None, default_repo=None, branches=None):
@@ -142,9 +146,10 @@ def _refresh(sdir, old, cfg, refs=None, default_repo=None, branches=None):
     scoped = refs is not None or branches is not None
     requested = list(refs or []) if scoped else previous_collection.get('requested_refs') or [p.get('url') or f"{p['repo']}#{p['number']}" for p in old['prs'] if p.get('kind') != 'branch']
     default = default_repo if scoped else previous_collection.get('default_repo')
-    local, promoted, kept_keys, promoted_ids = _branches(old, requested, branches or [], scoped, default)
+    local, promoted, kept_keys, promoted_ids, origin = _branches(old, requested, branches or [], scoped, default)
     gone = [p.pop('collection_warning') for p in local if p.get('collection_warning')]
     requested += promoted
+    skipped = set()
     kept_keys = {**(previous_collection.get('scope_keys') or {}), **kept_keys}
     for ref in requested:
         repo, number, host = parse_ref(ref, default)
@@ -161,12 +166,20 @@ def _refresh(sdir, old, cfg, refs=None, default_repo=None, branches=None):
         pr = client.change(repo, number, host, identity=previous.get('identity') or promoted_ids.get(ref))
         if pr.get('collection_error'):   # neither Qodo nor GitHub could read it: keep the saved snapshot rather than replace it with nothing
             raise ReadError(pr['collection_error'])
+        if ref in origin:
+            from .branch_scope import same_lineage
+            if not same_lineage(origin[ref], pr.get('head_sha')):   # a fork's same-named branch, say: the local branch stays as it was
+                local.append(origin[ref]); gone.append(f"{origin[ref]['key']}: {ref} isn't this branch's work; kept as the local branch")
+                skipped.add(ref)
+                continue
+            pr['promoted_from'] = origin[ref]['key']
         pr['key'] = kept_keys.get(ref) or previous.get('key') or pr['key']
         if previous.get('agent_finding_ids') or any(f.get('source') == 'agent' for f in previous.get('findings', [])):
             from .agent_findings import remembered
             pr['agent_finding_ids'] = remembered(previous)
         prs.append(pr)
         validate_identities(prs)
+    requested = [r for r in requested if r not in skipped]
     prs += local
     validate_identities(prs)
     meta = {'complete': True, 'requested_refs': requested, 'collected_refs': requested,

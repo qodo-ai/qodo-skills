@@ -57,14 +57,17 @@ def branch_findings(pr: dict, cfg: dict) -> list[dict]:
                           **({"failed": failed} if failed else {})} if last else None
     if failed:
         pr["qodo_source"] = "none"
-    return qodo_local.collect(pr, cfg) if last else []
+    return qodo_local.collect(pr, cfg) if last and not failed else []   # the latest run failed: no older run's findings stand in for it
 
 
 def collect_findings(pr: dict, cfg: dict) -> list[dict]:
     if pr.get("kind") == "branch":
         return branch_findings(pr, cfg)
     out, seen = [], set()
-    for name in cfg.get("adapters", ["qodo_comments"]):
+    names = list(cfg.get("adapters", ["qodo_comments"]))
+    if pr.get("promoted_from") and "qodo_local" not in names:
+        names.append("qodo_local")   # a branch that became this PR: its local reviews' findings stay, as local findings
+    for name in names:
         from ..product import enabled
         if enabled(pr) and name == 'qodo_api':
             continue   # arbitrary user-configured command adapters are standalone-only

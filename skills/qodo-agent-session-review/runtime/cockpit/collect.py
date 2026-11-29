@@ -604,8 +604,9 @@ def existing_sessions(refs: list[str], default_repo: str | None = None, branches
     for r, n, h in (ref(x, default_repo) for x in refs):
         want.add((r.lower(), int(n), h)); shown[(r.lower(), int(n))] = f"{r}#{n}"
 
-    def local(spec, label=None):   # a local branch: its checkout and branch, never a host
-        k = ("local:" + str(Path(spec.get("checkout") or "").expanduser().resolve()).lower(), spec.get("branch") or "", None)
+    def local(spec, label=None, saved=False):   # a local branch: its checkout and branch, and its base when asked for one
+        base = spec.get("base") or ""   # a saved one always says its base, so a new --base never matches another; no --base matches any
+        k = ("local:" + str(Path(spec.get("checkout") or "").expanduser().resolve()).lower(), spec.get("branch") or "", f"base:{base}" if base or saved else None)
         if label:
             shown[k[:2]] = label   # the saved package's key reads better than the folder name
         shown.setdefault(k[:2], f"{Path(spec.get('checkout') or '').name}@{spec.get('branch')}")
@@ -625,12 +626,12 @@ def existing_sessions(refs: list[str], default_repo: str | None = None, branches
             continue
         rows = [p for p in data.get("prs") or [] if isinstance(p.get("number"), int)]
         prs = {(p["repo"].lower(), int(p["number"]), (p.get("identity") or {}).get("provider_host")) for p in rows}
-        prs |= {local(p["spec"], p["key"]) for p in data.get("prs") or [] if p.get("kind") == "branch" and p.get("spec")}
+        prs |= {local(p["spec"], p["key"], True) for p in data.get("prs") or [] if p.get("kind") == "branch" and p.get("spec")}
         for p in rows:
             shown.setdefault((p["repo"].lower(), int(p["number"])), f"{p['repo']}#{p['number']}")
         col = data.get("collection") or {}
         asked = keys(col.get("requested_refs") or [], col.get("default_repo"))   # what it was asked for: a collection that stopped early still means those PRs
-        asked |= {local(b) for b in col.get("requested_branches") or []}
+        asked |= {local(b, saved=True) for b in col.get("requested_branches") or []}
         created = data.get("created") or ""
         if same(asked or prs):
             exact.append((created, d.name, d))

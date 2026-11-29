@@ -20,7 +20,8 @@ const save = () => {
 const toast = (m) => { const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 2600); };
 const strip = (t) => String(t || "").replace(/^(feat|fix|chore|refactor)(\([^)]*\))?:\s*/i, "").replace(/^feat\([^)]*\):\s*/i, "");
 const multiRepo = new Set(C.prs.map((p) => p.repo)).size > 1;
-const shortPr = (k) => { const m = /^[^/]+\/([^#@]+)(?:#(\d+)|@(.+))$/.exec(String(k || "")); return m ? (multiRepo ? m[1] + " " : "") + (m[2] ? "#" + m[2] : m[3]) : String(k || ""); };   // a malformed key shows as written
+const shortPr = (k) => { const p = (C.prs || []).find((x) => x.key === k), m = /^[^/]+\/([^#@]+)([#@])(.+)$/.exec(String(k || "")); if (!m) return String(k || "");   // a malformed key shows as written
+  return (multiRepo ? m[1] + " " : "") + (p ? (p.number != null ? "#" + p.number : p.head) : m[2] === "#" ? "#" + m[3] : m[3]); };   // the entry decides: a promoted PR keeps its branch key, a branch name may hold "#"   // a malformed key shows as written
 const isOpen = (f) => !f.status || f.status === "open";
 const findingOnCurrentCode = (f, b = null) => !C.product || ((typeof f.current_anchor === "boolean" ? f.current_anchor : (f.local?.origin !== "managed" || f.local.current_anchor === true)) && (!b || (String(f.side || "").toUpperCase() === "LEFT" ? "old" : "new") === (b.side || "new")));
 if (S.pr !== "all") S.pr = [].concat(S.pr).filter((k) => C.prs.some((p) => p.key === k));   // "all", or the PR keys the filter keeps (none is allowed)
@@ -2399,6 +2400,7 @@ function bVerdict() {   // the bottom line: does the package meet every merge th
   if (unread.length) why.push(`${unread.length > 1 ? unread.slice(0, -1).join(", ") + " and " + unread.at(-1) : unread[0]} not checked yet`);
   const unmet = [VR.sev.length && (bf.length || !fdKnown), VR.ci && (ci.length || wt.length || !ciKnown || nc.length), VR.conflicts && (cf.length || !cfKnown), VR.review && (aw.length || !rvKnown), VC && (cm || ps.some((p) => vdN(p) == null))].filter(Boolean).length;
   const blk = [sh.length && `${pr(sh.length)} merged or closed`, dr.length && `${pr(dr.length)} still a draft`, stGap && "PR states not checked yet", unmet && `${unmet} of ${on} merge threshold${on === 1 ? "" : "s"} not met`].filter(Boolean);   // drafts and closed PRs block whatever the thresholds
+  const bn = B.length ? globalThis.brNotReady?.(B) || 0 : 0; if (bn) { why.push(`${bn} local branch${bn === 1 ? "" : "es"} not ready`); blk.push(`${bn} local branch${bn === 1 ? "" : "es"} not ready`); }   // a mixed package: its branches count
   const st = why.length ? ["no", "Not ready to merge", blk.join(" · ")] : ["ok", "Ready to merge", "Every merge threshold is met."];   // the cards below say which; the full list is on hover
   const sev = ["high", "medium", "low"].map((k) => [k, fs.filter((f) => vrSev(f) === k).length]).filter(([, n]) => n), offT = ` title="Not a merge threshold: change it in Customize › Verdict settings"`;
   return (B.length ? brVerdict(B) : "") + `<div class="vd ${st[0]}"><div class="vd-st"${why.length ? ` title="${esc(why.join(" · "))}"` : ""}><svg viewBox="0 0 24 24" aria-hidden="true">${VDICON[st[0]]}</svg><div><b>${st[1]}</b><span>${esc(st[2])}</span></div></div>

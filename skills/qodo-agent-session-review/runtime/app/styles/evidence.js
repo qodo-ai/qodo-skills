@@ -83,7 +83,7 @@ document.addEventListener("click", (e) => { const t = e.target.closest ? e.targe
 document.addEventListener("keydown", (e) => { const m = document.getElementById("evm"); if (m && e.key === "Escape") { e.stopPropagation(); m.remove(); } }, true);
 /* Merge Risk's source per PR: Qodo's saved assessment (with its freshness and limitations) or why the review's own scenarios stand in */
 const RKFRESH = { unverified: "the latest saved, not checked against the live PR", historical: "an older saved attempt" };
-const evTag = (k) => String(k).includes("#") ? "#" + String(k).split("#").pop() : String(k).split("@").slice(1).join("@");   // #12, or a local branch's name (between RKFRESH and rkSrc: tests slice that block)
+const evTag = (k) => { const PS = typeof C === "object" && C ? C.prs : null; const p = (PS || []).find((x) => x && x.key === k), m = /^[^/]+\/[^#@]+([#@])(.*)$/.exec(String(k)); return p ? (p.number != null ? "#" + p.number : String(p.head || "")) : m ? (m[1] === "#" ? "#" + m[2] : m[2]) : String(k); };   // #12, or a local branch's name (between RKFRESH and rkSrc: tests slice that block)
 function rkSrc() {
   const qs = (C.risk && C.risk.qodo) || []; if (!qs.length) return "";
   const row = (q) => { const n = esc(evTag(q.key));
