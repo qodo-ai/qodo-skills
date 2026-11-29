@@ -347,11 +347,17 @@ const KIT = {{ served: false, host: {{ widget_data: {json.dumps(wd)} }} }}, C = 
         self.assertIn(f'triage-{fid}.json', rows[0]['write'])
         src = self.root / 'built'
         src.mkdir()
-        for name in (f'triage-{fid}.json', f'triage-{fid}.html', f'findings-{fid}.json', 'notes.txt'):
-            (src / name).write_text('{}')
+        built = {f'triage-{fid}.json': json.dumps({'pr': {'repo': 'o/r'}, 'findings': [{'id': 'f1', 'title': 'Off by one'}]}),
+                 f'triage-{fid}.html': '<script>\nconst TARGETS = [{"num": "1", "id": "f1", "title": "Off by one", "sev": "High"}];\n</script>',
+                 f'findings-{fid}.json': json.dumps({'review_session': {'status': 'completed'}, 'findings': [{'id': 'f1', 'attribution_status': 'pending'}]}),
+                 'notes.txt': '{}'}   # a built page with a finding on it: what Finding review loads
+        for name, body in built.items():
+            (src / name).write_text(body)
         walkthrough.attach(sdir, None, src)
         self.assertEqual(sorted(p.name for p in (sdir / 'triage').iterdir()), [f'findings-{fid}.json', f'triage-{fid}.html', f'triage-{fid}.json'])
         self.assertFalse([r for r in widget_schema.gap_rows(widget_schema.validate(data, sdir)) if r['field'] == 'pr.triage'])
+        warn = []
+        self.assertEqual([t['pr'] for t in walkthrough.load_triage(sdir / 'triage', data, warn) if t.get('targets')], ['o/r@feat/x'], warn)   # walkthrough loads the same page
 
 if __name__ == '__main__':
     unittest.main()
