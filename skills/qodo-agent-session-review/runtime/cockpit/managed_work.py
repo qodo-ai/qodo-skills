@@ -180,6 +180,7 @@ def _refresh(sdir, old, cfg, refs=None, default_repo=None, branches=None):
                     skipped.add(ref)
                     continue
                 own = True
+                kept_keys.pop(ref, None)   # nor later, once it covers the branch: its own key holds its notes and enrichment by then
             else:
                 pr['promoted_from'] = entry['key']
         pr['key'] = (None if own else kept_keys.get(ref)) or previous.get('key') or pr['key']

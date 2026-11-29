@@ -432,6 +432,15 @@ const KIT = {{ served: false, host: {{ widget_data: {json.dumps(wd)} }} }}, C = 
         prs, meta = built[0]
         self.assertEqual(sorted((p['key'], p.get('kind')) for p in prs), [('o/r#7', None), ('o/r@feat/x', 'branch')])   # the asked-for PR stays, under its own key
         self.assertIn(url, meta['requested_refs'])
+        self.assertNotIn(url, meta.get('scope_keys') or {})   # the branch's key isn't saved for it
+        old = {'collection': meta, 'prs': prs}
+        (sdir / 'review-data.json').write_text(json.dumps(old))
+        with mock.patch.object(B, 'open_pr', return_value={'number': 7, 'head_branch': 'feat/x', 'html_url': url}), \
+             mock.patch.object(M, 'Client') as client, mock.patch.object(M, 'validate_identities'), \
+             mock.patch('cockpit.collect.build', side_effect=lambda prs, cfg, **k: built.append((prs, k['collection_meta']))):
+            client.return_value.change.return_value = {**pr7, 'head_sha': B.collect(spec, resolve=False)['head_sha']}   # pushed: the PR covers the branch
+            M._refresh(sdir, old, {})
+        self.assertEqual([p['key'] for p in built[1][0]], ['o/r#7'])   # it keeps its own key, so its enrichment still matches
 
     def test_when_the_budget_cuts_prs_short_then_branches_dont_count_as_collected_refs(self):
         from cockpit.adapters.managed import BudgetExceeded
