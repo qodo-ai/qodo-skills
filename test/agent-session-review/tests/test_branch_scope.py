@@ -370,6 +370,8 @@ const KIT = {{ served: false, host: {{ widget_data: {json.dumps(wd)} }} }}, C = 
         self.assertEqual(B.remote_repo('org@vs-ssh.visualstudio.com:v3/org/proj/r'), ('vs-ssh.visualstudio.com', 'org/proj/r'))
         self.assertEqual(B.web_url('ssh.dev.azure.com', 'org/proj/r', 'feat/x'), 'https://dev.azure.com/org/proj/_git/r?version=GBfeat%2Fx')   # Azure's branch view, on its web host
         self.assertEqual(B.web_url('github.com', 'o/r', 'feat/x'), 'https://github.com/o/r/tree/feat/x')
+        self.assertEqual(B.remote_repo('https://acme.visualstudio.com/proj/_git/r'), ('acme.visualstudio.com', 'proj/r'))
+        self.assertEqual(B.web_url('acme.visualstudio.com', 'proj/r', 'feat/x'), 'https://acme.visualstudio.com/proj/_git/r?version=GBfeat%2Fx')   # the legacy host's two-part path
         git(self.repo, 'update-ref', 'refs/remotes/origin/feat/x', e['head_sha'])   # pushed, no upstream configured
         self.assertTrue(B.local_state(str(self.repo), 'feat/x', e['head_sha'], 'main')['pushed'])
         self.assertIsNone(B.pr_relation(e, 'f' * 40))   # a fork's commit isn't this branch's work
@@ -395,6 +397,11 @@ const KIT = {{ served: false, host: {{ widget_data: {json.dumps(wd)} }} }}, C = 
         with mock.patch.object(qodo_local, 'STORE', store):
             rec = qodo_local.add(dict(good), cwd=str(no_remote), commit='c')
         self.assertEqual(rec['repo'], 'local/bare')   # the name branch collection gives a checkout with no remote
+        with mock.patch.object(qodo_local, 'STORE', self.root / 'short'):
+            qodo_local.add(dict(good), cwd=str(self.repo), commit=e['head_sha'][:7])   # a short --commit
+            e3 = B.collect({'checkout': str(self.repo)}, resolve=False)
+            self.assertEqual(len(branch_findings(e3, {})), 1)
+        self.assertTrue(e3['local_review']['at_head'])   # stored as the full SHA, so the review is current
 
     def test_when_the_branch_gains_commits_after_its_pr_opened_then_refresh_keeps_the_local_branch(self):
         spec = {'checkout': str(self.repo), 'branch': 'feat/x'}

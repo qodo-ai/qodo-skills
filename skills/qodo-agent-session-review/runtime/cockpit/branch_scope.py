@@ -77,7 +77,7 @@ def web_url(host: str | None, repo: str | None, branch: str | None = None) -> st
     azure = "azure" in host or "visualstudio" in host
     if azure:   # the web address puts /_git/ back; an SSH remote's repo opens on dev.azure.com
         parts = repo.split("/")
-        repo = "/".join(parts[:-1] + ["_git", parts[-1]]) if len(parts) > 2 and "_git" not in parts else repo
+        repo = "/".join(parts[:-1] + ["_git", parts[-1]]) if len(parts) >= 2 and "_git" not in parts else repo   # org/project/repo, or project/repo on <org>.visualstudio.com
         host = "dev.azure.com" if host in AZURE_SSH else host
     base = f"https://{host}/{repo}"
     if not branch:

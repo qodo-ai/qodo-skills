@@ -124,6 +124,13 @@ def norm_pr(ref: str | None) -> str | None:
     return f"{m.group(1)}#{m.group(2)}"
 
 
+def _full_sha(cwd: str | None, commit: str | None) -> str | None:
+    """A short SHA given as --commit, as the checkout's full one, so it matches the branch tip; anything else as given."""
+    if commit and cwd and re.fullmatch(r"[0-9a-fA-F]{4,39}", commit):
+        return _git(cwd, "rev-parse", "--verify", "--quiet", commit + "^{commit}") or commit
+    return commit
+
+
 def add(result: dict, *, pr: str | None = None, repo: str | None = None, branch: str | None = None,
         commit: str | None = None, cwd: str | None = None) -> dict:
     """Keep one `qodo review --json` result for the PR it belongs to. Repo and branch come from the findings
@@ -146,7 +153,7 @@ def add(result: dict, *, pr: str | None = None, repo: str | None = None, branch:
            "repo": repo or (pr.split("#")[0] if pr else None) or org or _repo_of(_git(cwd, "remote", "get-url", "origin")),
            "branch": branch or next((f["branch_name"] for f in found if f.get("branch_name")), None)
                      or _git(cwd, "rev-parse", "--abbrev-ref", "HEAD"),
-           "commit": commit, "ran_at": _ran_at(result), "added_at": now_iso(), "result": result}
+           "commit": _full_sha(cwd, commit), "ran_at": _ran_at(result), "added_at": now_iso(), "result": result}
     if rec["branch"] == "HEAD":   # detached: no branch to match a PR by
         rec["branch"] = None
     if not rec["repo"] and not rec["pr"] and cwd:   # no remote: the name branch collection gives the checkout (local/<folder>)
