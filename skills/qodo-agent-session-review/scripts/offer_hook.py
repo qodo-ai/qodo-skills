@@ -17,14 +17,15 @@ import json, os, re, shutil, subprocess, sys, time
 from datetime import datetime
 from pathlib import Path
 
-RUNS = r'(?:^|[;&|(\n]|\$\(|\b(?:then|do|else)\b)\s*(?:\w+=\S*\s+)*'  # where a shell command starts
-PR_CREATE = re.compile(RUNS + r'(?:gh\s+pr\s+create|glab\s+mr\s+create|az\s+repos\s+pr\s+create)\b')
+GIT_DIR = r'-[Cc]\s+(?:"([^"]*)"|\'([^\']*)\'|(\S+))'  # git -C <dir>, quoted when it has spaces
 PR_URL = re.compile(r'https?://[^\s"\'<>)]+/(?:pull/\d+|-/merge_requests/\d+|pullrequest/\d+|pull-requests/\d+)')
 GITHUB_PR = re.compile(r'^https://github\.com/[^/]+/[^/]+/pull/\d+$')
 GH_READ = re.compile(r'^(?:gh|glab)\s+(?:pr|mr)\s+(?:view|list|checks|diff|status)\b|^(?:gh|glab)\s+(?:search|browse|repo\s+view|run\s+(?:list|view))\b')
 WRITE_FLAG = re.compile(r'\s(?:-X\s*(?:POST|PUT|PATCH)|--method\s+(?:POST|PUT|PATCH)|-[fFd]\b|--(?:field|raw-field|input|data[\w-]*|form|json)\b)', re.I)
 INTERPRETER = re.compile(r'^(?:python3?|py|node|ruby|perl|deno|bun|uv\s+run|npx|npm\s+run|pnpm|yarn|make|just|task)(?:\.exe)?\b', re.I)
 SHELL = re.compile(r'^(?:bash|sh|zsh|cmd|pwsh|powershell)(?:\.exe)?\b(.*)$', re.I | re.S)
+# An interpreter run that only reports: a version or help flag, or a module that formats, tests or installs.
+INFO_RUN = re.compile(r'^\S+\s+(?:--version|-V|--help|-h)\s*$|^\S+\s+-m\s+(?:json\.tool|pytest|unittest|pip|venv|py_compile|compileall)\b')
 SCRIPT_PATH = re.compile(r'^["\']?(?:[A-Za-z]:[\\/]|\.{0,2}[\\/]|~[\\/])|^["\']?[\w.-]+\.(?:sh|py|js|mjs|rb|pl|ps1|cmd|bat)\b', re.I)
 OFFER = re.compile(r'\?|\b(?:do you want|would you like|if you(?:\'d like| want)|shall I|should I|let me know if|whether to open)\b', re.I)
 API_CREATE = re.compile(r'\bgh\s+api\b.*(?:/pulls\b|createPullRequest)', re.S)
@@ -93,10 +94,10 @@ def kinds(command):
         if re.match(r'^(?:gh|glab|az)\b', part):
             if re.match(r'^(?:gh\s+pr|glab\s+mr|az\s+repos\s+pr)\s+create\b', part) or API_CREATE.match(part): found.add('create')
             if not (GH_READ.match(part) or (re.match(r'^gh\s+api\b', part) and not WRITE_FLAG.search(part))): found.add('write')
-        elif re.match(r'^git\s+(?:-[Cc]\s+\S+\s+)*push\b', part): found.add('push')
+        elif re.match(rf'^git\s+(?:{GIT_DIR}\s+)*push\b', part): found.add('push')
         elif re.match(r'^(?:curl|http|https|wget|xh)\b', part):
             if WRITE_FLAG.search(part) or re.match(r'^https?\s+(?:POST|PUT|PATCH)\b', part, re.I): found.add('write')
-        elif SCRIPT_PATH.match(part) or (INTERPRETER.match(part) and not re.match(r'^\S+\s+(?:-[cme]\b|--version)', part)):
+        elif SCRIPT_PATH.match(part) or (INTERPRETER.match(part) and not INFO_RUN.match(part)):
             found.add('script')
     return found
 
@@ -111,8 +112,9 @@ def push_dirs(command, cwd):
     for part in parts_of(command):
         moved = re.match(r'^cd\s+(["\']?)(.+?)\1\s*$', part)
         if moved: here = os.path.join(here or '', os.path.expanduser(moved.group(2))); continue
-        target = re.match(r'^git\s+-[Cc]\s+(["\']?)(\S+?)\1\s', part)
-        dirs.append(os.path.join(here or '', os.path.expanduser(target.group(2))) if target else here)
+        target = re.match(rf'^git\s+{GIT_DIR}\s', part)
+        folder = next((g for g in target.groups() if g is not None), None) if target else None
+        dirs.append(os.path.join(here or '', os.path.expanduser(folder)) if folder else here)
     return [d for d in dict.fromkeys(dirs or [cwd]) if d]
 
 
@@ -140,7 +142,7 @@ def age(stamp):
 
 def opened_prs(command, text, cwd, state):
     """PR URLs in this command's output that were opened just now, and the URLs judged new at all."""
-    direct = bool(PR_CREATE.search(command))
+    direct = 'create' in kinds(command)  # also inside cmd /c, bash -c and other inline shells
     urls = [u for u in dict.fromkeys(PR_URL.findall(text)) if u not in state['seen'] and u not in state['old']]
     state['old'] += urls[:-LOOKUPS]  # a long list is a listing, not a creation; look up only the last few
     deadline, found, new = time.time() + BUDGET, [], set()

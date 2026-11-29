@@ -224,6 +224,29 @@ class OfferHookTests(unittest.TestCase):
         (work / 'README.md').write_text('typo fixed\n'); git('add', '-A'); git('commit', '-q', '-m', 'docs')
         self.assertIsNone(self.fire({**self.opened(), 'cwd': str(work)}))
 
+    def test_when_git_c_names_a_quoted_folder_with_spaces_then_its_push_counts(self):
+        work, git = self.repo()
+        spaced = work.with_name('work tree'); work.rename(spaced)
+        (spaced / 'app.py').write_text('print(1)\n')
+        git('add', '-A', cwd=spaced); git('commit', '-q', '-m', 'code', cwd=spaced); git('push', '-q', cwd=spaced)
+        for n, quoted in enumerate((f'"{spaced}"', f"'{spaced}'")):
+            event = self.bash(f'git -C {quoted} push', '', session=f'q{n}', cwd=self.home.name)
+            self.assertIsNotNone(self.fire(event, FAKE_GH_BRANCH_PR='https://github.com/o/r/pull/7'), quoted)
+
+    def test_when_a_shell_wraps_a_gitlab_or_azure_create_then_its_new_request_counts(self):
+        for n, (command, url) in enumerate((('cmd /c glab mr create -f', 'https://gitlab.com/o/r/-/merge_requests/4'),
+                                            ('bash -c "az repos pr create --title x"', 'https://dev.azure.com/o/p/_git/r/pullrequest/9'))):
+            context = self.fire(self.bash(command, url + '\n', session=f'g{n}'))['hookSpecificOutput']['additionalContext']
+            self.assertIn(f'{url} was just opened', context)
+        self.assertIsNone(self.fire(self.bash('echo "cmd /c glab mr create"', 'https://gitlab.com/o/r/-/merge_requests/5', session='e')))
+
+    def test_when_python_runs_a_module_or_inline_code_then_it_could_open_or_push(self):
+        prs = self.prs(r={'state': 'OPEN', 'createdAt': NOW, 'files': [{'path': 'app.py'}]})
+        for n, command in enumerate(('python3 -m tools.release', 'python -c "import ship; ship.main()"', 'node -e "require(\'./ship\')"')):
+            self.assertIsNotNone(self.fire(self.bash(command, 'https://github.com/o/r/pull/1', session=f'p{n}'), FAKE_GH_PRS=prs), command)
+        for n, command in enumerate(('python3 --version', 'python3 -m json.tool state.json', 'python3 -m pytest -q')):
+            self.assertIsNone(self.fire(self.bash(command, 'https://github.com/o/r/pull/1', session=f'i{n}'), FAKE_GH_PRS=prs), command)
+
     def test_when_a_pr_already_blocked_a_stop_then_later_pushes_do_not_block_again(self):
         self.fire(self.opened(url='https://github.com/o/r/pull/7'))
         self.assertEqual(self.fire(self.stop(), '--stop')['decision'], 'block')
