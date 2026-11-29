@@ -105,11 +105,13 @@ def add_all(sdir: Path, data: dict, kind: str = "local-review") -> list[dict]:
     return [add(sdir, data, kind, k) for k in keys]
 
 
-def _set(rid: str, want: tuple, **change) -> dict:
+def _set(rid: str, want: tuple, session: str | None = None, **change) -> dict:
     with _lock():
         r = _read(_path(rid))
         if not r:
-            raise ValueError(f"unknown request {rid!r}")
+            raise ValueError(f"unknown request {rid!r} in {HOME}")
+        if session and r.get("session") != session:   # another home's aN: never close this home's by mistake
+            raise ValueError(f"request {rid} in {HOME} is for package {r.get('session')}, not {session}; run it with that request's QODO_AGENT_SESSION_REVIEW_HOME")
         if r["status"] not in want:
             raise ValueError(f"request {rid} is {r['status']}")
         r.update(change)
@@ -117,20 +119,26 @@ def _set(rid: str, want: tuple, **change) -> dict:
     return r
 
 
-def claim(rid: str, by: str | None = None) -> dict:
-    return _set(rid, ("open",), status="claimed", claimed_at=now_iso(), claimed_by=safe(by) or None)
+def claim(rid: str, by: str | None = None, session: str | None = None) -> dict:
+    return _set(rid, ("open",), session, status="claimed", claimed_at=now_iso(), claimed_by=safe(by) or None)
 
 
-def finish(rid: str, failed: str | None = None) -> dict:
-    return _set(rid, LIVE, status="failed" if failed else "done", finished_at=now_iso(),
+def finish(rid: str, failed: str | None = None, session: str | None = None) -> dict:
+    return _set(rid, LIVE, session, status="failed" if failed else "done", finished_at=now_iso(),
                 result=str(failed)[:500] if failed else None)
 
 
 def cancel(rid: str, session: str | None = None) -> dict:
-    r = _read(_path(rid))
-    if not r or (session and r.get("session") != session):
-        raise ValueError(f"unknown request {rid!r}")
-    return _set(rid, ("open",), status="cancelled", finished_at=now_iso())
+    return _set(rid, ("open",), session, status="cancelled", finished_at=now_iso())
+
+
+def home_env() -> str:
+    """The env prefix that keeps a printed command in this home, when an env var chose it (another review home)."""
+    if not any(os.environ.get(v) for v in ("QODO_AGENT_SESSION_REVIEW_HOME", "REVIEW_COCKPIT_HOME", "PR_COCKPIT_HOME")):
+        return ""
+    h = HOME.as_posix()
+    return "" if re.search(r'["`$\r\n]', h) else f'QODO_AGENT_SESSION_REVIEW_HOME="{h}" '
+
 
 
 def describe(r: dict) -> str:
@@ -142,16 +150,16 @@ def describe(r: dict) -> str:
 
 def prompt(r: dict) -> str:
     """What the page copies for an agent the hook didn't reach."""
-    return (f"Agent Session Review request {describe(r)}. Run `{launcher(r)} actions claim {r['id']}` "
+    return (f"Agent Session Review request {describe(r)}. Run `{home_env()}{launcher(r)} actions claim {r['id']} --session {safe(r.get('session'))}` "
             "and follow the steps it prints.")
 
 
 def steps(r: dict) -> list[str]:
     """The fixed procedure for a request type; nothing in it comes from the page."""
-    L, sid, rid = launcher(r), safe(r.get("session")), r["id"]
-    fail = f'If a step fails, stop and run `{L} actions done {rid} --failed "<why>"`.'
+    L, sid, rid = home_env() + launcher(r), safe(r.get("session")), r["id"]   # every step in the request's home
+    fail = f'If a step fails, stop and run `{L} actions done {rid} --session {sid} --failed "<why>"`.'
     if r["type"] == "refresh":
-        return [f"`{L} refresh --session {sid}`", f"`{L} actions done {rid}`", fail]
+        return [f"`{L} refresh --session {sid}`", f"`{L} actions done {rid} --session {sid}`", fail]
     t = r["target"]
     co, branch, base = Path(t["checkout"]).as_posix(), safe(t.get("branch")), safe(t.get("base_sha"))
     out = f'"{(ACTIONS / (rid + "-review.json")).as_posix()}"'
@@ -167,7 +175,7 @@ def steps(r: dict) -> list[str]:
             f'`{L} local add {out} --dir "{co}" --commit "$(git -C "{co}" rev-parse HEAD)"`. If `qodo review` failed, keep its '
             "output this way all the same, so the page says why, then fail this request with that reason after the refresh.",
             f"`{L} refresh --session {sid}`",
-            f"`{L} actions done {rid}`, then tell the user in one line what the review found.", fail]
+            f"`{L} actions done {rid} --session {sid}`, then tell the user in one line what the review found.", fail]
 
 
 def cli(a) -> int:
@@ -179,15 +187,15 @@ def cli(a) -> int:
             for r in [] if a.json else rows:
                 print(f"{describe(r)}  [{r['status']}]  package {r['session']}")
         elif a.actions_cmd == "claim":
-            r = claim(a.id, os.environ.get("CLAUDE_CODE_SESSION_ID") or os.environ.get("CODEX_SESSION_ID"))
+            r = claim(a.id, os.environ.get("CLAUDE_CODE_SESSION_ID") or os.environ.get("CODEX_SESSION_ID"), a.session)
             print(f"Claimed {describe(r)}. Steps:")
             for i, s in enumerate(steps(r), 1):
                 print(f"{i}. {s}")
         elif a.actions_cmd == "done":
-            r = finish(a.id, a.failed)
+            r = finish(a.id, a.failed, a.session)
             print(f"{describe(r)}: {r['status']}")
         else:
-            r = cancel(a.id)
+            r = cancel(a.id, a.session)
             print(f"{describe(r)}: cancelled")
     except ValueError as e:
         print(f"actions: {e}", file=sys.stderr)

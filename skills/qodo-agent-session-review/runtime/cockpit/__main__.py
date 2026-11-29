@@ -116,9 +116,10 @@ def main(argv=None):
     ac = sub.add_parser("actions", help="requests the reviewer queued in the page for the coding agent")
     acs = ac.add_subparsers(dest="actions_cmd", required=True)
     al = acs.add_parser("list", help="queued requests, oldest first"); al.add_argument("--session"); al.add_argument("--open", action="store_true", help="only open or claimed ones"); al.add_argument("--json", action="store_true")
-    acs.add_parser("claim", help="take an open request and print its steps").add_argument("id")
-    ad = acs.add_parser("done", help="record a claimed request's outcome"); ad.add_argument("id"); ad.add_argument("--failed", metavar="WHY")
-    acs.add_parser("cancel", help="drop an open request").add_argument("id")
+    for name, what in (("claim", "take an open request and print its steps"), ("done", "record a claimed request's outcome"), ("cancel", "drop an open request")):
+        x = acs.add_parser(name, help=what); x.add_argument("id")
+        x.add_argument("--session", help="the request's package: refused if the id here is another package's (another review home)")
+        if name == "done": x.add_argument("--failed", metavar="WHY")
     sub.add_parser("dream"); sub.add_parser("validate"); sub.add_parser("memory")
     sub.add_parser("home", help="where your reviews, memory and config live")
     st = sub.add_parser("style", help="your own review styles: saved recipes, and the requests readers typed")
