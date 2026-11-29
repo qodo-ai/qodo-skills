@@ -182,6 +182,48 @@ class OfferHookTests(unittest.TestCase):
         said = "PR is open. I haven't asked yet whether you want the Agent Session Review opened."
         self.assertEqual(self.fire(self.stop(said), '--stop')['decision'], 'block')
 
+    def test_when_a_comment_prints_a_fresh_pr_link_then_it_is_not_reported_as_opened(self):
+        prs = self.prs(r={'state': 'OPEN', 'createdAt': NOW, 'files': [{'path': 'app.py'}]})
+        for n, command in enumerate(('gh pr comment https://github.com/o/r/pull/1 -b "looks good"',
+                                     'gh pr edit 1 --add-label review', 'git push origin feat')):
+            self.assertIsNone(self.fire(self.bash(command, 'https://github.com/o/r/pull/1', session=f'c{n}'), FAKE_GH_PRS=prs), command)
+        self.assertIsNotNone(self.fire(self.bash('gh api -X POST repos/o/r/pulls -f head=feat', 'https://github.com/o/r/pull/1',
+                                                 session='api'), FAKE_GH_PRS=prs))
+
+    def test_when_the_closing_only_says_the_review_is_available_then_the_stop_is_blocked(self):
+        self.fire(self.opened())
+        said = 'The PR is open. I can open the Agent Session Review later.'
+        self.assertEqual(self.fire(self.stop(said), '--stop')['decision'], 'block')
+        self.fire(self.opened(session='s2'))
+        said = 'The PR is open. I can open the Agent Session Review if you want.'
+        self.assertEqual(self.fire(self.stop(said, session='s2'), '--stop'), {'continue': True})
+
+    def test_when_another_hook_continues_after_the_offer_then_the_final_closing_is_checked(self):
+        self.fire(self.opened())
+        self.assertEqual(self.fire(self.stop('Open the Agent Session Review for o/r#12?'), '--stop'), {'continue': True})
+        self.assertEqual(self.fire({**self.stop('Lint passes now.'), 'stop_hook_active': True}, '--stop')['decision'], 'block')
+        self.fire({'hook_event_name': 'UserPromptSubmit', 'session_id': 's1', 'prompt': 'not now'})
+        self.assertEqual(self.fire(self.stop('Done.'), '--stop'), {'continue': True})
+
+    def test_when_the_offer_was_asked_in_a_dialog_this_turn_then_the_stop_passes(self):
+        self.fire({'hook_event_name': 'UserPromptSubmit', 'session_id': 's1', 'prompt': 'open the PR'})
+        self.fire(self.opened())
+        transcript = Path(self.home.name, 'transcript.jsonl')
+        now = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+        ask = {'type': 'assistant', 'timestamp': now, 'message': {'content': [{'type': 'tool_use', 'name': 'AskUserQuestion',
+               'input': {'questions': [{'question': 'Open the Agent Session Review for o/r#12?'}]}}]}}
+        transcript.write_text(json.dumps(ask) + '\n')
+        event = {**self.stop('OK, not opening it.'), 'transcript_path': str(transcript)}
+        self.assertEqual(self.fire(event, '--stop'), {'continue': True})
+        transcript.write_text(json.dumps({**ask, 'timestamp': OLD}) + '\n')  # a dialog from an earlier turn
+        self.assertEqual(self.fire(event, '--stop')['decision'], 'block')
+
+    def test_when_the_default_branch_is_master_then_a_docs_only_pr_is_still_skipped(self):
+        work, git = self.repo()
+        git('push', '-q', 'origin', 'main:master'); git('update-ref', '-d', 'refs/remotes/origin/main')
+        (work / 'README.md').write_text('typo fixed\n'); git('add', '-A'); git('commit', '-q', '-m', 'docs')
+        self.assertIsNone(self.fire({**self.opened(), 'cwd': str(work)}))
+
     def test_when_a_pr_already_blocked_a_stop_then_later_pushes_do_not_block_again(self):
         self.fire(self.opened(url='https://github.com/o/r/pull/7'))
         self.assertEqual(self.fire(self.stop(), '--stop')['decision'], 'block')

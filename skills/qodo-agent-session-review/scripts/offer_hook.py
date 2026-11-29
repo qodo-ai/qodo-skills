@@ -8,9 +8,9 @@ PostToolUse (Bash) works from what the command did, not its wording, so wrapper 
   the last few minutes, and after the turn began (UserPromptSubmit), counts when the branch has
   an open GitHub PR.
 Each PR or pushed head is recorded once per session, and the hook adds context asking for one
-closing question. Docs-only and whitespace-only changes are skipped. Stop (with --stop): if the
-closing message doesn't ask, block the stop, at most once per PR per session, which keeps it
-loop-safe. It never starts the review and never fails the tool call.
+closing question. Docs-only and whitespace-only changes are skipped. Stop (with --stop): if neither
+the closing message nor a question tool this turn asks, block the stop, at most once per PR per
+session, which keeps it loop-safe; once asked, the offer is checked again at each stop of the turn. It never starts the review and never fails the tool call.
 Set QODO_AGENT_SESSION_REVIEW_OFFER=off to silence it.
 """
 import json, os, re, shutil, subprocess, sys, time
@@ -26,8 +26,8 @@ WRITE_FLAG = re.compile(r'\s(?:-X\s*(?:POST|PUT|PATCH)|--method\s+(?:POST|PUT|PA
 INTERPRETER = re.compile(r'^(?:python3?|py|node|ruby|perl|deno|bun|uv\s+run|npx|npm\s+run|pnpm|yarn|make|just|task)(?:\.exe)?\b', re.I)
 SHELL = re.compile(r'^(?:bash|sh|zsh|cmd|pwsh|powershell)(?:\.exe)?\b(.*)$', re.I | re.S)
 SCRIPT_PATH = re.compile(r'^["\']?(?:[A-Za-z]:[\\/]|\.{0,2}[\\/]|~[\\/])|^["\']?[\w.-]+\.(?:sh|py|js|mjs|rb|pl|ps1|cmd|bat)\b', re.I)
-OFFER = re.compile(r'\?|\b(?:want|would you like|if you\'d like|shall I|should I|I can|still open|on offer|whether to open'
-                   r'|unanswered|still stands|need your answer)\b', re.I)
+OFFER = re.compile(r'\?|\b(?:do you want|would you like|if you(?:\'d like| want)|shall I|should I|let me know if|whether to open)\b', re.I)
+API_CREATE = re.compile(r'\bgh\s+api\b.*(?:/pulls\b|createPullRequest)', re.S)
 NEGATED = re.compile(r"\b(?:didn't|did not|won't|will not|haven't|have not|not offer\w*|no need|skip(?:ped|ping)?)\b", re.I)
 DOCS = re.compile(r'(\.(?:md|mdx|rst|adoc)$|^docs?/|(?:^|/)(?:LICENSE|CHANGELOG|AUTHORS|NOTICE)[^/]*$)', re.I)
 RECENT = 300  # seconds: a PR created, or a push made, this long ago still counts as this command's
@@ -76,7 +76,7 @@ def parts_of(command):
 
 
 def kinds(command):
-    """What the command could do to a PR: 'push' (git push), 'script' (a script or program that may push
+    """What the command could do to a PR: 'create' (a PR create command), 'push' (git push), 'script' (a script or program that may push
     or open one), 'write' (gh/glab/az other than reads, or an HTTP write). Reads such as cat, grep, jq,
     sed -n, gh pr view, git log, cmd /c type or powershell Get-Content add nothing."""
     found = set()
@@ -91,6 +91,7 @@ def kinds(command):
             elif rest and not rest.startswith('-'): found.add('script')
             continue
         if re.match(r'^(?:gh|glab|az)\b', part):
+            if re.match(r'^(?:gh\s+pr|glab\s+mr|az\s+repos\s+pr)\s+create\b', part) or API_CREATE.match(part): found.add('create')
             if not (GH_READ.match(part) or (re.match(r'^gh\s+api\b', part) and not WRITE_FLAG.search(part))): found.add('write')
         elif re.match(r'^git\s+(?:-[Cc]\s+\S+\s+)*push\b', part): found.add('push')
         elif re.match(r'^(?:curl|http|https|wget|xh)\b', part):
@@ -113,6 +114,14 @@ def push_dirs(command, cwd):
         target = re.match(r'^git\s+-[Cc]\s+(["\']?)(\S+?)\1\s', part)
         dirs.append(os.path.join(here or '', os.path.expanduser(target.group(2))) if target else here)
     return [d for d in dict.fromkeys(dirs or [cwd]) if d]
+
+
+def default_base(cwd):
+    """The remote's default branch: origin/HEAD, else the first of origin/main, master, trunk, develop that exists."""
+    found = run(['git', 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], cwd)
+    for name in ([found] if found else []) + [f'origin/{b}' for b in ('main', 'master', 'trunk', 'develop')]:
+        if run(['git', 'rev-parse', '--verify', '-q', f'{name}^{{commit}}'], cwd): return name
+    return ''  # unknown: the change can't be judged docs-only, so the reminder stays
 
 
 def trivial(cwd, base, head):
@@ -151,8 +160,8 @@ def opened_prs(command, text, cwd, state):
         paths = [f.get('path', '') for f in info.get('files') or []]
         if paths and all(DOCS.search(p) for p in paths): continue
         if direct and cwd and not paths:
-            base = run(['git', 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], cwd) or 'origin/main'
-            fork = run(['git', 'merge-base', base, 'HEAD'], cwd)
+            base = default_base(cwd)
+            fork = run(['git', 'merge-base', base, 'HEAD'], cwd) if base else ''
             if fork and trivial(cwd, fork, 'HEAD'): continue
         found.append((url, url, f'{url} was just opened'))
     return found, new
@@ -178,8 +187,8 @@ def pushed_pr(cwd, opened, since):
         return None
     if len(log) > 1: before = log[1].split(' ', 1)[0]
     else:  # a new branch: compare with where it left the default branch
-        default = run(['git', 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], cwd) or 'origin/main'
-        before = run(['git', 'merge-base', default, head], cwd)
+        default = default_base(cwd)
+        before = run(['git', 'merge-base', default, head], cwd) if default else ''
     if before and trivial(cwd, before, head): return None
     try: current = json.loads(run(['gh', 'pr', 'view', '--json', 'url,state'], cwd) or '{}')  # no jq: cmd.exe mangles quotes
     except ValueError: current = {}
@@ -196,7 +205,10 @@ def detect(hook, state):
     cwd = hook.get('cwd') or None
     did = kinds(command)
     if not did: return []
-    found, new = opened_prs(command, text, cwd, state) if PR_URL.search(text) else ([], set())
+    # A printed link is a new PR only after a create command or a script that may wrap one; a comment,
+    # review or push that prints a fresh PR's link didn't open it.
+    could_open = bool(did & {'create', 'script'})
+    found, new = opened_prs(command, text, cwd, state) if could_open and PR_URL.search(text) else ([], set())
     if cwd and did & {'push', 'script'}:  # only a push, or a script that may push, can move a branch
         since = max(time.time() - RECENT, state.get('turn_start', 0) - 1)  # not a push made before this turn
         for folder in push_dirs(command, cwd):
@@ -235,13 +247,35 @@ def last_assistant_text(transcript):
     return ''
 
 
+def asked_with_tool(transcript, since):
+    """True when this turn asked about the session review through a question tool (AskUserQuestion or an
+    end-of-turn question box), even when the user already answered and the closing text has no question."""
+    try: lines = Path(transcript).read_text(encoding='utf-8', errors='replace').splitlines()[-400:]
+    except OSError: return False
+    for line in reversed(lines):
+        try: entry = json.loads(line)
+        except ValueError: continue
+        ago = age(entry.get('timestamp'))
+        if since and ago is not None and time.time() - ago < since - 1: return False  # before this turn
+        content = (entry.get('message') or {}).get('content')
+        if not since and entry.get('type') == 'user' and not entry.get('isMeta') and (
+                isinstance(content, str) or any(isinstance(b, dict) and b.get('type') == 'text' for b in content or [])):
+            return False  # without a recorded turn start, the user's prompt starts the turn
+        for block in content if entry.get('type') == 'assistant' and isinstance(content, list) else []:
+            name = str(block.get('name') or '') if isinstance(block, dict) else ''
+            if block.get('type') == 'tool_use' and (name == 'AskUserQuestion' or name.endswith('wrap_up')) \
+                    and re.search(r'session review', json.dumps((block.get('input') or {}).get('ask', block.get('input'))), re.I):
+                return True
+    return False
+
+
 def main():
     if os.environ.get('QODO_AGENT_SESSION_REVIEW_OFFER', '').lower() in ('off', '0', 'false'): return
     hook = json.load(sys.stdin)
     event = hook.get('hook_event_name')
     path, state = load(hook.get('session_id'))
     if event == 'UserPromptSubmit':
-        state['turn_start'] = time.time(); path.write_text(json.dumps(state))
+        state.update(turn_start=time.time(), pending=[]); path.write_text(json.dumps(state))
     elif event == 'PostToolUse':
         old = len(state['old'])
         fresh = [(key, pr, what) for key, pr, what in detect(hook, state) if key not in state['seen']]
@@ -260,10 +294,13 @@ def main():
         if state['pending']:
             transcript = hook.get('agent_transcript_path') or hook.get('transcript_path') or ''
             said = hook.get('last_assistant_message') or last_assistant_text(transcript)
-            due = [] if asked(said) else [p for p in state['pending'] if p['pr'] not in state['blocked']]
-            state['pending'] = []
-            state['blocked'] += list(dict.fromkeys(p['pr'] for p in due))
-            path.write_text(json.dumps(state))
+            if asked(said) or asked_with_tool(transcript, state.get('turn_start')):
+                due = []  # stays pending: if another hook continues the turn, its closing is checked again
+            else:
+                due = [p for p in state['pending'] if p['pr'] not in state['blocked']]
+                state['pending'] = []
+                state['blocked'] += list(dict.fromkeys(p['pr'] for p in due))
+                path.write_text(json.dumps(state))
             if due:
                 decision = {'decision': 'block', 'reason': instruction([p['what'] for p in due]) +
                             ' If a skip case applies, end the turn without mentioning the review.'}
