@@ -1324,7 +1324,7 @@ function agoText(iso) {   // "just now", "5 min ago", "3 h ago", "2 days ago"
   return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : pl(Math.round(m / 1440), "day") + " ago";
 }
 function freshHtml() {   // the side nav's foot: how long ago the review's data was read, then More and Settings
-  return `<span class="hago snav-ago">${C.reviewed_at ? esc(agoText(C.reviewed_at)) : ""}</span><button type="button" class="snav-fd snav-more" data-nvmore aria-haspopup="menu" aria-expanded="false" aria-label="More" title="More"><svg class="sico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button><button type="button" class="snav-fd snav-set" data-settings-open aria-haspopup="dialog" aria-label="Settings" title="Settings">${MICON.gear}</button>`;
+  return `<span class="hago snav-ago">${C.reviewed_at ? "Refreshed " + esc(agoText(C.reviewed_at)) : ""}</span><button type="button" class="snav-fd snav-more" data-nvmore aria-haspopup="menu" aria-expanded="false" aria-label="More" title="More"><svg class="sico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button><button type="button" class="snav-fd snav-set" data-settings-open aria-haspopup="dialog" aria-label="Settings" title="Settings">${MICON.gear}</button>`;
 }
 function refreshHtml() {   // the header's primary button: refresh the review; its details (fetch time, the data folder, server, commits, evidence, access) on hover
   const moved = C.prs.some((p) => (LIVE[p.key] || {}).moved), live = KIT.served && !C.demo;
@@ -1332,7 +1332,7 @@ function refreshHtml() {   // the header's primary button: refresh the review; i
 }
 const folderBtn = () => KIT.served ? `<button type="button" class="ft-fold" data-reveal aria-label="${/Mac/.test(navigator.platform) ? "Open the data folder in Finder" : "Open the data folder"}" title="${/Mac/.test(navigator.platform) ? "Open in Finder" : "Open the data folder"}: this review's session folder (sessions/${esc(KIT.host.session || "")})">${MICON.folder}</button>` : "";   // in the refresh details, beside when the data was fetched
 const drawHead = () => { $("#cknav").innerHTML = headActions(); $("#snavfoot").innerHTML = freshHtml(); };   // the header's buttons and the nav's refresh, drawn together
-setInterval(() => { const h = document.querySelector(".hago"); if (h && C.reviewed_at) h.textContent = agoText(C.reviewed_at); }, 60000);   // the label keeps up as time passes
+setInterval(() => { const h = document.querySelector(".hago"); if (h && C.reviewed_at) h.textContent = "Refreshed " + agoText(C.reviewed_at); }, 60000);   // the label keeps up as time passes
 function freshTip() {   // when the data was read and whether the server answers, then the PR commits (in a dialog) and the evidence limits
   const at = C.reviewed_at ? new Date(C.reviewed_at) : null, when = at && !isNaN(at) ? at.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
   const act = C.demo ? "The demo is fixed; there's nothing to re-read." : KIT.served ? ""
