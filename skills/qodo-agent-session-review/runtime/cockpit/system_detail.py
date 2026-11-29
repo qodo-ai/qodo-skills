@@ -268,11 +268,12 @@ def normalize_flows(raw, prs: dict, ref, budget, known: set, ids: set, cost_ids:
         if not steps:
             warn.append(f"system.flows {i}: no valid steps; left out"); continue
         flows.append({"id": _s(f.get("id") or f"f{i}", 40), "title": _s(f.get("title"), 120), **({"question": _s(f["question"], 200)} if f.get("question") else {}), "steps": steps})
-    # the flows that say where the data goes: a step placed in its PR or its code. A flow of text alone (as older packages
-    # wrote them) still draws, but leaves the question open, so `gaps` keeps asking once the package answers the others
-    traced = [f["id"] for f in flows if any(s.get("ref") or s.get("pr") for s in f["steps"])]
+    # the data path is answered when every step of every flow is placed in its PR or its code. A flow with a text-only step
+    # (as older packages wrote them) still draws, but leaves the question open, so `gaps` keeps asking once the package
+    # answers the others; `[]` written on purpose is none
+    traced = bool(flows) and all(s.get("ref") or s.get("pr") for f in flows for s in f["steps"])
     if extra is not None and isinstance(raw, list) and (traced or not raw):
-        extra["flows_written"] = traced
+        extra["flows_written"] = [f["id"] for f in flows]
     return flows
 
 
@@ -311,11 +312,6 @@ def normalize(raw: dict, prs: dict, ref, budget, comps: list, cons: list, raw_co
         out["boundaries"] = got
     if "unknown" in raw and (u := n.listed(raw["unknown"], _unknown(raw["unknown"], "system", warn), "system.unknown", warn)) is not None:
         out["unknown"] = u   # [] written on purpose: checked, nothing left unknown
-    # the widget data schema's `system.data` field: written only once every contract that carries data has its answer, so one
-    # checked contract doesn't settle the others; [] when no contract carries data
-    needs = [c for c in cons if c["kind"] in DATA_KINDS and c["change"] != "missing"]
-    if any("data" in c for c in cons) and all(_data_done(c.get("data")) for c in needs):
-        out["contracts_with_data"] = [c["id"] for c in needs]
     # the questions the agent took up, as written: until it takes one up, the schema reads the others as none, not as gaps
     steps = [s for f in _list(raw.get("flows"), "system.flows", []) if isinstance(f, dict) for s in _list(f.get("steps"), "", []) if isinstance(s, dict)]
     answered = [k for k, took in (("data", any(isinstance(c, dict) and "data" in c for c in raw_cons)), ("costs", "costs" in raw),
@@ -323,6 +319,14 @@ def normalize(raw: dict, prs: dict, ref, budget, comps: list, cons: list, raw_co
                                   ("flows", any(k in s for s in steps for k in ("pr", "ref", "moves", "cost", "part")))) if took]
     if answered:
         out["answered"] = answered
+    # the widget data schema's `system.data` field: written once every contract that carries data has its answer, so one
+    # checked contract doesn't settle the others. With no such contract (a UI- or config-only package) there is nothing to
+    # ask: `[]` (none) once the package takes up the questions, absent before, as for an older package
+    needs = [c for c in cons if c["kind"] in DATA_KINDS and c["change"] != "missing"]
+    if needs and all(_data_done(c.get("data")) for c in needs):
+        out["contracts_with_data"] = [c["id"] for c in needs]
+    elif not needs and answered:
+        out["contracts_with_data"] = []
     return out
 
 

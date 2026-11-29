@@ -83,5 +83,30 @@ class PR198FixTests(RenderBase, unittest.TestCase):
         self.assertEqual(self.run_js(self.resolved(), f"kindLabel({json.dumps(api)})"), "Database / table")
 
 
+class Round4FixTests(unittest.TestCase):
+    """The Qodo round-4 threads on qodo-ai/qodo-skills#198."""
+    def rows(self, r):
+        sysd, _ = normalize(r, data(), fetch=False)
+        rows = {x["field"]: x["state"] for x in widget_schema.validate({**data(), "system": sysd})["widgets"]["system"]["fields"]}
+        return sysd, rows
+
+    def test_a_package_with_no_data_contract_can_finish(self):   # 4731596343
+        cfg = raw(contract={"kind": "config"}, costs=[])   # took up the questions, nothing carries data
+        sysd, rows = self.rows(cfg)
+        self.assertEqual((sysd["contracts_with_data"], rows["system.data"]), ([], "none"))
+        old, rows = self.rows(raw(contract={"kind": "config"}))   # an older config-only package: untouched, not asked
+        self.assertEqual(("contracts_with_data" in old, rows["system.data"]), (False, "none"))
+
+    def test_every_step_of_every_flow_must_be_placed(self):   # 4731596346
+        placed, text = {"text": "a", "pr": "o/api#1"}, {"text": "b"}
+        for flows, want in (([{"title": "f", "steps": [placed, text]}], "gap"),   # one step placed, one text-only
+                            ([{"title": "f", "steps": [placed]}, {"title": "g", "steps": [text]}], "gap"),   # a placed flow and a text-only one
+                            ([{"title": "f", "steps": [placed, {"text": "c", "ref": USE}]}], "valid"),
+                            ([], "none")):
+            with self.subTest(flows=flows):
+                sysd, rows = self.rows(raw(unknown=[], flows=flows))
+                self.assertEqual(rows["system.flows"], want)
+                self.assertEqual("flows_written" in sysd, want != "gap")
+
 if __name__ == '__main__':
     unittest.main()
