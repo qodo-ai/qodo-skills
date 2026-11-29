@@ -176,7 +176,7 @@ def _none(field: dict, data: dict, pr: dict | None, builder: dict) -> str | None
 
 LOCAL_REVIEW_FIELDS = ('pr.findings', 'pr.triage')   # a local branch's findings come from the local Qodo review
 LOCAL_REVIEW_FILL = [{'via': 'agent', 'step': 'local review',
-                      'write': 'the local Qodo review of {key}: `qodo review --base <merge-base> --json`, kept with `local add` (the page queues it with Run local review)'}]
+                      'write': 'the local Qodo review of {key}: `qodo review --base <merge-base> --json`, kept with `local add` (Copy prompt in the page holds these steps)'}]
 
 
 def _local_review(fid: str, pr: dict) -> dict | None:

@@ -12,7 +12,6 @@ const BRBOT = '<svg class="sico" viewBox="0 0 24 24" aria-hidden="true"><path d=
 const brHead = () => prs().some(isBr) ? BRCHIP : "";   // the widget header's chip when the package has a local branch (Merge status, Package contents, Finding review)
 const brChip = (t, tip, ic = "pc") => t ? `<span class="chip br-chip" title="${esc(tip || t)}">${ic === "pc" ? BRPC : ic === "bot" ? BRBOT : ""}${esc(t)}</span>` : BRCHIP;   // the neutral source chip: no args, "Local" (a local branch, no PR); else a label with its one-line why on hover
 const brIcon = (cls = "") => `<svg${cls ? ` class="${cls}"` : ""} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Local branch"><line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>`;   // Lucide git-branch
-let ACTS = [];   // this package's requests for the coding agent, read from the server (served pages only)
 function brLocal(p) {   // the branch's local Qodo review: [state, words]; ok (at the branch tip), stale, failed or none
   const lr = p.local_review, sha = (s) => String(s || "").slice(0, 7);
   if (!lr) return ["none", "Not reviewed yet: no local Qodo review of this branch"];
@@ -22,12 +21,26 @@ function brLocal(p) {   // the branch's local Qodo review: [state, words]; ok (a
 }
 const brReviewed = (p) => !!p.local_review && !p.local_review.failed;   // a local review ran (Package contents' Open findings)
 const brTodo = () => prs().filter((p) => isBr(p) && brLocal(p)[0] !== "ok");
-const brLive = () => ACTS.filter((r) => r.type === "local-review" && (r.status === "open" || r.status === "claimed"));
-function brAction(label = "Run local reviews") {   // the one action for the package: queue a local review of every branch; then only that it's queued
-  if (!brTodo().length && !brLive().length) return "";
-  if (!KIT.served) return "";   // an exported page can't queue it
-  const live = brLive(), st = live.length && (live.some((r) => r.status === "claimed") ? "Running" : "Queued");   // a state on the button, not a sentence
-  return `<div class="act"><button type="button" class="btn pri" ${st ? `disabled title="${st === "Queued" ? "Queued for the agent, will run on its next turn" : "The agent is running the local reviews"}"` : "data-actall"}>${label}${st ? ` <span class="chip act-st">${st}</span>` : ""}</button></div>`;
+function brPrompt() {   // what Copy prompt copies: the local Qodo review of each branch that needs one, kept in this package
+  const L = "<session-review>", rows = brTodo().map((p, i) => { const co = (p.local || {}).checkout || "<checkout>", out = `local-review-${i + 1}.json`;
+    return [`- Branch \`${p.head}\` in "${co}" (base ${p.base_sha || p.base}):`,
+      `  1. Check that \`git -C "${co}" rev-parse --abbrev-ref HEAD\` prints \`${p.head}\` and \`git -C "${co}" status --porcelain --untracked-files=no\` prints nothing. Never switch branches; if either check fails, stop and tell me why.`,
+      `  2. In "${co}", run the local Qodo review of the whole branch as the qodo-review skill does: \`qodo review --base ${p.base_sha || p.base} --json > ${out}\`.`,
+      `  3. Keep it in the package, even if the review failed, so the page says why: \`${L} local add ${out} --dir "${co}" --commit "$(git -C "${co}" rev-parse HEAD)"\`.`].join("\n"); });
+  return [`Run a local Qodo review for Agent Session Review work package ${C.session}, one per branch below, with the qodo-agent-session-review skill (${L} is its launcher):`,
+    ...rows, `Then run \`${L} refresh --session ${C.session}\` and tell me in one line what each review found.`].join("\n");
+}
+function brCopy(btn) {   // copy the prompt; "Copied" for a moment, or the text selected when the clipboard is refused
+  const text = brPrompt(), box = btn && btn.closest(".act, .wdn-a") || document.body;
+  const shown = () => { if (!btn) return; const was = btn.textContent; btn.textContent = "Copied"; setTimeout(() => { btn.textContent = was; }, 1600); };
+  const select = () => { let t = box.querySelector("textarea.br-pt"); if (!t) { t = document.createElement("textarea"); t.className = "br-pt"; t.readOnly = true; box.appendChild(t); }
+    t.value = text; t.focus(); t.select(); };
+  const c = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(text) : Promise.reject();
+  return c.then(shown, select);
+}
+function brAction() {   // the one action for the package: copy a prompt that runs the local reviews it still needs
+  if (!brTodo().length) return "";
+  return `<div class="act"><button type="button" class="btn pri" data-brcopy title="Copies a prompt for your coding agent: run the local Qodo review of each branch that needs one and keep it in this package">Copy prompt</button></div>`;
 }
 const BRILL = `<svg class="br-ill" viewBox="0 0 120 84" aria-hidden="true"><rect x="22" y="10" width="58" height="66" rx="7" class="i-pg"/><path d="M33 26h30M33 37h36M33 48h24" class="i-ln"/>
   <circle cx="76" cy="50" r="15" class="i-gl"/><path d="m87 61 11 11" class="i-hd"/><path d="M70 50h12M76 44v12" class="i-pl"/></svg>`;   // a page under a lens: nothing reviewed yet (theme tokens, light and dark)
@@ -37,8 +50,8 @@ function brTriage() {   // Finding review, for the local branches: an empty stat
   const st = B.map((p) => [p, ...brLocal(p)]), none = st.filter(([, s]) => s === "none"), rest = st.filter(([, s]) => s !== "none");
   const row = ([p, s, words]) => { const n = (p.findings || []).filter(isOpen).length;
     return `<li class="br-r"><span class="br-ic">${brIcon("sico")}</span><b>${esc(p.repo)}</b><span class="br-b">${esc(p.head)}</span><span class="br-w${s === "failed" ? " bad" : s === "ok" ? "" : " todo"}">${esc(s === "ok" ? `${words}: ${pl(n, "open finding")}` : words)}</span></li>`; };
-  const empty = none.length ? `<div class="br-empty">${BRILL}<p class="br-em">No local review yet</p>${none.length < B.length || B.length > 1 ? `<p class="muted br-es">${esc(none.map(([p]) => `${p.repo.split("/").pop()} · ${p.head}`).join(", "))}</p>` : ""}${brAction("Run local review")}</div>` : "";
-  return empty + (rest.length ? `<div class="dcard tblock br-lr"><div class="dbody"><ul class="br-l">${rest.map(row).join("")}</ul>${!none.length && rest.some(([, s]) => s === "failed" || s === "stale") ? brAction("Run local review") : ""}</div></div>` : "");   // a failed review: run them again here (the empty state has its own button)
+  const empty = none.length ? `<div class="br-empty">${BRILL}<p class="br-em">No local review yet</p>${none.length < B.length || B.length > 1 ? `<p class="muted br-es">${esc(none.map(([p]) => `${p.repo.split("/").pop()} · ${p.head}`).join(", "))}</p>` : ""}${brAction()}</div>` : "";
+  return empty + (rest.length ? `<div class="dcard tblock br-lr"><div class="dbody"><ul class="br-l">${rest.map(row).join("")}</ul>${!none.length && rest.some(([, s]) => s === "failed" || s === "stale") ? brAction() : ""}</div></div>` : "");   // a failed review: run them again here (the empty state has its own button)
 }
 function brVerdict(B) {   // Merge status for local branches: is each ready to become a PR
   if (!B.length) return "";
@@ -55,34 +68,11 @@ function brVerdict(B) {   // Merge status for local branches: is each ready to b
     ${card("Local reviews current", `${B.length - todo.length}<small class="vd-of">of ${B.length}</small>`, todo.length ? s([failed && `${failed} failed`, todo.length > failed && `${todo.length - failed} to run`].filter(Boolean).join(" · ")) : s("at the branch tip", "none"), todo.length ? "block" : "none")}
     ${card("Uncommitted changes", dirty, [dirty ? s("left out of this review") : s("none", "none"), untr ? s(`${pl(untr, "untracked file")} too`) : ""].join(""), "none")}
     ${card("Branches not pushed", unp, unp ? s("not on the remote") : s("all pushed", "none"), "none")}
-${todo.some((p) => brLocal(p)[0] !== "none") ? brAction("Run local review") : ""}</div>`;   // "Local" is in the header (brHead); after a failed review, the one way to run it again
+${todo.some((p) => brLocal(p)[0] !== "none") ? brAction() : ""}</div>`;   // "Local" is in the header (brHead); after a failed review, the one way to run it again
 }
-function actRender() { if (typeof render === "function") render(); }
-function actLoad() {   // read the requests; while one is waiting, check again; when one finishes, reload for its results
-  if (!KIT.served || C.demo || !prs().some(isBr)) return;
-  fetch("/api/actions", { cache: "no-store" }).then((r) => r.json()).then((j) => {
-    const was = ACTS, now = j.requests || [], done = now.some((r) => r.status !== "open" && r.status !== "claimed" && was.some((w) => w.id === r.id && (w.status === "open" || w.status === "claimed")));
-    ACTS = now;
-    if (typeof WDDONE === "object") WDDONE.local = brLive().length > 0;   // after a reload too: the bell's action says Queued while a request waits
-    if (done) return location.reload();
-    if (JSON.stringify(was) !== JSON.stringify(now)) actRender();
-    if (brLive().length) setTimeout(actLoad, 4000);
-  }).catch(() => {});
-}
-function brRunAll() {   // queue a local review of every branch in the package (the notification center's action slot calls this too)
-  return fetch("/api/action", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "local-review", all: true }) })
-    .then((r) => r.json()).then((j) => { if (j.error) throw new Error(j.error);
-      const ids = new Set((j.requests || []).map((r) => r.id)); ACTS = ACTS.filter((r) => !ids.has(r.id)).concat(j.requests || []); actRender(); setTimeout(actLoad, 4000); return j; });
-}
-document.addEventListener("click", (e) => {
-  const q = e.target.closest && e.target.closest("[data-actall]"); if (!q) return;
-  q.disabled = true;
-  brRunAll().then(() => { if (typeof WDDONE !== "object") return; WDDONE.local = true;   // the notification center's copy says queued too
-    document.querySelectorAll('[data-wdact="local"]').forEach((x) => { x.outerHTML = wdActHtml("local"); }); })
-    .catch((err) => { q.disabled = false; q.title = String(err.message || err); });
-});
+document.addEventListener("click", (e) => { const q = e.target.closest && e.target.closest("[data-brcopy]"); if (q) brCopy(q); });
 document.head.insertAdjacentHTML("beforeend", `<style>
-.act{margin:10px 0 0}.act-st{margin-left:6px;font-size:11px}.br-chip{display:inline-flex;align-items:center;gap:4px;font-weight:500}.br-chip svg{width:13px;height:13px}
+.act{margin:10px 0 0}textarea.br-pt{display:block;width:100%;min-height:120px;margin:8px 0 0;font:12px var(--mono,monospace)}.br-chip{display:inline-flex;align-items:center;gap:4px;font-weight:500}.br-chip svg{width:13px;height:13px}
 .br-l{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}.br-r{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .br-ic{display:inline-flex}.br-b{font-family:var(--mono,monospace);font-size:12.5px}.br-w{color:var(--muted,inherit)}.br-w.todo::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--bad,#e5484d);margin-right:6px}
 .br-empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:26px 16px;border:1px dashed var(--line-strong);border-radius:10px;text-align:center}
@@ -95,6 +85,5 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 svg.br-pc{fill:none!important;stroke:currentColor!important}
 .vd-br>.act{grid-column:1/-1;margin:4px 0 0}
 </style>`);
-if (typeof WDACT === "object" && KIT.served) WDACT.local = { label: "Run local reviews", run: brRunAll };   // the notification center's action slot: the same queued request
-Object.assign(globalThis, { isBr, scopeCount, brIcon, brChip, brHead, brHost, brReviewed, brRunAll, brAction });   // package.js reaches these through globalThis, so its functions also run without this part; brRunAll/brAction for the notification center
-setTimeout(actLoad, 0);
+if (typeof WDACT === "object") WDACT.local = { label: "Copy prompt", run: brCopy, once: false };   // the notification center's action slot: the same prompt, and it can be copied again
+Object.assign(globalThis, { isBr, scopeCount, brIcon, brChip, brHead, brHost, brReviewed, brCopy, brPrompt, brAction });   // package.js reaches these through globalThis, so its functions also run without this part

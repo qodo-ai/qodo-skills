@@ -174,73 +174,69 @@ class BranchScopeTests(unittest.TestCase):
         shown = view._pr_view({**e, 'findings': [], 'attention': {}})
         self.assertEqual((shown['kind'], shown['local']['uncommitted'], shown['head']), ('branch', 1, 'feat/x'))
         js = (styles.STYLES_DIR / 'scope.js').read_text()
-        for name in ('function brVerdict', 'function brTriage', 'Run local reviews', 'Queued for the agent, will run on its next turn'):
+        for name in ('function brVerdict', 'function brTriage', 'function brPrompt', 'Copy prompt'):
             self.assertIn(name, js)
         self.assertIn("('/*@SCOPE@*/', 'scope.js')", Path(styles.__file__).read_text())
 
 
-    def test_when_the_reviewer_runs_local_reviews_then_the_page_only_says_they_are_queued_for_the_agent(self):
+    def test_when_branches_need_a_local_review_then_the_page_offers_a_prompt_to_copy(self):
         from cockpit import styles
         stub = """
-const document = { addEventListener() {}, head: { insertAdjacentHTML() {} } }, location = {}, setTimeout = () => {}, fetch = () => Promise.reject();
+const document = { addEventListener() {}, head: { insertAdjacentHTML() {} } }, location = {}, setTimeout = () => {}, fetch = () => { throw new Error('the page sends nothing'); };
 const esc = (s) => String(s), pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`, isOpen = (f) => !f.status, shortPr = (k) => k, vrBlocks = () => true;
-const VDICON = { ok: '', no: '' }, KIT = { served: true, openFindings: () => [] };
-const P = { key: 'o/r@feat/x', kind: 'branch', repo: 'o/r', head: 'feat/x', findings: [], local: { uncommitted: 2 } };
-const Q = { ...P, key: 'o/s@feat/x', repo: 'o/s', local_review: { commit: 'c', failed: { code: 'repo_not_connected', message: 'Repository is not connected' } } };
-const C = { prs: [P, Q] }, prs = () => C.prs;
+const VDICON = { ok: '', no: '' }, KIT = { served: false, openFindings: () => [] }, WDACT = {};
+const P = { key: 'o/r@feat/x', kind: 'branch', repo: 'o/r', head: 'feat/x', base_sha: 'b'.repeat(40), findings: [], local: { uncommitted: 2, checkout: '/work/r' } };
+const Q = { ...P, key: 'o/s@feat/x', repo: 'o/s', local: { checkout: '/work/s' }, local_review: { commit: 'c', failed: { code: 'repo_not_connected', message: 'Repository is not connected' } } };
+const C = { session: '20261129-000000-abcd', prs: [P, Q] }, prs = () => C.prs;
 """
-        out = {}
-        for state in ('none', 'open', 'claimed'):
-            setup = '' if state == 'none' else f"ACTS = [{{ id: 'a1', type: 'local-review', status: '{state}', target: {{ key: 'o/r@feat/x' }} }}];"
-            code = stub + (styles.STYLES_DIR / 'scope.js').read_text() + setup + 'console.log(JSON.stringify([brTriage(), brVerdict(C.prs), brHost(C.prs), brHost([{ ...P, url: "u" }]) && "LINKED", brHead()]));'
-            done = subprocess.run(['node', '-e', code], capture_output=True, text=True)
+        js = (styles.STYLES_DIR / 'scope.js').read_text()
+        def run(setup, expr):
+            done = subprocess.run(['node', '-e', setup + js + f'console.log(JSON.stringify({expr}));'], capture_output=True, text=True)
             self.assertEqual(done.returncode, 0, done.stderr)
-            *body, head = json.loads(done.stdout)
-            out[state] = ' '.join(body)
-            self.assertIn('Local</span>', head)   # the header's chip (Merge status, Package contents, Finding review)
-        self.assertIn('No local review yet', out['none'])
-        self.assertIn('class="br-ill"', out['none'])   # the empty state's illustration
-        self.assertIn('>Run local review<', out['none'])
-        self.assertEqual(out['none'].count('data-actall'), 2)   # one per widget: Finding review's empty state, and Merge status after a failed review
-        failed = stub.replace("const C = { prs: [P, Q] }", "const C = { prs: [{ ...Q, key: 'o/r@feat/x', repo: 'o/r' }, Q] }")
-        done = subprocess.run(['node', '-e', failed + (styles.STYLES_DIR / 'scope.js').read_text() + 'console.log(JSON.stringify([brTriage(), brVerdict(C.prs)]));'], capture_output=True, text=True)
-        self.assertEqual(done.returncode, 0, done.stderr)
-        tri, verdict = json.loads(done.stdout)
-        self.assertEqual((tri.count('data-actall'), verdict.count('data-actall')), (1, 1))   # every review failed: one button under the rows, one in Merge status
-        self.assertIn('>Run local review</button>', tri)
+            return json.loads(done.stdout)
+        *body, head, prompt, slot = run(stub, '[brTriage(), brVerdict(C.prs), brHost(C.prs), brHost([{ ...P, url: "u" }]) && "LINKED", brHead(), brPrompt(), WDACT.local]')
+        html = ' '.join(body)
+        self.assertIn('Local</span>', head)   # the header's chip (Merge status, Package contents, Finding review)
+        self.assertIn('No local review yet', html)
+        self.assertIn('class="br-ill"', html)   # the empty state's illustration
+        self.assertEqual(html.count('data-brcopy'), 2)   # one per widget: Finding review's empty state, and Merge status after a failed review
+        self.assertIn('>Copy prompt</button>', html)   # on an exported page too: nothing is sent anywhere
+        self.assertEqual((slot['label'], slot['once']), ('Copy prompt', False))   # the notification center's slot: the same prompt, copied again at will
+        for need in ('work package 20261129-000000-abcd', 'Branch `feat/x` in "/work/r"', 'Branch `feat/x` in "/work/s"',
+                     'git -C "/work/r" rev-parse --abbrev-ref HEAD', 'status --porcelain --untracked-files=no', 'qodo review --base ' + 'b' * 40 + ' --json > local-review-1.json',
+                     '<session-review> local add local-review-2.json --dir "/work/s" --commit "$(git -C "/work/s" rev-parse HEAD)"',
+                     '<session-review> refresh --session 20261129-000000-abcd', 'Never switch branches'):
+            self.assertIn(need, prompt)
+        self.assertNotIn('repo_not_connected', prompt)
+        for gone in ('ACTS', 'brLive', 'actLoad', 'brRunAll', 'data-actall', '/api/action', 'Queued', 'Running'):
+            self.assertNotIn(gone, js)   # the queue lives in its own layer now
+        failed = stub.replace("const C = { session: '20261129-000000-abcd', prs: [P, Q] }", "const C = { session: 's', prs: [{ ...Q, key: 'o/r@feat/x', repo: 'o/r' }, Q] }")
+        tri, verdict = run(failed, '[brTriage(), brVerdict(C.prs)]')
+        self.assertEqual((tri.count('data-brcopy'), verdict.count('data-brcopy')), (1, 1))   # every review failed: one button under the rows, one in Merge status
         self.assertIn('Local review failed', verdict)   # the headline says what happened, not "run a local review first"
         self.assertNotIn('Run a local review first', verdict)
-        self.assertIn('Local review failed', out['none'])
-        self.assertIn('1 of 2 failed · 1 not run yet', out['none'])
-        js = (styles.STYLES_DIR / 'scope.js').read_text()
-        self.assertIn('WDDONE.local = brLive().length > 0', js)   # a reload still shows Queued in the bell
+        self.assertNotIn('repo_not_connected', tri + verdict)   # no error text in the body
+        self.assertIn('Local review failed', html)
+        self.assertIn('1 of 2 failed · 1 not run yet', html)
+        self.assertIn('>Review failed<', html)   # a short status; the reason is on the title icon's hover
+        self.assertIn('1 failed · 1 to run', html)
+        stale = stub.replace("prs: [P, Q] }", "prs: [{ ...P, local_review: { commit: 'old', at_head: false } }] }")
+        self.assertEqual([h.count('data-brcopy') for h in run(stale, '[brTriage(), brVerdict(C.prs)]')], [1, 1])   # a review of an older commit: copy the prompt again
+        ok = stub.replace("prs: [P, Q] }", "prs: [{ ...P, local_review: { commit: 'c', at_head: true } }] }")
+        self.assertEqual(run(ok, '[brAction(), brPrompt().includes("- Branch")]'), ['', False])   # reviewed at the tip: nothing to copy
+        refused = stub + "const T = { value: '', focus() {}, select() { this.selected = true; } }, box = { querySelector: () => null, appendChild() {} }; globalThis.navigator = { clipboard: { writeText: () => Promise.reject(new Error('denied')) } };"
+        refused = refused.replace("const document = { addEventListener() {}, head: { insertAdjacentHTML() {} } }", "const document = { addEventListener() {}, head: { insertAdjacentHTML() {} }, body: null, createElement: () => T }")
+        done = subprocess.run(['node', '-e', refused + js + 'brCopy({ closest: () => box, textContent: "Copy prompt" }).then(() => console.log(JSON.stringify([T.selected, T.value.includes("refresh --session")])));'], capture_output=True, text=True)
+        self.assertEqual((done.returncode, json.loads(done.stdout or 'null')), (0, [True, True]), done.stderr)   # the clipboard refused: the prompt is shown selected
         self.assertIn('globalThis.brHost?.(ps) || GHICON, pl(repos, "repo")', (styles.STYLES_DIR / 'package.js').read_text())
         self.assertIn('p.local_review.failed', (styles.STYLES_DIR / 'walkthrough.js').read_text())   # no "0 open findings" after a failed review
-        self.assertNotIn('repo_not_connected', tri + verdict)   # no error text in the body
-        stale = stub.replace("const C = { prs: [P, Q] }", "const C = { prs: [{ ...P, local_review: { commit: 'old', at_head: false } }] }")
-        done = subprocess.run(['node', '-e', stale + (styles.STYLES_DIR / 'scope.js').read_text() + 'console.log(JSON.stringify([brTriage(), brVerdict(C.prs)]));'], capture_output=True, text=True)
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual([h.count('data-actall') for h in json.loads(done.stdout)], [1, 1])   # a review of an older commit: run it again from either widget
         self.assertNotIn('k.split("#")[1]', (styles.STYLES_DIR / 'package.js').read_text())   # the scope table names a branch, not "#undefined"
-        self.assertIn('>Review failed<', out['none'])   # a short status; the reason is on the title icon's hover
-        self.assertIn('1 failed · 1 to run', out['none'])
-        for html in out.values():
-            self.assertNotIn('repo_not_connected', html)
-            self.assertNotIn('Repository is not connected', html)
-        self.assertIn('Queued for the agent, will run on its next turn', out['open'])
-        self.assertIn('The agent is running the local reviews', out['claimed'])
-        self.assertIn('>Queued</span></button>', out['open'])   # a state on the button, not a sentence
-        self.assertIn('>Running</span></button>', out['claimed'])
-        for state in ('open', 'claimed'):
-            self.assertNotIn('data-actall', out[state])   # queued: nothing to click
-        for html in out.values():
-            self.assertNotIn('Local</span>', html)   # in the header, never the body
-            self.assertNotIn('Not a PR yet', html)
-            self.assertNotIn('<p class="act', html)
-            self.assertIn('aria-label="Local: not on the remote"', html)   # Package contents' repo icon: the computer, no GitHub link
-            self.assertNotIn('LINKED', html)   # a pushed branch keeps its GitHub icon
-        for html in out.values():
-            self.assertNotIn('Ready to merge', html)
+        self.assertNotIn('Local</span>', html)   # in the header, never the body
+        self.assertNotIn('Not a PR yet', html)
+        self.assertNotIn('<p class="act', html)
+        self.assertIn('aria-label="Local: not on the remote"', html)   # Package contents' repo icon: the computer, no GitHub link
+        self.assertNotIn('LINKED', html)   # a pushed branch keeps its GitHub icon
+        self.assertNotIn('Ready to merge', html)
 
     def test_when_the_agent_supplies_the_risk_then_a_source_chip_says_why_on_hover(self):
         from cockpit import styles
