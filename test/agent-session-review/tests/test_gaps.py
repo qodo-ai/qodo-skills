@@ -22,7 +22,7 @@ def session(root, data, builder=None, triage=()):
 
 PRS = [{'key': 'o/a#1', 'repo': 'o/a', 'number': 1, 'head_sha': 'a1', 'files': [{'path': 'a.py', 'hunks': []}]},
        {'key': 'o/b#2', 'repo': 'o/b', 'number': 2, 'head_sha': 'b2', 'files': []}]
-BUILDER = {'files': [{'pr': 'o/a#1', 'path': 'a.py', 'purpose': 'x', 'methods': []}], 'flows': [{'title': 'x'}]}
+BUILDER = {'files': [{'pr': 'o/a#1', 'path': 'a.py', 'purpose': 'x', 'methods': []}], 'flows': [{'title': 'x', 'steps': [{'pr': 'o/a#1', 'path': 'a.py', 'name': 'f'}]}]}
 OPEN = {'review_session': {'status': 'completed'}, 'findings': [{'id': 'f1', 'attribution_status': 'pending'}]}
 
 
@@ -65,6 +65,24 @@ class GapsTests(unittest.TestCase):
         for builder in ({'files': [{'pr': 'o/a#1', 'path': 'other.py'}]}, {'files': {'a.py': {}}}):
             with tempfile.TemporaryDirectory() as tmp:
                 self.assertIn('Code changes', [r['widget'] for r in gaps(session(tmp, {'prs': PRS}, builder=builder))])
+
+    def test_when_no_flow_has_steps_then_execution_paths_is_a_gap(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertIn('Execution paths', [r['widget'] for r in gaps(session(tmp, {'prs': PRS}, builder={**BUILDER, 'flows': [{'title': 'x'}]}))])
+
+    def test_when_a_triage_page_shows_no_findings_then_the_findings_review_is_a_gap(self):
+        files = {'triage-1.json': {}, 'findings-1.json': OPEN, 'triage-1.html': '<p>empty</p>'}
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertIn('Findings review (o/a#1)', [r['widget'] for r in gaps(session(tmp, {'prs': PRS}, triage={1: files}))])
+
+    def test_when_an_unused_triage_spec_is_broken_then_the_snapshot_still_shows(self):
+        from cockpit.walkthrough import load_triage
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / 'triage-1.json').write_text('{')
+            (Path(tmp) / 'findings-1.json').write_text(json.dumps({'review_session': {'status': 'completed'}, 'findings': []}))
+            warn = []
+            self.assertEqual([t['pr'] for t in load_triage(Path(tmp), {'prs': PRS[:1]}, warn)], ['o/a#1'])
+        self.assertIn('not valid JSON', warn[0])
 
     def test_the_skill_fills_gaps_instead_of_asking(self):
         root = Path(__file__).resolve().parents[3] / 'skills/qodo-agent-session-review'

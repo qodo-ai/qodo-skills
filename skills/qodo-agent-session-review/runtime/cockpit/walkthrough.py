@@ -131,7 +131,7 @@ def check_builder(b: dict, data: dict, warn: list[str]) -> dict:
         head_of.setdefault(p["repo"], p["head_sha"])
     flow_ids = set()
     for fl in b.get("flows") or []:
-        fl["id"] = fl.get("id") or slug(fl.get("title") or "flow")
+        fl["id"], fl["steps"] = fl.get("id") or slug(fl.get("title") or "flow"), fl.get("steps") or []   # the page reads steps as a list
         if fl["id"] in flow_ids:
             warn.append(f"two flows share the id {fl['id']}")
         flow_ids.add(fl["id"])
@@ -259,7 +259,10 @@ def load_triage(tdir: Path, data: dict, warn: list[str]) -> list[dict]:
     out = []
     for p in data["prs"]:
         html, snap = tdir / f"triage-{p['number']}.html", tdir / f"findings-{p['number']}.json"
-        spec = json.loads((tdir / f"triage-{p['number']}.json").read_text()) if (tdir / f"triage-{p['number']}.json").is_file() else {}
+        try:
+            spec = json.loads((tdir / f"triage-{p['number']}.json").read_text()) if (tdir / f"triage-{p['number']}.json").is_file() else {}
+        except ValueError:   # a broken spec mustn't hide the findings snapshot
+            warn.append(f"triage-{p['number']}.json is not valid JSON: ignored"); spec = {}
         repo = (spec.get("pr") or {}).get("repo")
         if repo and repo != p["repo"]:   # same number, another repository
             warn.append(f"triage-{p['number']}.json is for {repo}, not {p['repo']}: skipped")

@@ -46,11 +46,11 @@ def gaps(sdir: Path) -> list[dict]:
         built, triaged, _ = check_files(sdir, data)
     except (ValueError, KeyError, TypeError, AttributeError):   # a malformed file the page can't draw
         built, triaged = None, []
-    if not (built or {}).get("flows"):
+    if not any(f.get("steps") for f in (built or {}).get("flows") or []):
         need("Execution paths", "Execution paths", "builder.json `flows`: each trigger traced through the changed code", via="walkthrough --builder")
     if not any("uid" in f for f in (built or {}).get("files") or []):
         need("Code changes", "Code changes", "builder.json `files`: every changed file with its methods", via="walkthrough --builder")
-    have = {t["pr"] for t in triaged}
+    have = {t["pr"] for t in triaged if "html" in t or t.get("targets")}   # a built page counts only with findings on it
     for p in prs:
         if p.get("key") not in have:
             need("Findings", f"Findings review ({p.get('key', '')})", f"triage-{p.get('number')}.json, findings-{p.get('number')}.json and triage-{p.get('number')}.html", via="walkthrough --triage-dir")
