@@ -81,7 +81,7 @@ def _refresh(sdir, old, cfg, refs=None, default_repo=None):
                  (not host or (p.get('identity') or {}).get('provider_host') == host)]
         if len(saved) > 1:
             raise ReadError('Saved input reference maps to multiple changes; no identity was selected')
-        previous = saved[0] if saved else next((p for p in old['prs'] if p['repo'] == repo and p['number'] == number and
+        previous = saved[0] if saved else next((p for p in old['prs'] if p['repo'].casefold() == repo.casefold() and p['number'] == number and
                          (not host or (p.get('identity') or {}).get('provider_host') == host)), {})
         pr = client.change(repo, number, host, identity=previous.get('identity'))
         pr['key'] = previous.get('key') or pr['key']
