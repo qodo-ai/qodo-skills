@@ -631,3 +631,47 @@ class PrePrDisplayTests(unittest.TestCase):
         part = js[js.index('const pkNr = '):js.index('function pkCells')]
         done = subprocess.run(['node', '-e', part + 'console.log(JSON.stringify([pkNr([{ nr: ["bad", "Review failed"] }, { nr: null }]), pkNr([{ nr: ["bad", "Review failed"] }, { nr: ["warn", "Local review out of date"] }])]))'], capture_output=True, text=True)
         self.assertEqual(json.loads(done.stdout or 'null'), [['bad', 'Review failed'], ['bad', '2 branches without a current review']], done.stderr)   # a repo row keeps the branch's state
+
+
+class PrePrReviewRoundSevenTests(unittest.TestCase):
+    def test_when_a_review_result_says_it_failed_or_was_partial_then_it_is_kept_as_failed(self):
+        self.assertEqual(qodo_local.failure({'findings': [], 'meta': {'coverage': {'complete': False}}})['code'], 'incomplete')
+        self.assertEqual(qodo_local.failure({'findings': [], 'finding_state': {'complete': False}})['code'], 'incomplete')
+        self.assertEqual(qodo_local.failure({'findings': [], 'error': {'code': 'boom', 'message': 'x'}})['code'], 'boom')
+        self.assertIsNone(qodo_local.failure({'findings': [], 'finding_state': {'complete': True}, 'meta': {'coverage': {'complete': True}}}))
+
+    def test_when_the_branch_pr_targets_another_base_or_the_list_fails_then_refresh_knows(self):
+        e = {'identity': {'repo': 'o/r'}, 'repo': 'o/r', 'head': 'feat/x', 'base': 'main'}
+        with mock.patch('cockpit.adapters.managed.Client') as client:
+            client.return_value.read.side_effect = [{'pull_requests': []}, {'pull_requests': [{'number': 9, 'head_branch': 'feat/x'}]}]
+            self.assertEqual(B.open_pr(e)['number'], 9)   # into another base: found on the second read
+            self.assertNotIn('base_branch', client.return_value.read.call_args.kwargs)
+            client.return_value.read.side_effect = RuntimeError('MT-AUTH-FORBIDDEN: denied')
+            with self.assertRaises(B.PrLookupError):
+                B.open_pr(e)   # unknown, not "no PR"
+
+    def test_when_the_pr_lookup_fails_then_refresh_says_so_and_keeps_the_branch(self):
+        with tempfile.TemporaryDirectory() as t:
+            repo = Path(t) / 'r'; repo.mkdir()
+            for cmd in (['init', '-q', '-b', 'main'], ['config', 'user.email', 't@e'], ['config', 'user.name', 'T']):
+                subprocess.run(['git', '-C', str(repo), *cmd], check=True)
+            (repo / 'a').write_text('1'); subprocess.run(['git', '-C', str(repo), 'add', '.'], check=True); subprocess.run(['git', '-C', str(repo), 'commit', '-qm', 'a'], check=True)
+            subprocess.run(['git', '-C', str(repo), 'checkout', '-qb', 'feat/x'], check=True)
+            (repo / 'a').write_text('2'); subprocess.run(['git', '-C', str(repo), 'commit', '-qam', 'b'], check=True)
+            spec = {'checkout': str(repo), 'branch': 'feat/x', 'base': 'main'}
+            with mock.patch.object(B, 'open_pr', side_effect=B.PrLookupError('denied')):
+                out = M._branches({'prs': [], 'collection': {}}, [], [spec], True)[0]
+        self.assertIn("couldn't check for an open PR (denied)", out[0]['collection_warning'])
+
+    def test_when_the_page_shows_a_branch_then_a_moved_tip_and_its_commits_link_are_right(self):
+        from cockpit import styles
+        p = {'key': 'o/r@feat/x', 'kind': 'branch', 'repo': 'o/r', 'head': 'feat/x', 'local_review': {'commit': 'c', 'at_head': True}, 'findings': []}
+        code = ('globalThis.document = { addEventListener() {}, head: { insertAdjacentHTML() {} } }; const LIVE = { "o/r@feat/x": { moved: true } };'
+                'const pl = (n, w) => `${n} ${w}s`, esc = (s) => s, isOpen = () => true, prs = () => [], C = {}, KIT = {};'
+                + (styles.STYLES_DIR / 'scope.js').read_text() + f'\nconsole.log(JSON.stringify(brLocal({json.dumps(p)})[0]))')
+        done = subprocess.run(['node', '-e', code], capture_output=True, text=True)
+        self.assertEqual(json.loads(done.stdout or 'null'), 'stale', done.stderr)   # the live check saw new commits: not ready
+        ev = (styles.STYLES_DIR / 'evidence.js').read_text()
+        part = ev[ev.index('const evCommitsUrl'):ev.index('\n', ev.index('const evCommitsUrl'))]
+        done = subprocess.run(['node', '-e', part + '\nconsole.log(JSON.stringify([evCommitsUrl({ kind: "branch", url: "https://github.com/o/r/tree/feat/x" }), evCommitsUrl({ url: "https://github.com/o/r/pull/7" }), evCommitsUrl({ kind: "branch" })]))'], capture_output=True, text=True)
+        self.assertEqual(json.loads(done.stdout or 'null'), ['https://github.com/o/r/commits/feat/x', 'https://github.com/o/r/pull/7/commits', '#'], done.stderr)

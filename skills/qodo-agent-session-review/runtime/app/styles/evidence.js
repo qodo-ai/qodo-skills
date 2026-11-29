@@ -52,10 +52,11 @@ function evPr(p) {   // one PR in the dialog: folded unless it has gaps
   const tech = raw.length ? `<details class="wmiss-d"><summary>Technical details</summary><pre>${esc(raw.join("\n"))}</pre></details>` : "";
   return `<details class="ev-pr"${tone === "warn" ? " open" : ""}><summary><i class="ev-dot ${tone}"></i><b>${esc(p.key)}</b><span class="ev-t">${esc(strip(p.title))}</span><span class="ev-st ${tone}">${esc(st)}</span><span class="ev-cv" aria-hidden="true"></span></summary><div class="ev-b">${body}${counted}${viaGh}${tech}</div></details>`;
 }
+const evCommitsUrl = (p) => !p.url ? "#" : p.kind !== "branch" ? p.url + "/commits" : /^https:\/\/github\.com\//.test(p.url) ? p.url.replace(/\/tree\//, "/commits/") : p.url;   // a pushed branch: its commits on GitHub, else its own page
 function evCommits() {   // the PRs' read commits, by repo, and any new commits since; a dialog like the evidence limits
   let m = document.getElementById("evm"); if (!m) { m = document.createElement("div"); m.id = "evm"; m.className = "lmod"; document.body.appendChild(m); }
   const row = (p) => { const v = LIVE[p.key] || {};
-    return `<li><a href="${esc(p.url || "#")}${p.url ? "/commits" : ""}" target="_blank" rel="noopener"><b>${esc(evTag(p.key))}</b><span class="ev-t">${esc(strip(p.title || ""))}</span></a><code>${esc(String(p.head_sha || "").slice(0, 7))}</code>${v.moved ? `<span class="ev-st warn">${v.new_commits > 0 ? pl(v.new_commits, "new commit") : "new commits"}</span>` : ""}</li>`; };
+    return `<li><a href="${esc(evCommitsUrl(p))}" target="_blank" rel="noopener"><b>${esc(evTag(p.key))}</b><span class="ev-t">${esc(strip(p.title || ""))}</span></a><code>${esc(String(p.head_sha || "").slice(0, 7))}</code>${v.moved ? `<span class="ev-st warn">${v.new_commits > 0 ? pl(v.new_commits, "new commit") : "new commits"}</span>` : ""}</li>`; };
   const repos = [...new Set(C.prs.map((p) => p.repo))].map((r) => `<div class="ev-repo"><p class="ev-l">${GHICON}${esc(r)}</p><ul class="ev-cm">${C.prs.filter((p) => p.repo === r).map(row).join("")}</ul></div>`).join("");
   m.innerHTML = `<div class="lmod-c evm-c" role="dialog" aria-modal="true" aria-label="PR commits"><div class="lmod-h"><b>PR commits</b><button type="button" class="wz-ic" data-ev-close aria-label="Close" title="Close (Esc)">✕</button></div>
     <p class="lmod-p">The commit each PR was read at. A PR with new commits since then needs a refresh to show them.</p>${repos}</div>`;

@@ -17,7 +17,8 @@ function brLocal(p) {   // the branch's local Qodo review: [state, words]; ok (a
   const lr = p.local_review, sha = (s) => String(s || "").slice(0, 7);
   if (String(p.repo || "").startsWith("local/") && !(lr && lr.at_head)) return ["noremote", BRNOREMOTE];   // no origin remote: qodo review can't name the repository
   if (!lr) return ["none", "Not reviewed yet: no local Qodo review of this branch"];
-  if (lr.failed) return ["failed", "Review failed"];   // why: on the widget title's warning icon (widgetdata.js), never in the body
+  if (lr.failed) return ["failed", "Review failed"];
+  if (lr.at_head && typeof LIVE === "object" && (LIVE[p.key] || {}).moved) return ["stale", "The branch has new commits since its local Qodo review; refresh, then review it again"];   // the live check saw the tip move   // why: on the widget title's warning icon (widgetdata.js), never in the body
   return lr.at_head ? ["ok", `Local Qodo review of ${sha(lr.commit)}, the branch tip`]
     : ["stale", `The local Qodo review ran on ${sha(lr.commit) || "an older commit"}; the branch has new commits since`];
 }

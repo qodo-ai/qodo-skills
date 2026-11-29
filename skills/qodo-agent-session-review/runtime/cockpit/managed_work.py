@@ -99,7 +99,7 @@ def _branches(old, requested, branches, scoped, default=None):
     """Re-read the package's local branches. A branch that now has an open PR continues as that PR, under the same
     key and with its repository identity, so notes, marks and enrichment stay attached:
     (branch entries, PR refs it adds, {ref: kept key}, {ref: identity}). A PR already in scope just replaces the branch."""
-    from .branch_scope import BranchError, collect as branch, open_pr, same_spec
+    from .branch_scope import BranchError, PrLookupError, collect as branch, open_pr, same_spec
     saved = [p for p in old.get('prs') or [] if p.get('kind') == 'branch']
     specs = list(branches) if scoped else (old.get('collection') or {}).get('requested_branches') or [p['spec'] for p in saved if p.get('spec')]
     out, refs, keys, ids, origin = [], [], {}, {}, {}
@@ -114,7 +114,11 @@ def _branches(old, requested, branches, scoped, default=None):
             continue
         if before and entry['repo'] != before['repo']:   # the checkout now points at another repository: new work, not this branch's
             before = None
-        found = open_pr(entry)
+        try:
+            found = open_pr(entry)
+        except PrLookupError as e:   # couldn't check: stays the branch, and the refresh says why it may have a PR it didn't find
+            found = None
+            entry['collection_warning'] = f"{(before or entry)['key']}: couldn't check for an open PR ({e}); kept as the local branch"
         url = (found or {}).get('html_url') or ''
         if found and not url.startswith(('https://', 'http://')):
             url = f"{entry['repo']}#{found['number']}"   # a list row without a link: the repo and number name it as well

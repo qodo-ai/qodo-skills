@@ -163,6 +163,7 @@ def main(argv=None):
                     except BranchError as e:
                         sys.exit(str(e))
             from .adapters.managed import BudgetExceeded
+            from .branch_scope import BranchError
             if a.new and a.into:
                 sys.exit("Use --new or --into, not both.")
             sdir, similar = (_session_dir(a.into), []) if a.into else (None, []) if a.new else existing_sessions(a.refs, a.repo, branches)
@@ -184,15 +185,16 @@ def main(argv=None):
                                    **({"branches": branches} if a.into and branches else {}))
                 except BudgetExceeded as e:   # the saved package is rolled back untouched rather than overwritten with part of the evidence
                     sys.exit(f"{e}. Work package {sdir.name} was left as it was; retry, or use --new to collect what fits into a separate package.")
+                except BranchError as e:   # a checkout, branch or base that isn't there
+                    sys.exit(f"Pre-PR: {e}. Work package {sdir.name} was left as it was.")
                 session = done["session"]; (sdir.parent / "latest").write_text(session)
                 for w in done.get("warnings") or []:
                     print(f"warning: {w}")
             else:
-                from .branch_scope import BranchError
                 try:
                     session, sdir = collect(a.refs, a.repo, branches)
-                except BranchError as e:
-                    sys.exit(f"Pre-PR: {e}")
+                except (BranchError, ValueError) as e:   # ValueError: a bad PR ref, or --local outside the launcher's profile
+                    sys.exit(f"Pre-PR: {e}" if branches else str(e))
         else:
             sys.exit("Give PR refs, --local <checkout> for a local branch, or --demo.")
         print(f"Collected session {session} -> {sdir / 'review-data.json'}")

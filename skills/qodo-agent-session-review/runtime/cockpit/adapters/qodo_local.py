@@ -98,7 +98,13 @@ def _ran_at(result: dict) -> str | None:
 def failure(result) -> dict | None:
     """{code, message} of a `qodo review --json` run that failed, else None: its error object or string, or an
     `ok: false` / error status with a code or message and no findings list."""
-    if not isinstance(result, dict) or isinstance(result.get("findings"), list):
+    if not isinstance(result, dict):
+        return None
+    meta = result.get("meta") if isinstance(result.get("meta"), dict) else {}
+    cov, fs = meta.get("coverage") if isinstance(meta.get("coverage"), dict) else {}, result.get("finding_state") if isinstance(result.get("finding_state"), dict) else {}
+    if isinstance(result.get("findings"), list) and not result.get("error"):   # a result: failed only when it says it covered part of the change
+        if cov.get("complete") is False or fs.get("complete") is False:
+            return {"code": "incomplete", "message": "the local review covered only part of the branch; run it again"}
         return None
     err = result.get("error")
     if isinstance(err, dict):

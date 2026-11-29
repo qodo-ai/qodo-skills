@@ -312,19 +312,27 @@ def pr_relation(pr: dict, sha: str | None) -> str | None:
     return "behind" if _is_ancestor(co, sha, head) else None
 
 
+class PrLookupError(Exception):
+    """Qodo couldn't list the repository's open PRs: whether the branch has one is unknown, not "no"."""
+
+
 def open_pr(pr: dict) -> dict | None:
-    """The open PR whose head is this branch, through Qodo's bounded list; None when there is none (or no answer)."""
+    """The open PR whose head is this branch, through Qodo's bounded list: first among PRs into the branch's base, then
+    into any base (a PR can target another branch). None when there is none; PrLookupError when the list can't be read."""
     ident = pr.get("identity")
     if not ident:
         return None
-    try:
-        from .adapters.managed import Client
-        got = Client().read("codebase", "list-prs", repo=ident.get("repository_url") or pr["repo"], state="open",
-                            base_branch=pr.get("base"), max_results=LIST_CAP) or {}
-    except Exception:
-        return None
-    rows = got.get("pull_requests") or []
-    if len(rows) >= LIST_CAP or got.get("truncated") or got.get("next_page_token") or got.get("next_cursor"):
-        return None   # a capped list can't show the branch's PR is absent or unique
-    hits = [r for r in rows if r.get("head_branch") == pr.get("head") and r.get("number")]
-    return hits[0] if len(hits) == 1 else None
+    from .adapters.managed import Client
+    for base in dict.fromkeys([pr.get("base"), None]):
+        try:
+            got = Client().read("codebase", "list-prs", repo=ident.get("repository_url") or pr["repo"], state="open",
+                                max_results=LIST_CAP, **({"base_branch": base} if base else {})) or {}
+        except Exception as e:
+            raise PrLookupError(str(e).splitlines()[0][:200] if str(e) else type(e).__name__) from e
+        rows = got.get("pull_requests") or []
+        if len(rows) >= LIST_CAP or got.get("truncated") or got.get("next_page_token") or got.get("next_cursor"):
+            continue   # a capped list can't show the branch's PR is absent or unique
+        hits = [r for r in rows if r.get("head_branch") == pr.get("head") and r.get("number")]
+        if hits:
+            return hits[0] if len(hits) == 1 else None
+    return None
