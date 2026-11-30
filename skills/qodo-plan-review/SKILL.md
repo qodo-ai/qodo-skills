@@ -183,9 +183,10 @@ session context to the authenticated Qodo deployment. Before you submit:
 - When `--context-file` is omitted, the CLI attaches the repository's
   `.qodo/session-context.json` if it exists. Read that file before the first submit. To send
   less, pass an explicit `--context-file` holding only what may be sent; it replaces that file.
-- If the developer asked for Plan Review, or the operator's standing instruction includes it,
-  submit without a further question. When you run it on your own initiative, say first which
-  documents, repository and context you are sending, and do not submit over an objection.
+- Before every submit, say in one line which documents, repository and context you are sending.
+  If the developer asked for Plan Review, or the operator's standing instruction includes it,
+  submit without a further question. When you run it on your own initiative, wait after that
+  line, and do not submit over an objection.
 
 ### 3. Submit
 
