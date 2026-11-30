@@ -45,14 +45,14 @@ Qodo dismissal. Completion requires current head, completed review status and re
 comments or stale reviewed commits cannot establish it. Cover unknown tests/quality and review
 coverage honestly; don't lower attention merely to hit a percentage target.
 
-## Conditional styles and walkthrough
+## Widget content and walkthrough
 
-V1 qualifies the default Work Package (`--style package`) for product review and export.
-Use `<session-review> styles` to inspect bundled layouts; its upstream `ready` flag does not certify
-managed-evidence completeness. Retained legacy layouts, including Briefing/Focus, have known
-status-label and export limits. Do not select them as a qualified product review without a
-separate validation step and an explicit explanation of those limits.
-Default package uses story and behavior; risk needs scenario factors and rollback evidence,
+The review and its export are the Work Package page; the older review styles were removed, and
+`--style` with an old style's name opens Work Package. Keep the default Work Package layout for
+product reviews and exports. A Layout Marketplace layout (Verdict, Focus and the rest) shows only
+some widgets and leaves out evidence such as Product assets and Product summary, so validate what
+it displays, including readiness labels, before using one for a product review.
+Work Package uses story and behavior; risk needs scenario factors and rollback evidence,
 while decisions needs plan-alignment content. `gaps` lists every widget still empty; fill each
 one. Evidence you can't reach stays a visible gap inside the content, not an empty widget.
 The ordinary review UI works without personal code-review-master or qodo-findings-triage skills.

@@ -266,24 +266,24 @@ const KIT = (() => {
   /* the style switcher: every way to read this session, one click away. A style opens when it can (served,
      or exported alongside this page); one that needs content or an export gives the ask to copy for Claude. */
   const SEEN = "ck:styles-seen";
-  /* your own styles: recipes Focus draws. Saved ones come from the data home (served or exported) and from this browser */
+  /* your own styles: recipes Work Package draws. Saved ones come from the data home (served or exported) and from this browser */
   const RECIPES = "ck:recipes", ACTIVE = "ck:recipe";
   const recipes = () => { const m = new Map(), local = store.get(RECIPES, []);
     (Array.isArray(local) ? local : []).concat(host.recipes || []).forEach((r) => { if (r && r.id && r.name && Array.isArray(r.tabs)) m.set(r.id, r); });
     return [...m.values()].sort((a, b) => a.name.localeCompare(b.name)); };
-  const activeRecipe = () => (host.style === "focus" ? recipes().find((r) => r.id === store.get(ACTIVE, null)) || null : null);
-  const focusUrl = () => (host.styles.find((s) => s.id === "focus" && s.url && !s.needs) || {}).url || null;
+  const activeRecipe = () => (host.style === "package" ? recipes().find((r) => r.id === store.get(ACTIVE, null)) || null : null);
+  const focusUrl = () => (host.styles.find((s) => s.id === "package" && s.url && !s.needs) || {}).url || null;
   const cur = () => activeRecipe() || host.styles.find((s) => s.id === host.style) || { name: host.style || "Review" };
   const others = () => host.styles.filter((s) => s.id !== host.style || activeRecipe());
   const itemHtml = (s) => {
-    if (s.id === host.style && s.id === "focus" && activeRecipe()) return `<button class="ck-it" role="menuitem" data-ck-recipe="focus"><b>${esc(s.name)}</b><em>Use →</em>${s.what ? `<span>${esc(s.what)}</span>` : ""}</button>`;
+    if (s.id === host.style && s.id === "package" && activeRecipe()) return `<button class="ck-it" role="menuitem" data-ck-recipe="package-layout"><b>${esc(s.name)}</b><em>Use →</em>${s.what ? `<span>${esc(s.what)}</span>` : ""}</button>`;
     if (s.id === host.style) return `<div class="ck-it" aria-current="page"><b>${esc(s.name)}</b><em>this page</em>${s.what ? `<span>${esc(s.what)}</span>` : ""}</div>`;
     if (s.url && !s.needs) return `<a class="ck-it" role="menuitem" href="${esc(s.url)}"><b>${esc(s.name)}</b><em>Open →</em>${s.what ? `<span>${esc(s.what)}</span>` : ""}</a>`;
     return `<div class="ck-it ask"><b>${esc(s.name)}</b><span>${esc(s.what || "")}${s.needs ? ` ${esc(s.needs)}` : ""}</span>
       <span class="ck-req"><code>${esc(s.ask || "")}</code><button role="menuitem" data-ck-ask="${esc(s.ask || "")}"><em>Copy for Claude</em></button></span></div>`;
   };
-  const ownHtml = () => {   // outside Focus these open in Focus
-    const act = activeRecipe(), here = host.style === "focus", to = focusUrl();
+  const ownHtml = () => {   // outside Work Package these open in Work Package
+    const act = activeRecipe(), here = host.style === "package", to = focusUrl();
     const item = (r) => act && act.id === r.id ? `<div class="ck-it" aria-current="page"><b>${esc(r.name)}</b><em>this page</em>${r.about ? `<span>${esc(r.about)}</span>` : ""}</div>`
       : here ? `<button class="ck-it" role="menuitem" data-ck-recipe="${esc(r.id)}"><b>${esc(r.name)}</b><em>Use →</em>${r.about ? `<span>${esc(r.about)}</span>` : ""}</button>`
       : to ? `<a class="ck-it" role="menuitem" href="${esc(to)}#style-${esc(r.id)}"><b>${esc(r.name)}</b><em>Open →</em>${r.about ? `<span>${esc(r.about)}</span>` : ""}</a>` : "";

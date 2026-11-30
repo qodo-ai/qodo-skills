@@ -538,9 +538,9 @@ class FlowTests(unittest.TestCase):
         from cockpit.view import view_data
         prefs = view_data(self.sdir)["prefs"]   # read now from the session's memory, not at collect time
         from cockpit.styles import render
-        shared = render("focus", self.sdir, mode="snapshot")
+        shared = render("package", self.sdir, mode="snapshot")
         self.assertNotIn("open-fold id=rbk", shared)   # a shared page carries none of the exporter's preferences
-        self.assertIn("open-fold id=rbk", render("focus", self.sdir, mode="serve"))
+        self.assertIn("open-fold id=rbk", render("package", self.sdir, mode="serve"))
         from cockpit.export import build
         app = build(self.sdir)
         self.assertNotIn("what if it fails?", app)   # the questions you asked Qodo stay yours
@@ -1834,7 +1834,7 @@ class ContextTests(unittest.TestCase):
 
 
 class StyleTests(unittest.TestCase):
-    """Review styles: the behavior diff check, the view, rendering, export and the server routes."""
+    """The review page: the behavior diff check, the view, rendering, export and the server routes."""
     P1, P2 = "qodo-ai/shop-demo#101", "qodo-ai/shop-demo#102"
 
     def setUp(self):
@@ -1970,7 +1970,7 @@ class StyleTests(unittest.TestCase):
     def test_styles_render_with_session_inlined(self):
         import re
         from cockpit.styles import as_document, render
-        for style in ("focus", "guided", "behavior", "console", "onepage", "decisions"):
+        for style in ("package",):
             frag = render(style, self.sdir)
             self.assertTrue(frag.startswith("<title>"))
             tag = re.search(r'<script type="application/json" class="case-data"[^>]*>(.*?)</script>', frag, re.S).group(1)
@@ -1978,7 +1978,8 @@ class StyleTests(unittest.TestCase):
             self.assertEqual(json.loads(tag)["session"], "sty")
             host = json.loads(re.search(r'id="cockpit-host">(.*?)</script>', frag, re.S).group(1))
             self.assertEqual((host["mode"], host["style"]), ("snapshot", style))
-            self.assertNotIn("{{", frag)
+            for mark in ("{{TITLE}}", "{{DATA}}", "{{KIT}}", "{{CONTRACT_MAP}}", "{{PACKAGE_SCRIPT}}", "{{WALKTHROUGH}}"):
+                self.assertNotIn(mark, frag)
             self.assertTrue(as_document(frag).startswith("<!doctype html>"))
 
     def test_stories_beat_is_checked(self):
@@ -2005,20 +2006,14 @@ class StyleTests(unittest.TestCase):
         self.assertIn("qodo_source", v["prs"][0])
 
     def test_style_names_are_checked(self):
-        from cockpit.styles import missing_content, require
+        from cockpit.styles import require
         self.assertEqual(require(None), "package")
-        self.assertRaisesRegex(ValueError, "unknown style", require, "fancy")
-        self.assertRaisesRegex(ValueError, "planned", require, "living")
-        d = self.data(); d.pop("behavior")
-        self.assertIn("no behavior diff", missing_content("behavior", d))
-        self.assertIsNone(missing_content("guided", d))
+        for gone in ("fancy", "focus", "guided", "living"):
+            self.assertRaisesRegex(ValueError, "unknown style", require, gone)
 
     def test_export_per_style(self):
         from cockpit.export import export
-        out = export(self.sdir, style="behavior")
-        self.assertEqual(out.name, "101-102-103-review-behavior.html")
-        self.assertIn("Behavior Diff", out.read_text())
-        frag = export(self.sdir, style="guided", fragment=True, title="Checkout Review")
+        frag = export(self.sdir, fragment=True, title="Checkout Review")
         self.assertTrue(frag.read_text().startswith("<title>Checkout Review</title>"))
         self.assertEqual(export(self.sdir, style="cockpit").name, "101-102-103-review.html")   # the full app
         self.assertEqual(export(self.sdir).name, "101-102-103-review-package.html")           # the default style
@@ -2028,42 +2023,11 @@ class StyleTests(unittest.TestCase):
         from cockpit.export import export
         from cockpit.styles import menu
         d = self.data()
-        served = {s["id"]: s for s in menu(self.sdir, d, "serve")}
-        self.assertEqual((served["guided"]["url"], served["cockpit"]["url"]), ("/s/guided", "/index.html"))   # served: the server renders any style
-        alone = {s["id"]: s for s in menu(self.sdir, d, "snapshot")}
-        self.assertIsNone(alone["guided"]["url"])
-        self.assertIn("in the Guided Review style", alone["guided"]["ask"])   # a lone snapshot gives the ask
-        d.pop("behavior")
-        self.assertIn("/review-prs write the behavior diff", {s["id"]: s for s in menu(self.sdir, d, "serve")}["behavior"]["ask"])   # content first
-        more = []
-        out = export(self.sdir, title="Checkout Review", with_styles=True, written=more)
-        self.assertEqual(sorted(f.name for f in more), ["101-102-103-review-behavior.html", "101-102-103-review-cockpit.html", "101-102-103-review-console.html", "101-102-103-review-decisions.html", "101-102-103-review-focus.html", "101-102-103-review-guided.html", "101-102-103-review-onepage.html", "101-102-103-review-risk.html", "101-102-103-review-verdict.html"])
+        served = {s["id"]: s["url"] for s in menu(self.sdir, d, "serve")}
+        self.assertEqual(served, {"cockpit": "/index.html", "package": "/s/package"})   # Work Package and the notes app, nothing else
+        out = export(self.sdir, title="Checkout Review")
         host = json.loads(re.search(r'<script type="application/json" id="cockpit-host">(.*?)</script>', out.read_text()).group(1))
-        self.assertEqual({s["id"]: s["url"] for s in host["styles"]}["guided"], "101-102-103-review-guided.html")   # siblings open from the switcher
-        self.assertTrue(all(f.read_text().startswith("<!doctype html>") for f in more))   # full pages, so a host can serve them as files
-        app = next(f for f in more if f.name.endswith("-cockpit.html")).read_text()
-        self.assertIn('"url": "101-102-103-review-focus.html"', app)   # the full app links back to the styles exported with it
-
-    def test_artifact_style_pages_link_only_to_files_that_exist(self):
-        import re
-        from cockpit.export import export
-        more = []
-        frag = export(self.sdir, title="Checkout Review", fragment=True, with_styles=True, written=more)
-        published = {f.name for f in more}   # what a host serves next to the fragment; the fragment itself has no file name
-        self.assertIn("101-102-103-review-risk.html", published)   # a full copy of the main style, for the way back
-        for f in [frag] + more:
-            urls = re.findall(r'"url": "([^"/][^"]*\.html)"', f.read_text())
-            self.assertTrue(urls, f.name)
-            self.assertFalse(set(urls) - published, f"{f.name} links to unpublished pages")
-        for taken in ("101-102-103-review-risk.html", "101-102-103-review-focus.html"):   # --out takes the main copy's name, or another style's
-            more = []
-            frag = export(self.sdir, out=self.sdir / "share" / taken, fragment=True, with_styles=True, written=more)
-            published = {f.name for f in more}
-            self.assertNotIn(frag.name, published)
-            for f in [frag] + more:
-                urls = re.findall(r'"url": "([^"/][^"]*\.html)"', f.read_text())
-                self.assertTrue(urls, f.name)
-                self.assertFalse(set(urls) - published, f"{taken}: {f.name} links to unpublished pages")
+        self.assertEqual({s["id"]: s["url"] for s in host["styles"]}, {"cockpit": None, "package": out.name})   # one page, no siblings
 
     def test_session_data_is_swapped_in_whole(self):
         from cockpit.util import write_json
@@ -2079,7 +2043,7 @@ class StyleTests(unittest.TestCase):
         from cockpit import server as srv
         from cockpit.view import view_data
         self.assertTrue(view_data(self.sdir)["reviewed_at"])                      # the freshness line has a time
-        srv.Handler.sdir, srv.Handler.cfg, srv.Handler.style = self.sdir, {**load_config(), "emoji": EMOJI}, "focus"
+        srv.Handler.sdir, srv.Handler.cfg, srv.Handler.style = self.sdir, {**load_config(), "emoji": EMOJI}, "package"
         srv.Handler._refreshing.clear()
         httpd = ThreadingHTTPServer(("127.0.0.1", 0), srv.Handler)
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
@@ -2254,7 +2218,7 @@ class StyleTests(unittest.TestCase):
         import urllib.request
         from http.server import ThreadingHTTPServer
         from cockpit import server as srv
-        srv.Handler.sdir, srv.Handler.cfg, srv.Handler.style = self.sdir, {**load_config(), "emoji": EMOJI}, "behavior"
+        srv.Handler.sdir, srv.Handler.cfg, srv.Handler.style = self.sdir, {**load_config(), "emoji": EMOJI}, "package"
         httpd = ThreadingHTTPServer(("127.0.0.1", 0), srv.Handler)
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
         base = f"http://127.0.0.1:{httpd.server_port}"
@@ -2265,22 +2229,12 @@ class StyleTests(unittest.TestCase):
             ico = urllib.request.urlopen(base + "/favicon.ico")
             self.assertEqual((ico.status, ico.headers["Content-Type"]), (200, "image/svg+xml"))   # the Qodo icon
             self.assertLess(home.index('rel="icon"'), home.index("</head>"))                       # in the head, where browsers read it
-            self.assertIn("Behavior Diff", home)
-            self.assertIn("Guided Review", urllib.request.urlopen(base + "/s/guided").read().decode())
+            self.assertIn("Work Package", home)
             self.assertIn("Agent Session Review", urllib.request.urlopen(base + "/s/cockpit").read().decode())   # redirect to the app
             styles = json.loads(urllib.request.urlopen(base + "/api/styles").read())
-            self.assertEqual([s["id"] for s in styles["styles"]], ["cockpit", "focus", "risk", "package", "verdict", "guided", "behavior", "console", "onepage", "decisions"])
-            with self.assertRaises(urllib.error.HTTPError) as cm:
-                urllib.request.urlopen(base + "/s/living")
-            self.assertEqual(cm.exception.code, 404)
+            self.assertEqual([s["id"] for s in styles["styles"]], ["cockpit", "package"])
         finally:
             httpd.shutdown(); httpd.server_close()
-
-    def test_cli_style_flag(self):
-        from cockpit.__main__ import main
-        with self.assertRaises(SystemExit):
-            main(["serve", "--style", "fancy"])
-
 
 
 class MemoryOffTests(unittest.TestCase):
@@ -2577,7 +2531,7 @@ class ScannerTests(unittest.TestCase):
 
 
 class RecipeTests(unittest.TestCase):
-    """Your own styles: a recipe Focus draws, saved in the data home, and the requests a served page sends."""
+    """Your own styles: a recipe, saved in the data home, and the requests a served page sends."""
     def setUp(self):
         import tempfile
         from unittest import mock
@@ -2648,7 +2602,7 @@ class RecipeTests(unittest.TestCase):
         from cockpit import server as srv
         sdir = Path(tempfile_dir := __import__("tempfile").mkdtemp())
         (sdir / "review-data.json").write_text(json.dumps({"session": "s9", "prs": [], "story": []}))
-        srv.Handler.sdir, srv.Handler.cfg, srv.Handler.style = sdir, {**load_config(), "emoji": EMOJI}, "focus"
+        srv.Handler.sdir, srv.Handler.cfg, srv.Handler.style = sdir, {**load_config(), "emoji": EMOJI}, "package"
         httpd = ThreadingHTTPServer(("127.0.0.1", 0), srv.Handler)
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
         base = f"http://127.0.0.1:{httpd.server_port}"
@@ -2670,12 +2624,6 @@ class RecipeTests(unittest.TestCase):
         finally:
             httpd.shutdown()
 
-    def test_focus_and_python_know_the_same_blocks(self):
-        import re as _re
-        html = (ROOT / "app" / "styles" / "focus.html").read_text()
-        js = html[html.index("const BLOCKS = {"):html.index("const ACCENTS")]
-        self.assertEqual(dict(_re.findall(r'^  (\w+): \{ label: "([^"]+)"', js, _re.M)), self.R.LABELS)   # same blocks, same names
-        self.assertEqual(set(_re.findall(r"(\w+): \"#", html[html.index("const ACCENTS"):html.index("const FOCUS")])), set(self.R.ACCENTS))
 
 
 
