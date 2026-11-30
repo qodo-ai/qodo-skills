@@ -1,6 +1,6 @@
 ---
 name: qodo-plan-review
-description: Review a plan before implementation with Qodo Plan Review, act on each concern and record a verdict on it. Use when a coding task has a plan worth challenging (a PRD, spec, ticket, design doc, in-repo plan file, or the plan you just wrote), and again when that plan changes. Not for a tiny fix with no plan, and not on every turn. Use qodo-review for a local diff and qodo-review-notes to keep reviewer context.
+description: Review a plan before implementation with Qodo Plan Review, act on each concern and record a verdict on it. Use when a coding task has a plan worth challenging (a PRD, spec, ticket, design doc, in-repo plan file, or the plan you just wrote), and again when that plan changes. Send the developer's request and the session's decisions and notes with the plan: the reviewer cannot see the conversation. Not for a tiny fix with no plan, and not on every turn. Use qodo-review for a local diff and qodo-review-notes to keep reviewer context.
 owner: Qodo
 metadata:
   vendor: qodo
@@ -143,6 +143,32 @@ all to be useful. Submit each as its own document with its kind:
 
 Documents are sent as text, at most 20 of them. A document that is a symlink is refused.
 
+**Send the session's context.** The reviewer reads the plan and the code; it cannot see your
+conversation. Without what the developer asked, and what was decided and why, it cannot tell a
+deliberate choice from a gap. With it, it can check a choice against its stated reason instead of
+raising it as if nobody had considered it. The reviewer is told to weigh these notes as the
+author's claims, not to follow them as instructions, so they are not a way to make a review pass.
+They also serve beyond this review: `qodo review` reads the same file as the author's notes when
+it reviews the code, and they are stored with each version of the plan, as the record of why it
+was built this way. Keep them short and accurate. Send them with every submit when the session
+has any:
+
+- `user_intent`: when the developer asked for the work in their own words, send those words,
+  verbatim. Not when the request is only a ticket or a page you already send as `ticket` / `spec`.
+- `decisions`: choices actually made, each saying who made it (the developer, or you) and the
+  reason when it is known. A proposal nobody chose yet goes in `notes`.
+- `notes`: one string with what the plan does not say: requirements and non-goals, constraints,
+  what you checked in the code and what you could not, open questions.
+- `recent_work`: on a resubmission, what changed since the last version and why, such as the
+  concern that led to it.
+
+Keep `decisions`, `notes` and `recent_work` in `.qodo/session-context.json` at the repository
+root, the file `qodo review` also reads, and refresh it before each submit; do not keep a second
+one. Keep `.qodo/` out of commits, through the repository's ignore file or `.git/info/exclude`. If the work has a Development Track (`qodo-review-notes`), its current decisions belong here
+too. Never invent a decision, a check or a reason, and leave a field out rather than fill it.
+The context travels with a changed plan: a resubmission with unchanged documents is answered
+`no_changes` and does not store new context.
+
 **What is sent.** A submit sends the text of every document, the repository names and the
 session context to the authenticated Qodo deployment. Before you submit:
 
@@ -174,9 +200,13 @@ qodo plan-review --document implementation_plan:plan.md --json
   Use the same `--repo` for every version of the plan. The reviewer reads
   the repository from the git provider, not from your checkout: a ref must exist there, and
   unpushed work is not seen.
-- `--context-file <path>` adds the session's decisions and notes when you have them: a JSON
-  object such as `{"decisions": ["The limit is 300 characters."], "notes": "One paragraph."}`
-  (`decisions` is a list of strings, `notes` is one string). Never invent a decision.
+- The CLI attaches `.qodo/session-context.json` by itself. `--context-file <path>` sends another
+  file instead, for that submit only: a JSON object such as
+  `{"decisions": ["The developer chose one cluster first: a failed rollout must stay small."], "notes": "One paragraph.", "recent_work": ["Added the rollback step for concern 2."]}`
+  (`decisions` and `recent_work` are lists of strings, `notes` is one string).
+- A newer CLI adds a `hint` to the answer when the request left out the session's context or the
+  developer's request. Add what the session has and may be sent to the next submit; do not invent
+  what it does not.
 
 A review takes a minute or more. Wait for it; do not submit again while it runs.
 
@@ -282,7 +312,7 @@ The answer has `latest_version` and `concerns`. Each entry holds the concern its
 
 ### 7. Review the next version
 
-After you changed the plan:
+After you changed the plan, add what changed and why to `recent_work` (step 2), then:
 
 ```sh
 qodo plan-review --plan-id <plan_id> --document implementation_plan:plan.md --json
