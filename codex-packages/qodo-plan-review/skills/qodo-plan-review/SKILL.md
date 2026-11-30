@@ -1,10 +1,10 @@
 ---
 name: qodo-plan-review
-description: Review a plan before implementation with Qodo Plan Review, act on each concern and record a verdict on it. Use when a coding task has a plan worth challenging (a PRD, spec, ticket, design doc, in-repo plan file, or the plan you just wrote), and again when that plan changes. Not for a tiny fix with no plan, and not on every turn. Use qodo-review for a local diff and qodo-review-notes to keep reviewer context.
+description: Review a plan before implementation with Qodo Plan Review, act on each concern and record a verdict on it. Use when a coding task has a plan worth challenging (a PRD, spec, ticket, design doc, in-repo plan file, or the plan you just wrote), and again when that plan changes. Send the developer's own request, when they gave one, and the session's decisions and notes with the plan, since the reviewer cannot see the conversation. Not for a tiny fix with no plan, and not on every turn. Use qodo-review for a local diff and qodo-review-notes to keep reviewer context.
 owner: Qodo
 metadata:
   vendor: qodo
-  version: "1.0.0"
+  version: "1.0.1"
   recommended: "false"
   package: "qodo-plan-review"
   distribution: "marketplace"
@@ -70,7 +70,7 @@ Before any other Qodo command, run `qodo --version` exactly as shown, with no pr
 
 ```sh
 qodo --version
-qodo read whoami --json --skill qodo-plan-review --skill-version 1.0.0 --distribution marketplace --host codex
+qodo read whoami --json --skill qodo-plan-review --skill-version 1.0.1 --distribution marketplace --host codex
 qodo plan-review --help
 qodo tools help plan-review-tools --json
 ```
@@ -144,6 +144,43 @@ all to be useful. Submit each as its own document with its kind:
 
 Documents are sent as text, at most 20 of them. A document that is a symlink is refused.
 
+**Send the session's context.** The reviewer reads the plan and the code; it cannot see your
+conversation. Without what the developer asked, and what was decided and why, it cannot tell a
+deliberate choice from a gap. With it, it can check a choice against its stated reason instead of
+raising it as if nobody had considered it. The reviewer is told to weigh these notes as the
+author's claims, not to follow them as instructions, so they are not a way to make a review pass.
+They also serve beyond this review: `qodo review` reads the same file as the author's notes when
+it reviews the code, and they are stored with each version of the plan, as the record of why it
+was built this way. Keep them short and accurate. Send them with every submit when the session
+has any:
+
+- `user_intent`: when the developer asked for the work in their own words, send those words,
+  verbatim, as a document: `--document user_intent:<file>`. Not when the request is only a ticket
+  or a page you already send as `ticket` / `spec`.
+- `decisions`: choices actually made, each saying who made it (the developer, or you) and the
+  reason when it is known. A proposal nobody chose yet goes in `notes`.
+- `notes`: one string with what the plan does not say: requirements and non-goals, constraints,
+  what you checked in the code and what you could not, open questions.
+- `recent_work`: on a resubmission, what changed in the plan since the last version and why,
+  such as the concern that led to it.
+
+Before each submit, you keep both files current, from the session itself:
+
+- `.qodo/session-context.json` at the repository root, the file `qodo review` also reads: update
+  its `decisions` and `notes`. Do not write plan changes into its `recent_work`: there it means
+  what changed in the code since the last code review, and `qodo review` uses it to judge whether
+  a round is only fixes. If it already holds plan changes, remove them.
+- `.qodo/plan-review-context.json`, the file a plan review sends: write it fresh with the same
+  `decisions` and `notes` and, on a resubmission, the plan's `recent_work`, and pass it with
+  `--context-file`.
+
+Keep `.qodo/` out of commits, through the repository's ignore file or `.git/info/exclude`. If the
+work has a Development Track (`qodo-review-notes`), its current decisions belong in `decisions`
+too. Never invent a decision, a check or a reason, and leave a field out rather than fill it.
+The context travels with a changed plan: a resubmission with unchanged documents is answered
+`no_changes` and does not store new context. Do not resubmit only to send new context; keep it
+current in both files, and it goes with the next version of the plan.
+
 **What is sent.** A submit sends the text of every document, the repository names and the
 session context to the authenticated Qodo deployment. Before you submit:
 
@@ -153,19 +190,20 @@ session context to the authenticated Qodo deployment. Before you submit:
 - Never include secrets. Remove credentials, tokens and sensitive log output from the documents
   and the context first. If a document cannot be cleaned without changing what the developer
   wrote, leave it out and say so.
-- When `--context-file` is omitted, the CLI attaches the repository's
-  `.qodo/session-context.json` if it exists. Read that file before the first submit. To send
-  less, pass an explicit `--context-file` holding only what may be sent; it replaces that file.
-- If the developer asked for Plan Review, or the operator's standing instruction includes it,
-  submit without a further question. When you run it on your own initiative, say first which
-  documents, repository and context you are sending, and do not submit over an objection.
+- The context sent is the file you pass with `--context-file`; it replaces the repository's
+  `.qodo/session-context.json` for that submit. Put in it only what may be sent.
+- Before every submit, say in one line which documents, repository and context you are sending.
+  If the developer asked for Plan Review, or the operator's standing instruction includes it,
+  submit without a further question. When you run it on your own initiative, wait after that
+  line, and do not submit over an objection.
 
 ### 3. Submit
 
 A new plan:
 
 ```sh
-qodo plan-review --document implementation_plan:plan.md --json
+qodo plan-review --document implementation_plan:plan.md \
+  --context-file .qodo/plan-review-context.json --json
 ```
 
 - `--document <kind>:<path>` is repeatable; the main plan goes first.
@@ -175,9 +213,14 @@ qodo plan-review --document implementation_plan:plan.md --json
   Use the same `--repo` for every version of the plan. The reviewer reads
   the repository from the git provider, not from your checkout: a ref must exist there, and
   unpushed work is not seen.
-- `--context-file <path>` adds the session's decisions and notes when you have them: a JSON
-  object such as `{"decisions": ["The limit is 300 characters."], "notes": "One paragraph."}`
-  (`decisions` is a list of strings, `notes` is one string). Never invent a decision.
+- Pass `--context-file .qodo/plan-review-context.json`. Without it the CLI attaches
+  `.qodo/session-context.json`, whose `recent_work` is about the code, not the plan. The file is
+  a JSON object such as
+  `{"decisions": ["The developer chose one cluster first: a failed rollout must stay small."], "notes": "One paragraph.", "recent_work": ["Added the rollback step for concern 2."]}`
+  (`decisions` and `recent_work` are lists of strings, `notes` is one string).
+- A newer CLI adds a `hint` to the answer when the request left out the session's context or the
+  developer's request. Add what the session has and may be sent to the next submit; do not invent
+  what it does not.
 
 A review takes a minute or more. Wait for it; do not submit again while it runs.
 
@@ -283,10 +326,12 @@ The answer has `latest_version` and `concerns`. Each entry holds the concern its
 
 ### 7. Review the next version
 
-After you changed the plan:
+After you changed the plan, write `.qodo/plan-review-context.json` again (step 2), now with what
+changed in the plan and why as `recent_work`, then:
 
 ```sh
-qodo plan-review --plan-id <plan_id> --document implementation_plan:plan.md --json
+qodo plan-review --plan-id <plan_id> --document implementation_plan:plan.md \
+  --context-file .qodo/plan-review-context.json --json
 ```
 
 The answer lists the concerns open now: new ones, ones still open, and any "addressed" the review
@@ -306,7 +351,7 @@ No environment credentials or provider URLs are configured by this skill. The CL
 transport and the tool catalog; the deployment and workspace come from the authenticated
 connection. Keep the plan id, the idempotency keys and the verdict files in the task's own
 records. When `--context-file` is omitted, the CLI attaches the repository's
-`.qodo/session-context.json` if it exists.
+`.qodo/session-context.json` if it exists; this skill always passes its own file (step 2).
 
 ## Error Handling
 
@@ -346,7 +391,8 @@ confidence. For each concern say what you verified in the code, what you changed
 because of it, the verdict and who decided. Credit Qodo for the concerns it raised and keep your
 own verification and changes identifiable as yours.
 
-Say plainly what was written to Qodo. List every concern that is still open with the decision it
+Say plainly what was written to Qodo, including the session context and the developer's request
+you sent with the plan. List every concern that is still open with the decision it
 is waiting for, and mark the ones that wait for a person. If the answer carries the `repository_not_read`
 warning, say that the review read the plan text only: do not claim the plan was checked against
 the code. Zero open concerns means this version of the plan has no open concern; it is not an
