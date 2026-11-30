@@ -20,7 +20,8 @@ const save = () => {
 const toast = (m) => { const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 2600); };
 const strip = (t) => String(t || "").replace(/^(feat|fix|chore|refactor)(\([^)]*\))?:\s*/i, "").replace(/^feat\([^)]*\):\s*/i, "");
 const multiRepo = new Set(C.prs.map((p) => p.repo)).size > 1;
-const shortPr = (k) => { const m = /^[^/]+\/([^#]+)#(\d+)$/.exec(String(k || "")); return m ? (multiRepo ? `${m[1]} #${m[2]}` : "#" + m[2]) : String(k || ""); };   // a malformed key shows as written
+const shortPr = (k) => { const p = (C.prs || []).find((x) => x.key === k), m = /^[^/]+\/([^#@]+)([#@])(.+)$/.exec(String(k || "")); if (!m) return String(k || "");   // a malformed key shows as written
+  return (multiRepo ? m[1] + " " : "") + (p ? (p.number != null ? "#" + p.number : p.head) : m[2] === "#" ? "#" + m[3] : m[3]); };   // the entry decides: a promoted PR keeps its branch key, a branch name may hold "#"   // a malformed key shows as written
 const isOpen = (f) => !f.status || f.status === "open";
 const findingOnCurrentCode = (f, b = null) => !C.product || ((typeof f.current_anchor === "boolean" ? f.current_anchor : (f.local?.origin !== "managed" || f.local.current_anchor === true)) && (!b || (String(f.side || "").toUpperCase() === "LEFT" ? "old" : "new") === (b.side || "new")));
 if (S.pr !== "all") S.pr = [].concat(S.pr).filter((k) => C.prs.some((p) => p.key === k));   // "all", or the PR keys the filter keeps (none is allowed)
@@ -78,7 +79,7 @@ let CASEL = null;   // the file picked in Code map' map or tree: its Code change
 function caFileHtml() {
   if (!CASEL) return `<h4 class="ca-ttl">Code changes</h4><div class="ca-file ca-none"><p class="muted">Pick a file in the map or the tree, or click its eye, to see its code changes here.</p></div>`;   // nothing picked yet
   const f = BWF.find((x) => x.pr === CASEL.pr && x.path === CASEL.path);
-  const body = f ? bwFileHtml(f).replace(/ id="[^"]*"/g, "") : `<p class="muted">No code changes were written for this file. They come with the execution paths, from the code-review-master skill.</p>`;   // no ids: Code changes may share the page
+  const body = f ? bwFileHtml(f).replace(/ id="[^"]*"/g, "") : `<p class="muted">No code changes were written for this file. They come with the execution paths.</p>`;   // no ids: Code changes may share the page
   return `<h4 class="ca-ttl">Code changes</h4><details class="ca-file"${CASEL.open === false ? "" : " open"}><summary><code>${esc(base(CASEL.path))}</code>${C.prs.length > 1 ? `<span class="muted">${esc(shortPr(CASEL.pr))}</span>` : ""}<span class="chev" aria-hidden="true"></span></summary><div class="ca-b">${body}</div></details>`;
 }
 function caPick(x) {   // pick a file: its changes open (again) under the widget, the file marked where it was picked
@@ -244,19 +245,21 @@ const sent1 = (t) => { const m = String(t || "").match(/^.*?[.!?](?=\s|$)/s); re
 const rIso = () => (RSEL && RSEL.size === 1 ? [...RSEL][0] : null);   // the one PR a click picked, if any
 const rShown = () => (RHOVER && RDET[RHOVER] ? RHOVER : RDET[rIso()] ? rIso() : "");   // the details panel: the PR under the pointer, else the picked one
 const rSideOne = (k) => { const d = k && RDET[k];
-  if (!d) return `<p class="pms-h">Pick a pull request</p><p class="muted">Hover or click one: its overall risk and a line on each factor show here.</p>`;
-  return `<p class="pms-h">#${esc(d.num)} <span class="muted">${esc(d.repo)}</span></p><p class="rsd-t">${esc(d.sub)}</p>
+  if (!d) return `<p class="pms-h">Pick ${C.prs.every((p) => p.kind === "branch") ? "a local branch" : C.prs.some((p) => p.kind === "branch") ? "a pull request or branch" : "a pull request"}</p><p class="muted">Hover or click one: its overall risk and a line on each factor show here.</p>`;
+  return `<p class="pms-h">${esc(d.num)} <span class="muted">${esc(d.repo)}</span></p><p class="rsd-t">${esc(d.sub)}</p>
     <div class="rsd-sum">${rchip(d.risk)}<span>Decided by <b>${esc(d.worst.component)}</b>, its riskiest scenario.</span></div>
     <ul class="rsd-f">${RAXES.map((k) => `<li><span class="rnp"><span class="rni">${fic(k)}</span>${AXN[k]}</span><i class="rsdot ${rtone(d.factors[k])}"></i><b>${esc(RW(d.factors[k]))}</b><p title="${esc(d.why[k])}">${md(d.why[k])}</p></li>`).join("")}</ul>`; };
 const rSideHtml = () => [""].concat(Object.keys(RDET)).map((k) => `<div class="rsd-st${k === rShown() ? " on" : ""}" data-rsd="${esc(k)}">${rSideOne(k)}</div>`).join("");   // every PR stacked in one cell: the panel is as tall as the tallest, so hovering never moves the page
 const rSide = () => document.querySelectorAll(".rside .rsd-st").forEach((x) => x.classList.toggle("on", x.dataset.rsd === rShown()));
+const RLEG = (ps) => { const b = ps.filter((p) => p.kind === "branch").length; return !b ? "Pull requests" : b === ps.length ? "Local branches" : "Pull requests and branches"; };   // the legend names what the chart draws   // Merge risk's legend names what it lists
 function riskRadar() {   // each PR as a shape on three bare axes: its highest level per factor across its failure scenarios; a click in the legend shows one PR alone
   const cx = 150, cy = 110, r = 72, VB = [64, 4, 204, 168], TIP = 1.18;   // a tight frame: the triangle and its labels, little else
   const pt = (i, v) => { const a = -Math.PI / 2 + i * 2 * Math.PI / 3, rr = r * v / 3; return [cx + rr * Math.cos(a), cy + rr * Math.sin(a)]; };
   const val = (l) => RVAL[l] || 3, top = (ls) => (ls.includes("unknown") ? "unknown" : ls.reduce((a, l) => (val(l) > val(a) ? l : a), "low"));   // an unassessed factor stays Unknown, whatever else is known
   const ser = prs().map((p) => [p, RK.scenarios.filter((x) => (x.prs || []).includes(p.key))]).filter(([, scs]) => scs.length)
-    .map(([p, scs]) => ({ i: p.key, c: rtone(top(scs.map((x) => x.risk))), repo: String(p.repo || "").split("/").pop(), num: p.number, sub: strip(p.title), factors: Object.fromEntries(RAXES.map((k) => [k, top(scs.map((x) => x.factors[k].level))])) }));
+    .map(([p, scs]) => ({ i: p.key, c: rtone(top(scs.map((x) => x.risk))), repo: String(p.repo || "").split("/").pop(), num: p.number != null ? "#" + p.number : p.head, sub: strip(p.title), factors: Object.fromEntries(RAXES.map((k) => [k, top(scs.map((x) => x.factors[k].level))])) }));
   if (!ser.length) return "";
+  const lg = RLEG(prs().filter((p) => ser.some((sc) => sc.i === p.key)));   // the drawn ones: filtered, with a risk scenario
   ser.forEach((sc) => { const scs = RK.scenarios.filter((x) => (x.prs || []).includes(sc.i)), rk = (x) => [val(x.risk), val(x.factors.damage.level), val(x.factors.radius.level), val(x.factors.complexity.level)];
     const worst = scs.reduce((a, x) => (rk(x).join() > rk(a).join() ? x : a)), by = (k) => scs.find((x) => x.factors[k].level === sc.factors[k]) || worst;   // what decides the PR, and the scenario behind each factor's level
     RDET[sc.i] = { ...sc, risk: top(scs.map((x) => x.risk)), worst, why: Object.fromEntries(RAXES.map((k) => [k, sent1(by(k).factors[k].why)])) }; });
@@ -274,8 +277,8 @@ function riskRadar() {   // each PR as a shape on three bare axes: its highest l
   h += ser.filter((x) => x.i !== focus).map(shape).join("") + (focus ? shape(ser.find((x) => x.i === focus)) : "");   // the focused one on top
   const pills = ser.map((sc) => RAXES.map((k, i) => { const [x, y] = pt(i, val(sc.factors[k])); return `<span class="rvp rt-${sc.c}${sc.i === focus ? " on" : ""}" data-s="${esc(sc.i)}" style="${at(x, y)}"><i class="rsdot ${rtone(sc.factors[k])}"></i>${esc(RW(sc.factors[k]))}</span>`; }).join("")).join("");   // the level on each corner
   const labs = RAXES.map((k, i) => { const [x, y] = pt(i, 3 * TIP); return `<div class="rlab ${i === 0 ? "top" : "bot"}" style="${at(x, y)}"><span class="rnp"><span class="rni">${fic(k)}</span>${AXN[k]}</span></div>`; }).join("");
-  const leg = ser.map((sc) => `<button class="rser rt-${sc.c}${sc.i === rIso() ? " foc" : ""}" data-rser="${esc(sc.i)}" aria-pressed="${sel.has(sc.i)}" title="${esc(sc.sub)}"><i class="rsw" aria-hidden="true"></i><span class="rsl"><b>#${esc(sc.num)}</b><span class="rsr">${esc(sc.repo)}</span></span></button>`).join("");
-  return `<div class="rgraph side${focus ? " has-hi" : ""}"><div class="rleg" role="group" aria-label="Pull requests"><p class="rleg-h">Pull requests</p>${leg}</div>
+  const leg = ser.map((sc) => `<button class="rser rt-${sc.c}${sc.i === rIso() ? " foc" : ""}" data-rser="${esc(sc.i)}" aria-pressed="${sel.has(sc.i)}" title="${esc(sc.sub)}"><i class="rsw" aria-hidden="true"></i><span class="rsl"><b>${esc(sc.num)}</b><span class="rsr">${esc(sc.repo)}</span></span></button>`).join("");
+  return `<div class="rgraph side${focus ? " has-hi" : ""}"><div class="rleg" role="group" aria-label="${esc(lg)}"><p class="rleg-h">${esc(lg)}</p>${leg}</div>
     <div class="rchart"><svg class="radar" viewBox="${VB.join(" ")}" style="--ro:${cx - VB[0]}px ${cy - VB[1]}px" role="img" aria-label="Merge Risk factors per PR">${h}</svg>${pills}${labs}</div><aside class="rside pmside" aria-live="polite">${rSideHtml()}</aside></div>`;
 }
 function rApply() {   // the legend's PRs on the chart: the ones turned on, the one under the pointer in front with its levels
@@ -386,13 +389,14 @@ function riskHeadline(own = false) {   // own: inside the Risk assessment widget
 }
 const riskHelp = () => (RK && RK.meanings ? `<button class="rhelp" data-rhelp="1" aria-expanded="${!!S.rhelp}" aria-label="What the levels mean" title="What the levels mean">?</button>` : "");
 function bRisk() {   // Merge Risk on top, then Quality, then plan alignment: Hussam's order
-  if (!RK || !RK.scenarios.length) return `<section class="card impact"><div class="ih chead"><b>Merge Risk ${rchip("unknown")}</b></div><p class="muted" style="margin:6px 0 0">${C.risk && C.risk.error ? esc(C.risk.error) : "No failure scenarios to assess yet: the review writes them as parts, each with its three factors."}</p>${riskNoScenarioFolds()}</section>`;
+  if (!RK || !RK.scenarios.length) return `<section class="card impact"><div class="ih chead"><b>Merge Risk ${rchip("unknown")}</b></div>${C.risk && C.risk.error ? missHtml({ what: "Merge Risk couldn't be worked out from this review's data.", fix: "Use Refresh to try again; if it happens again, report it with the details below.", detail: C.risk.error })
+    : `<p class="muted" style="margin:6px 0 0">No failure scenarios to assess yet: the review writes them as parts, each with its three factors.</p>`}${riskNoScenarioFolds()}</section>`;
   const range = RK.range ? ` <span class="muted">could be ${esc(RW(RK.range[0]))}–${esc(RW(RK.range[1]))}</span>` : "";
   const none = RK.source === "none" ? ` <span class="muted">· not assessed yet: the review hasn't written the factors</span>` : "";
   const help = riskHelp();
   const levels = S.rhelp && RK.meanings ? `<div class="rlevels" role="note">${["low", "medium", "high", "unknown"].map((l) => `<p><b class="rlvl ${rtone(l)}">${esc(RW(l))}</b> ${esc(RK.meanings[l])}.</p>`).join("")}<p class="muted">The level comes from the riskiest scenario, through two fixed tables (How it was decided, below).</p></div>` : "";
   const head = (SECS && !range && !none ? "" : `<div class="ih chead"><b class="rtitle"><span class="rtname">Merge Risk </span>${SECS ? "" : rchip(RK.level) + help}${range}${none}</b></div>`) + levels
-    + riskHeadline();
+    + riskHeadline() + rkSrc();
   return `<section class="card impact risk">${head}${riskAssess()}<div class="rwide">${riskRadar()}<p class="muted rnote">The chart shows each factor's highest level across the scenarios. It's a picture; the two tables in How it was decided decide.</p></div>${riskFolds()}</section>`;
 }
 /* Merge Risk as five widgets: the assessment with its chart, one per factor, then Go deeper */
@@ -403,7 +407,7 @@ const rCard = (h) => h ? `<section class="card impact risk">${h}</section>` : ""
 function bRiskSum() {   // what would go wrong across the top, then the level's range and the chart of each factor's highest level
   if (!rOn()) return bRisk();
   const range = RK.range ? `<p class="muted">Could be ${esc(RW(RK.range[0]))}–${esc(RW(RK.range[1]))}.</p>` : "";
-  return rCard((RK.headline ? `<div class="rtop">${riskHeadline(true)}</div>` : "") + range + `<div class="rwide">${riskRadar()}</div>`);
+  return rCard((RK.headline ? `<div class="rtop">${riskHeadline(true)}</div>` : "") + range + rkSrc() + `<div class="rwide">${riskRadar()}</div>`);
 }
 const bRiskText = () => (rOn() && RK.headline ? rCard(riskHeadline(true)) : "");   // what would go wrong, in a widget of its own
 const bRiskAxis = (w) => rOn() ? rCard(riskAxis(RFX[w])) : "";
@@ -516,8 +520,7 @@ function bIssues() {
   const dRow = (d) => `<li><span><b>${md(d.text)}</b><span class="muted">${esc(shortPr(d.pr))}${(d.effects || []).length ? ` · silent: ${esc(d.effects.join(", "))}` : ""}</span>${d.why ? `<span class="qwhy">${md(d.why)}</span>` : ""}${d.status !== "planned" ? decCalls(d) : ""}</span></li>`;
   const plan = DECS.length || HEADSUP.length ? `<p class="bkick">Plan alignment</p><div class="bfolds qfolds">` + KIND.filter(([st]) => nd(st).length).map(([st, name, tone]) => flowFold("qp:" + st, name, chipOf(tone, String(nd(st).length)), `<ul class="qlist qdec">${nd(st).map(dRow).join("")}</ul>`, false, st === "planned" ? "ci" : "dec", "chip")).join("")
     + (HEADSUP.length ? flowFold("qp:heads", "Heads-ups still open", chipOf("medium", String(HEADSUP.length)), `<ul class="qlist">${HEADSUP.map((h) => `<li><span><b>${md(h.text)}</b>${h.why ? `<span class="qwhy">${md(h.why)}</span>` : ""}</span></li>`).join("")}</ul>`, false, "flag", "chip") : "") + `</div>` : "";
-  const dr = ((KIT.host.styles || []).find((x) => x.id === "decisions") || {}).url;
-  const more = `<div class="rcopyrow qmore">${hasQuality() ? `<button class="btn sm" data-qsec="findings" data-qall="1">All of it in the Quality tab →</button>` : ""}${dr ? ` <a class="btn sm" href="${esc(dr)}">Decision Review →</a>` : ""}</div>`;
+  const more = `<div class="rcopyrow qmore">${hasQuality() ? `<button class="btn sm" data-qsec="findings" data-qall="1">All of it in the Quality tab →</button>` : ""}</div>`;
   return `<section class="card issues">${summary}${found}${plan}${more}</section>`;
 }
 function productToolsRow(list) {
@@ -623,21 +626,25 @@ function dRefs(d) {   // where the human instruction lives: the decision's own l
 function decSub() { const ds = allDecisions().filter((d) => DATTN.includes(d.status)); if (!ds.length) return ""; const R = drec(), n = (s) => ds.filter((d) => d.status === s).length, ok = ds.filter((d) => R.calls[d.pr + "|" + d.id] === "accept").length;
   const c = (tone, t) => chip(tone ? pkDot([tone, t]) : esc(t), "pkn");   // the header's counts as chips, as Package contents has them
   return [n("unplanned") && c("bad", `${n("unplanned")} unplanned`), n("changed") && c("warn", `${n("changed")} deviation${n("changed") === 1 ? "" : "s"}`), c("", `${ok} of ${ds.length} accepted`)].filter(Boolean).join(""); }
-function decRow(d, R) {   // a row per decision, as Package contents has them; a click opens its full text and the answer
-  const uid = d.pr + "|" + d.id, call = R.calls[uid], ok = call === "accept", dir = (R.dirs || {})[uid] || "", open = DOPEN[uid] ?? false, [pl, tone] = DPLAN[d.status], k = dKind(d), refs = dRefs(d);
+function dRowHtml(uid, n, title, cells, body, ok, qa) {   // a decision row, as Package contents has them: a click opens its body. Agent and human decisions share it
+  const open = DOPEN[uid] ?? false, row = `<tr class="pkt-r dtr${ok ? " ok" : ""}" data-dtog="${esc(uid)}"${qa ? ` data-qa="${esc(qa)}"` : ""} aria-expanded="${open}" tabindex="0"><td><div class="pkt-n"><span class="pkt-cv" aria-hidden="true"></span><span class="dnum">${n}</span><b class="dtitle" title="${esc(title)}">${md(title)}</b></div></td>${cells.map((c) => `<td>${c}</td>`).join("")}</tr>`;
+  return open ? `<tbody>${row}<tr class="dtx"><td colspan="${cells.length + 1}"><div class="dbody">${body()}</div></td></tr></tbody>` : `<tbody>${row}</tbody>`;
+}
+const dTab = (heads, rows) => `<div class="tscroll pkt-w"><table class="pkt-tab dtab"><thead><tr>${heads.map((h) => `<th>${h}</th>`).join("")}</tr></thead>${rows}</table></div>`;
+const dAllBtn = (uids) => { const on = uids.some((u) => DOPEN[u]), t = on ? "Collapse all" : "Expand all"; return uids.length ? `<button class="btn sm trall" data-dall="${on ? "close" : "open"}" aria-expanded="${on}" aria-label="${t}" title="${t}">${svg(BARICON[on ? "collapse" : "expand"])}</button>` : ""; };
+function decRow(d, R) {   // a row per decision; a click opens its full text and the answer
+  const uid = d.pr + "|" + d.id, call = R.calls[uid], ok = call === "accept", dir = (R.dirs || {})[uid] || "", [pl, tone] = DPLAN[d.status], k = dKind(d), refs = dRefs(d);
   const said = d.plan ? md(d.plan) : "The human instructions say nothing about this.";
   const rp = /^[^/]+\/([^#]+)#(\d+)$/.exec(String(d.pr || "")), pu = (C.prs.find((x) => x.key === d.pr) || {}).url;   // the repo and the PR number, each in its own column
   const ans = ok ? pkDot(["ok", "Accepted"]) : call === "fix" ? pkDot(["warn", "Revision asked"]) : '<span class="pkd">Open</span>';
-  const row = `<tr class="pkt-r dtr${ok ? " ok" : ""}" data-dtog="${esc(uid)}" data-qa="ad:${esc(uid)}" aria-expanded="${open}" tabindex="0"><td><div class="pkt-n"><span class="pkt-cv" aria-hidden="true"></span><span class="dnum">${d.n}</span><b class="dtitle" title="${esc(d.text)}">${md(d.text)}</b></div></td>
-    <td>${pkDot([{ high: "bad", medium: "warn" }[tone] || "ok", pl])}</td><td><span class="dkind ${k}">${k === "product" ? "Behavior" : "Technical"}</span></td><td><span class="pkd">${esc(rp ? rp[1] : "")}</span></td><td>${rp ? (pu ? `<a class="dpr" href="${esc(pu)}" target="_blank" rel="noopener" title="Open on GitHub">#${esc(rp[2])}</a>` : `#${esc(rp[2])}`) : esc(d.pr)}</td><td>${ans}</td></tr>`;
-  if (!open) return `<tbody>${row}</tbody>`;
-  return `<tbody>${row}<tr class="dtx"><td colspan="6"><div class="dbody"><section class="dsec"><h4>Human instruction</h4><p>${said}</p>${DSRC[d.source] ? `<p class="dfrom">From ${esc(DSRC[d.source])}</p>` : ""}
+  const cells = [pkDot([{ high: "bad", medium: "warn" }[tone] || "ok", pl]), `<span class="dkind ${k}">${k === "product" ? "Behavior" : "Technical"}</span>`, `<span class="pkd">${esc(rp ? rp[1] : "")}</span>`, rp ? (pu ? `<a class="dpr" href="${esc(pu)}" target="_blank" rel="noopener" title="Open on GitHub">#${esc(rp[2])}</a>` : `#${esc(rp[2])}`) : esc(d.pr), ans];
+  return dRowHtml(uid, d.n, d.text, cells, () => `<section class="dsec"><h4>Human instruction</h4><p>${said}</p>${DSRC[d.source] ? `<p class="dfrom">From ${esc(DSRC[d.source])}</p>` : ""}
         ${refs.length ? `<div class="drefs">${refs.map((r) => `<a class="dref" href="${esc(r.url)}" target="_blank" rel="noopener" title="${esc(r.url)}">${esc(r.title || r.url)}</a>`).join("")}</div>` : ""}</section>
       <section class="dsec"><h4>Agent decision</h4>${d.why ? `<p>${md(d.why)}</p>` : ""}${d.pattern ? `<p class="muted">${md(d.pattern)}</p>` : ""}${(d.effects || []).length ? `<p class="gap">Won't fail, behaves differently: ${esc(d.effects.join(", "))}</p>` : ""}${d.notice ? `<p class="dfrom">How we'd notice: ${md(d.notice)}</p>` : ""}</section>
       ${DREV[uid] ? `<div class="drev"><label class="dsec"><h4>New direction</h4><textarea data-drevt="${esc(uid)}" rows="3" placeholder="What should the agent do instead?">${esc(dir)}</textarea></label>
         <div class="drev-b">${call === "fix" ? `<button class="btn" data-drev="${esc(uid)}|withdraw" style="margin-right:auto">Withdraw the revision</button>` : ""}<button class="btn" data-drev="${esc(uid)}|cancel">Cancel</button><button class="btn pri" data-drev="${esc(uid)}|send">Revise decision</button></div></div>`
       : `${call === "fix" && dir ? `<div class="dsec ddir"><h4>Your new direction</h4><p>${esc(dir)}</p></div>` : ""}
-      <div class="dact"><button class="btn pri" data-dcall="${esc(uid)}|accept" aria-pressed="${ok}">${ok ? "✓ Accepted" : "Accept"}</button><button class="btn" data-drev="${esc(uid)}|open" aria-pressed="${call === "fix"}">${call === "fix" ? "Edit the direction" : "Revise decision"}</button></div>`}</div></td></tr></tbody>`;
+      <div class="dact"><button class="btn pri" data-dcall="${esc(uid)}|accept" aria-pressed="${ok}">${ok ? "✓ Accepted" : "Accept"}</button><button class="btn" data-drev="${esc(uid)}|open" aria-pressed="${call === "fix"}">${call === "fix" ? "Edit the direction" : "Revise decision"}</button></div>`}`, ok, "ad:" + uid);
 }
 function bDecisions() {   // the decisions review belongs on the overview
   const all = allDecisions(); if (!all.length) return "";
@@ -648,12 +655,12 @@ function bDecisions() {   // the decisions review belongs on the overview
   const plans = [["attention", "Unplanned and deviations", cnt((d) => DATTN.includes(d.status))], ["all", "Any plan state", all.length]].concat(Object.keys(DSHOW).filter((st) => cnt((d) => d.status === st)).map((st) => [st, DSHOW[st], cnt((d) => d.status === st)]));
   const ds = all.filter((d) => (DF.kind === "all" || dKind(d) === DF.kind) && dPlanOn(d));
   const sel = ddrop("plan", "Against the plan", DF.plan, plans);   // the plan filter as a dropdown, to keep the row short
-  return `<div class="dfilts">${seg("kind", "Decision type", kinds)}${sel}${(() => { const on = ds.some((d) => DOPEN[d.pr + "|" + d.id]), t = on ? "Collapse all" : "Expand all"; return ds.length ? `<button class="btn sm trall" data-dall="${on ? "close" : "open"}" aria-expanded="${on}" aria-label="${t}" title="${t}">${svg(BARICON[on ? "collapse" : "expand"])}</button>` : ""; })()}</div>${ds.length ? `<div class="tscroll pkt-w"><table class="pkt-tab dtab"><thead><tr><th>Decision</th><th>Against the plan</th><th>Type</th><th>Repo</th><th>PR</th><th>Answer</th></tr></thead>${ds.map((d) => decRow(d, R)).join("")}</table></div>` : `<p class="muted">No decision matches these filters.</p>`}`;
+  return `<div class="dfilts">${seg("kind", "Decision type", kinds)}${sel}${dAllBtn(ds.map((d) => d.pr + "|" + d.id))}</div>${ds.length ? dTab(["Decision", "Against the plan", "Type", "Repo", "PR", "Answer"], ds.map((d) => decRow(d, R)).join("")) : `<p class="muted">No decision matches these filters.</p>`}`;
 }
 document.addEventListener("keydown", (e) => { const r = e.target.closest && e.target.closest("[data-dtog]"); if (r && (e.key === "Enter" || e.key === " ") && e.target === r) { e.preventDefault(); r.click(); } });
 document.addEventListener("click", (e) => {
   const x = e.target.closest && e.target.closest("[data-dall]");   // the decisions in view, all at once
-  if (x) { document.querySelectorAll("[data-dtog]").forEach((d) => (DOPEN[d.dataset.dtog] = x.dataset.dall === "open")); return keepScroll(() => {}); }
+  if (x) { (x.closest(".sbody, .wfm-b, .rd-w") || document).querySelectorAll("[data-dtog]").forEach((d) => (DOPEN[d.dataset.dtog] = x.dataset.dall === "open")); return keepScroll(() => {}); }
   const tr = e.target.closest && e.target.closest("[data-dtog]");   // a row opens or closes its detail; its links still work
   if (tr && !e.target.closest("a, button")) { DOPEN[tr.dataset.dtog] = !DOPEN[tr.dataset.dtog]; return keepScroll(() => {}); }
   const f = e.target.closest && e.target.closest("[data-dfilt]");
@@ -674,8 +681,6 @@ function decisionsLine(title = "Agent decisions", planOnly = false) {
   const ds = planOnly ? DECS.filter((d) => d.source && d.source !== "inferred") : DECS;   // plan alignment: only decisions set against a real plan; heads-ups stay
   if (!ds.length && !HEADSUP.length) return "";
   const n = (st) => ds.filter((d) => d.status === st).length, open = !!S.open.dec;
-  const dr = ((KIT.host.styles || []).find((x) => x.id === "decisions") || {}).url;
-  const link = dr ? `<a class="pmap-tog" href="${esc(dr)}" title="Every decision with its code; accept, ask why or ask for a fix">Decision Review →</a>` : "";
   const tog = `<button class="pmap-tog" data-tog="dec" aria-expanded="${open}">${open ? "▾ Fold" : "▸ Details"}</button>`;
   const sum = [n("unplanned") && `<span class="rk high">▲ ${n("unplanned")} ${planOnly ? `coding agent decision${n("unplanned") === 1 ? "" : "s"} not in the plan` : "decided on its own"}</span>`, n("changed") && `<span class="rk medium">● ${n("changed")} done differently${planOnly ? " from the plan" : ""}</span>`,
     n("missing") && `<span class="rk medium">○ ${n("missing")} planned, missing</span>`, HEADSUP.length && `<span class="gap">⚑ ${HEADSUP.length} heads-up${HEADSUP.length === 1 ? "" : "s"} still open</span>`,
@@ -683,8 +688,8 @@ function decisionsLine(title = "Agent decisions", planOnly = false) {
   const MARK = { unplanned: ["high", "▲"], changed: ["medium", "●"], missing: ["medium", "○"] };
   const top = ["unplanned", "changed", "missing"].flatMap((st) => ds.filter((d) => d.status === st)).slice(0, 5);
   const list = open ? `<ul class="declist">${top.map((d) => `<li><span class="rk ${MARK[d.status][0]}">${MARK[d.status][1]}</span> ${md(d.text)} <span class="muted">${esc(shortPr(d.pr))}${(d.effects || []).length ? ` · silent: ${esc(d.effects.join(", "))}` : ""}</span></li>`).join("")}${HEADSUP.slice(0, 3).map((h) => `<li><span class="gap">⚑</span> ${md(h.text)} <span class="muted">heads-up${h.pr ? " · " + esc(shortPr(h.pr)) : ""}</span></li>`).join("")}</ul>${(() => { const more = ds.filter((d) => MARK[d.status]).length - top.length;
-    return more > 0 ? `<p class="inote">${more} more ${dr ? `in <a href="${esc(dr)}">Decision Review</a>` : "in Decision Review"}, each with its code.</p>` : ""; })()}` : "";
-  return `<div class="checks-line"><div class="chead"><b class="ctitle">${title}</b><span class="dacts">${open ? link : ""}${tog}</span></div><div class="srow"><span class="isum">${sum}</span></div>${list}</div>`;
+    return more > 0 ? `<p class="inote">${more} more in the Agent decisions widget, each with its code.</p>` : ""; })()}` : "";
+  return `<div class="checks-line"><div class="chead"><b class="ctitle">${title}</b><span class="dacts">${tog}</span></div><div class="srow"><span class="isum">${sum}</span></div>${list}</div>`;
 }
 const impactRow = (r) => `<div class="ir ${r.risk}"><span class="rk ${r.risk}" title="Regression risk">${RISK[r.risk][0]} ${RISK[r.risk][1]}${r.door === "one-way" ? `<br><span class="door one sm">▲ one-way</span>` : ""}</span>
     <div class="ib"><b>${esc(r.component)}</b>${r.change ? ` <span class="muted">· ${md(r.change)}</span>` : ""}${r.affects.length ? `<div class="ia">→ ${r.affects.map(esc).join(", ")}</div>` : ""}${r.fails ? `<div class="iw"><b>If it breaks:</b> ${md(r.fails)}</div>` : r.why ? `<div class="iw">${md(r.why)}</div>` : ""}${r.notice ? `<div class="iw ${silent(r) ? "gap" : ""}"><b>We'd notice:</b> ${md(r.notice)}</div>` : ""}${r.undo ? `<div class="iw"><b>Undo:</b> ${md(r.undo)}</div>` : ""}</div>
@@ -784,7 +789,7 @@ function planTree(list, segs) {   // the project's structure: repo, then folders
   return `<div class="ptree" role="group" aria-label="Code map by repo, folder and file">${[...new Set(files.map((x) => x.p.repo))].map((repo) => {
     const mine = files.filter((x) => x.p.repo === repo), multi = new Set(mine.map((x) => x.p.key)).size > 1, root = node();
     mine.forEach((x) => { addTo(root, x); let n = root; x.f.path.split("/").slice(0, -1).forEach((d) => { n = n.dirs[d] = n.dirs[d] || node(); addTo(n, x); }); n.files.push(x); });
-    const file = (x, depth) => `<button class="tr-f" style="--d:${depth}" data-seg="${SEGS.push(fileSegOf(x, segs)) - 1}" aria-label="${esc(`${x.f.path}: ${x.v} lines`)}">${fileIcon(x.f.path)}<span class="tr-n">${esc(base(x.f.path))}</span>${x.t.deep ? `<i class="tr-must" title="Has must-read lines"></i>` : ""}<span class="tr-eye" data-caeye role="button" tabindex="0" title="Show its code changes" aria-label="Show the code changes of ${esc(base(x.f.path))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg></span>${multi ? `<span class="tr-pr">#${esc(x.p.number)}</span>` : ""}${mbar({ t: x.t, ty: { [x.ty]: x.v } })}${n2(x.v)}</button>`;
+    const file = (x, depth) => `<button class="tr-f" style="--d:${depth}" data-seg="${SEGS.push(fileSegOf(x, segs)) - 1}" aria-label="${esc(`${x.f.path}: ${x.v} lines`)}">${fileIcon(x.f.path)}<span class="tr-n">${esc(base(x.f.path))}</span>${x.t.deep ? `<i class="tr-must" title="Has must-read lines"></i>` : ""}<span class="tr-eye" data-caeye role="button" tabindex="0" title="Show its code changes" aria-label="Show the code changes of ${esc(base(x.f.path))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg></span>${multi ? `<span class="tr-pr">${esc(x.p.number != null ? "#" + x.p.number : x.p.head)}</span>` : ""}${mbar({ t: x.t, ty: { [x.ty]: x.v } })}${n2(x.v)}</button>`;
     const kids = (n, path, depth) => Object.entries(n.dirs).sort((a, b) => b[1].v - a[1].v).map(([d, c]) => folder(c, d, `${path}/${d}`, depth)).join("")
       + n.files.slice().sort((a, b) => b.v - a.v).map((x) => file(x, depth)).join("");
     const subs = (n, path, depth, pre = "") => Object.entries(n.dirs).sort((a, b) => b[1].v - a[1].v).map(([d, c]) => folder(c, d, `${path}/${d}`, depth, pre)).join("");
@@ -928,7 +933,7 @@ function startTarget0(it) {
   }
   if (b && ["journey", "scope", "stories"].includes(b.kind)) return { tab: "stories", label: "Stories" };
   if (b && b.kind === "views") return { tab: "arch", label: "Architecture" };
-  if (it.pr) return { tab: "changes", pr: it.pr, label: "#" + it.pr.split("#")[1] };
+  if (it.pr) return { tab: "changes", pr: it.pr, label: shortPr(it.pr) };
   if (b && b.kind === "question") return { tab: "review", label: "Review" };
   return { tab: "walk", label: "Walkthrough" };
 }
@@ -1116,7 +1121,7 @@ function prddPanel() {   // the global PR filter, in the work package menu: each
   const repos = [...new Set(C.prs.map((p) => p.repo))];
   const box = (on) => `<span class="prdd-x${on ? " on" : ""}" aria-hidden="true">${on ? '<svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>' : ""}</span>`;
   const opt = (v, inner, on) => `<button type="button" class="prdd-o" role="option" aria-selected="${on}" data-prpick="${esc(v)}">${box(on)}${inner}</button>`;
-  const item = (p) => `<span class="prdd-n">#${esc(p.number)}</span><span class="prdd-t">${esc(strip(p.title))}</span>`;
+  const item = (p) => `<span class="prdd-n">${esc((p.number != null ? "#" + p.number : p.head))}</span><span class="prdd-t">${esc(strip(p.title))}</span>`;
   return `<div class="prdd-l" role="listbox" aria-multiselectable="true" aria-label="Pull requests">${repos.map((r, n) => `${n ? `<div class="prdd-sep" role="separator"></div>` : ""}<div class="prdd-g" data-repo="${esc(r)}">${GHICON}${esc(r)}</div>${C.prs.filter((p) => p.repo === r).map((p) => opt(p.key, item(p), prOn(p.key))).join("")}`).join("")}</div>`;
 }
 const prddDraw = (focusKey) => { const f = $("#wpk .wpk-fly"), r = $("#wpk .wpk-cur"); if (!f || f.hidden) return; f.innerHTML = prddPanel();   // redraw the open filter, keeping the focus on what was ticked
@@ -1144,37 +1149,39 @@ const linesChip = (a, d, cls = "chip") => { a = a || 0; d = d || 0; const n = a 
 function pkgSub() {   // the package's size as chips: PRs, repos and stacks, each with its icon
   const ps = prs(), repos = new Set(ps.map((p) => p.repo)).size, stacks = (C.stacks || []).filter((st) => st.length > 1 && st.some((k) => ps.some((p) => p.key === k))).length;
   const c = (icon, t) => `<span class="chip pkn">${icon}${t}</span>`;
-  return c(sico("merge"), pl(ps.length, "PR")) + c(GHICON, pl(repos, "repo")) + linesChip(...pkgLines(ps)) + (stacks ? c(`<svg class="sico" viewBox="0 0 24 24" aria-hidden="true">${PKICON.layers}</svg>`, pl(stacks, "stack")) : "");
+  return c(ps.length && ps.every((p) => p.kind === "branch") && globalThis.brIcon?.("sico") || sico("merge"), globalThis.scopeCount?.(ps) || pl(ps.length, "PR")) + c(globalThis.brHost?.(ps) || GHICON, pl(repos, "repo")) + linesChip(...pkgLines(ps)) + (stacks ? c(`<svg class="sico" viewBox="0 0 24 24" aria-hidden="true">${PKICON.layers}</svg>`, pl(stacks, "stack")) : "");
 }
 const diffnums = (a, d) => `<span class="dstat" title="${a.toLocaleString()} added, ${d.toLocaleString()} removed"><span class="da">+${a.toLocaleString()}</span><span class="dd">−${d.toLocaleString()}</span></span>`;   // the line counts without the five boxes
+const pkNr = (cs) => { const n = cs.filter((c) => c.nr), w = [...new Set(n.map((c) => c.nr[1]))];   // a repo row: its branches' own state when they share one (failed, out of date)
+  return w.length === 1 ? n[0].nr : [n.some((c) => c.nr[0] === "bad") ? "bad" : "warn", `${n.length} branches without a current review`]; };
 function pkCells(p) {   // one PR's merge, findings, CI and size, each a word with a coloured dot
   const v = LIVE[p.key] || {}, m = v.merge_state, ch = p.checks || [], st = (c) => String(c.state || c.conclusion || "").toUpperCase();
   const bad = ch.filter((c) => CI_BAD.includes(st(c))).length, wait = ch.filter((c) => !CI_BAD.includes(st(c)) && !CI_OK.includes(st(c))).length, open = p.findings.filter(isOpen).length;
   const passed = ch.filter((c) => st(c) === "SUCCESS").length, skipped = ch.length - bad - wait - passed;   // neutral and skipped checks are not passes
-  const merge = prState(p) === "merged" ? ["ok", "Merged"] : m === "DIRTY" ? ["bad", "Conflicts"] : m === "BEHIND" ? ["warn", "Behind its base"] : m === "BLOCKED" ? ["warn", "Blocked"] : m === "CLEAN" || m === "UNSTABLE" || m === "HAS_HOOKS" ? ["ok", "Ready"] : ["", "Unknown"];
-  const ciUnknown = productCiUnknown([p]);
-  const ci = ciUnknown ? ["", "Unknown"] : !ch.length ? ["", "No checks"] : bad ? ["bad", `${bad} of ${ch.length} failing`] : wait ? ["warn", `${wait} of ${ch.length} running`]
+  const br = !!globalThis.isBr?.(p), nr = br && (globalThis.brCell?.(p) || !globalThis.brReviewed && ["bad", "Not reviewed yet"]), merge = br ? ["local", "Local"] : prState(p) === "merged" ? ["ok", "Merged"] : m === "DIRTY" ? ["bad", "Conflicts"] : m === "BEHIND" ? ["warn", "Behind its base"] : m === "BLOCKED" ? ["warn", "Blocked"] : m === "CLEAN" || m === "UNSTABLE" || m === "HAS_HOOKS" ? ["ok", "Ready"] : ["", "Unknown"];
+  const ciUnknown = !br && productCiUnknown([p]);
+  const ci = br ? ["local", "Local"] : ciUnknown ? ["", "Unknown"] : !ch.length ? ["", "No checks"] : bad ? ["bad", `${bad} of ${ch.length} failing`] : wait ? ["warn", `${wait} of ${ch.length} running`]
     : !passed ? ["", `${skipped} skipped`] : skipped ? ["ok", `${passed} passed, ${skipped} skipped`] : ["ok", `${passed}/${ch.length} passed`];
-  return { merge, ci, ciUnknown, qualityUnknown:productEvidenceUnknown([p]), open, bad, wait, passed, checks: ch.length, add: p.add || 0, del: p.del || 0 };
+  return { br, nr, merge, ci, ciUnknown, qualityUnknown:productEvidenceUnknown([p]), open, bad, wait, passed, checks: ch.length, add: p.add || 0, del: p.del || 0 };
 }
-const pkDot = ([tone, t]) => `<span class="pkd${tone ? " " + tone : ""}">${esc(t)}</span>`;
+const pkDot = ([tone, t]) => tone === "local" && globalThis.brChip?.() || `<span class="pkd${tone ? " " + tone : ""}">${esc(t)}</span>`;
 const pkNum = (a, d) => `<span class="pkln" title="${a.toLocaleString()} added, ${d.toLocaleString()} removed"><svg class="pkt-hi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v14"/><path d="M5 10h14"/><path d="M5 21h14"/></svg>${(a + d).toLocaleString()}</span>`;   // the ± of the Lines header
 function pkTable(groups) {   // a repo per row, opening to a row per PR in merge order
   const ic = (d) => `<svg class="pkt-hi" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`, th = (i, t, cls = "") => `<th${cls ? ` class="${cls}"` : ""}><span>${ic(i)}${t}</span></th>`;   // the first and last columns carry an icon
-  const head = `<thead><tr>${th('<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><path d="M6 9v12"/>', "Pull requests")}<th>Merge</th><th>Open findings</th><th>CI</th>${th('<path d="M12 3v14"/><path d="M5 10h14"/><path d="M5 21h14"/>', "Lines")}</tr></thead>`;
+  const head = `<thead><tr>${th('<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><path d="M6 9v12"/>', groups.every((g) => g.ps.every((p) => p.kind === "branch")) ? "Branches" : "Pull requests")}<th>Merge</th><th>Open findings</th><th>CI</th>${th('<path d="M12 3v14"/><path d="M5 10h14"/><path d="M5 21h14"/>', "Lines")}</tr></thead>`;
   const body = groups.map((g) => { const cs = g.ps.map(pkCells), key = "pkt:" + g.repo, open = !!S.open[key];
     const conf = cs.filter((c) => c.merge[1] === "Conflicts").length, ready = cs.filter((c) => c.merge[0] === "ok").length;
     const fail = cs.filter((c) => c.bad).length, run = cs.filter((c) => c.wait).length, found = cs.reduce((a, c) => a + c.open, 0), [a, d] = pkgLines(g.ps);
-    const merge = conf ? ["bad", `${conf} conflict${conf === 1 ? "" : "s"}`] : ready === cs.length ? ["ok", "All ready"] : ["warn", `${ready} of ${cs.length} ready`];
+    const merge = cs.every((c) => c.br) ? ["local", "Local"] : conf ? ["bad", `${conf} conflict${conf === 1 ? "" : "s"}`] : ready === cs.length ? ["ok", "All ready"] : ["warn", `${ready} of ${cs.length} ready`];
     const okN = cs.filter((c) => c.ci[0] === "ok").length;
-    const ci = cs.some((c) => c.ciUnknown) ? ["", "Unknown"] : fail ? ["bad", `${fail} failing`] : run ? ["warn", `${run} running`] : okN === cs.length ? ["ok", "Passed"] : okN ? ["", `${okN} of ${cs.length} passed`] : ["", cs.every((c) => !c.checks) ? "No checks" : "No passing checks"];   // skipped-only or missing checks are not passes
-    const sub = [pl(g.ps.length, "PR"), g.stacks ? pl(g.stacks, "stack") : ""].filter(Boolean).join(" · ");
-    const repoRow = `<tr class="pkt-r" data-pktog="${esc(key)}" aria-expanded="${open}" tabindex="0"><td><div class="pkt-n"><span class="pkt-cv" aria-hidden="true"></span>${g.href ? `<a class="pkgh" href="${esc(g.href)}" target="_blank" rel="noopener" title="Open ${esc(g.repo)} on GitHub" aria-label="Open ${esc(g.repo)} on GitHub">${GHICON}</a>` : `<span class="pkgh">${GHICON}</span>`}<span><b>${esc(g.repo)}</b><em>${esc(sub)}</em></span></div></td>
-      <td>${pkDot(merge)}</td><td>${found ? pkDot(["warn", String(found)]) : cs.some((c) => c.qualityUnknown) ? pkDot(['','Unknown']) : '<span class="pkd">None</span>'}</td><td>${pkDot(ci)}</td><td>${pkNum(a, d)}</td></tr>`;
+    const ci = cs.every((c) => c.br) ? ["local", "Local"] : cs.some((c) => c.ciUnknown) ? ["", "Unknown"] : fail ? ["bad", `${fail} failing`] : run ? ["warn", `${run} running`] : okN === cs.length ? ["ok", "Passed"] : okN ? ["", `${okN} of ${cs.length} passed`] : ["", cs.every((c) => !c.checks) ? "No checks" : "No passing checks"];   // skipped-only or missing checks are not passes
+    const sub = [globalThis.scopeCount?.(g.ps) || pl(g.ps.length, "PR"), g.stacks ? pl(g.stacks, "stack") : ""].filter(Boolean).join(" · ");
+    const repoRow = `<tr class="pkt-r" data-pktog="${esc(key)}" aria-expanded="${open}" tabindex="0"><td><div class="pkt-n"><span class="pkt-cv" aria-hidden="true"></span>${g.href ? `<a class="pkgh" href="${esc(g.href)}" target="_blank" rel="noopener" title="Open ${esc(g.repo)} on GitHub" aria-label="Open ${esc(g.repo)} on GitHub">${GHICON}</a>` : `<span class="pkgh">${globalThis.brHost?.(g.ps) || GHICON}</span>`}<span><b>${esc(g.repo)}</b><em>${esc(sub)}</em></span></div></td>
+      <td>${pkDot(merge)}</td><td>${found ? pkDot(["warn", String(found)]) : cs.some((c) => c.nr) ? pkDot(pkNr(cs)) : cs.some((c) => c.qualityUnknown) ? pkDot(['','Unknown']) : '<span class="pkd">None</span>'}</td><td>${pkDot(ci)}</td><td>${pkNum(a, d)}</td></tr>`;
     const kids = open ? g.rows.map(([p, how]) => { const c = pkCells(p), s = prState(p);
-      return `<tr class="pkt-c"><td><div class="pkt-n"><span class="pkt-ar" aria-hidden="true">↳</span><span class="pkst ${s}" title="${esc(STATE_NAME[s])}"><svg viewBox="0 0 16 16" role="img" aria-label="${esc(STATE_NAME[s])}">${PRICON[s || "open"]}</svg></span>
-        <span><span class="pkt-t">${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener" title="Open on GitHub">${esc(strip(p.title))}</a>` : esc(strip(p.title))}<span class="num">#${esc(p.number)}</span></span><em>${[how, p.author].filter(Boolean).map(esc).join(" · ")}</em></span></div></td>
-        <td>${pkDot(c.merge)}</td><td>${c.open ? pkDot(["warn", String(c.open)]) : c.qualityUnknown ? pkDot(['','Unknown']) : '<span class="pkd">None</span>'}</td><td>${pkDot(c.ci)}</td><td>${pkNum(c.add, c.del)}</td></tr>`; }).join("") : "";
+      return `<tr class="pkt-c"><td><div class="pkt-n"><span class="pkt-ar" aria-hidden="true">↳</span><span class="pkst ${s}" title="${esc(c.br ? "Local branch" : STATE_NAME[s])}">${c.br && globalThis.brIcon?.() || `<svg viewBox="0 0 16 16" role="img" aria-label="${esc(STATE_NAME[s])}">${PRICON[s || "open"]}</svg>`}</span>
+        <span><span class="pkt-t">${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener" title="Open on GitHub">${esc(strip(p.title))}</a>` : esc(strip(p.title))}${p.number == null && strip(p.title) === p.head ? "" : `<span class="num">${esc(p.number != null ? "#" + p.number : p.head)}</span>`}</span><em>${[how, p.author].filter(Boolean).map(esc).join(" · ")}</em></span></div></td>
+        <td>${pkDot(c.merge)}</td><td>${c.nr ? pkDot(c.nr) : c.open ? pkDot(["warn", String(c.open)]) : c.qualityUnknown ? pkDot(['','Unknown']) : '<span class="pkd">None</span>'}</td><td>${pkDot(c.ci)}</td><td>${pkNum(c.add, c.del)}</td></tr>`; }).join("") : "";
     return `<tbody>${repoRow}${kids}</tbody>`; }).join("");
   return `<div class="tscroll pkt-w"><table class="pkt-tab">${head}${body}</table></div>`;
 }
@@ -1190,11 +1197,11 @@ function bPrs(asTable = false) {   // Package contents as cards, or (the Package
   const seen = new Set();
   const walk = (k, d, out) => { if (seen.has(k)) return out; seen.add(k); out.push([k, d]); (kids[k] || []).sort((x, y) => at(x) - at(y)).forEach((c) => walk(c, d + 1, out)); return out; };
   const lanes = [...new Set((C.stacks || []).map((st) => st[0]))].filter((r) => !parent[r] && at(r) !== -1).sort((x, y) => at(x) - at(y)).map((r) => walk(r, 1, [])).filter((l) => l.length > 1);
-  const card = (p, step) => { const s = prState(p);
-    return `<li class="pkpr"><span class="pkst ${s}" title="${esc(STATE_NAME[s])}"><svg viewBox="0 0 16 16" role="img" aria-label="${esc(STATE_NAME[s])}">${PRICON[s || "open"]}</svg></span>
-      <div class="pkm"><div class="pkt">${p.url ? `<a class="pkn-t" href="${esc(p.url)}" target="_blank" rel="noopener" title="Open on GitHub">${esc(strip(p.title))}</a>` : `<span class="pkn-t">${esc(strip(p.title))}</span>`}<span class="num">#${esc(p.number)}</span></div>
+  const card = (p, step) => { const s = prState(p), br = !!globalThis.isBr?.(p);   // a local branch: its icon and review state, no PR state or CI
+    return `<li class="pkpr"><span class="pkst ${s}" title="${esc(br ? "Local branch" : STATE_NAME[s])}">${br && globalThis.brIcon?.() || `<svg viewBox="0 0 16 16" role="img" aria-label="${esc(STATE_NAME[s])}">${PRICON[s || "open"]}</svg>`}</span>
+      <div class="pkm"><div class="pkt">${p.url ? `<a class="pkn-t" href="${esc(p.url)}" target="_blank" rel="noopener" title="Open on GitHub">${esc(strip(p.title))}</a>` : `<span class="pkn-t">${esc(strip(p.title))}</span>`}${p.number == null && strip(p.title) === p.head ? "" : `<span class="num">${esc(p.number != null ? "#" + p.number : p.head)}</span>`}</div>
       <div class="pkb">${step ? `<span class="on">${step === 1 ? "Merges first" : `Stacked on ${esc(shortPr(parent[p.key]))}`}</span> · ` : ""}<code>${esc(p.head || "")}</code> → <code>${esc(p.base || "")}</code>${p.author ? ` · ${esc(p.author)}` : ""}</div>
-      <div class="pkc">${linesChip(p.add, p.del, "pchip")}${prChips(p)}</div></div></li>`; };
+      <div class="pkc">${linesChip(p.add, p.del, "pchip")}${br && globalThis.brChips?.(p) || prChips(p)}</div></div></li>`; };
   const repos = [...new Set(prs().map((p) => p.repo))], keep = (k) => prs().some((p) => p.key === k);   // the PR filter narrows the repos, PRs and stacks shown
   const rel = (C.related || []).filter((r) => r && r.key);   // sister PRs the session doesn't hold: by ticket, or named in a description
   const relHtml = rel.length ? `<div class="pkrel"><p class="bkick">Related work elsewhere <span class="muted">· not in this review</span></p><ul>${rel.map((r) => `<li>${r.url && /^https:\/\/github\.com\//.test(r.url) ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.key)}</a>` : `<b>${esc(r.key)}</b>`}${r.title ? ` ${esc(strip(r.title))}` : ""}${r.draft ? ' <span class="tk decision">draft</span>' : ""}${r.state && r.state !== "open" ? ` <span class="muted">· ${esc(r.state)}</span>` : ""} <span class="muted">· ${esc(r.why || "")}</span></li>`).join("")}</ul><p class="muted pkrelh">Ask your coding agent to add them, and the review reads them as one package.</p></div>` : "";
@@ -1208,7 +1215,7 @@ function bPrs(asTable = false) {   // Package contents as cards, or (the Package
     const stacks = mine.map((l) => `<ol class="pklane stack"><li class="pkl"><b>Stack</b><span>merge in this order</span></li>${l.map(([k, d]) => card(C.prs[at(k)], d)).join("")}</ol>`).join("");
     const rest = lone.length ? `<ol class="pklane">${mine.length ? `<li class="pkl"><b>Independent</b><span>any order</span></li>` : ""}${lone.map((p) => card(p)).join("")}</ol>` : "";
     return `<section class="pkrepo"><div class="pkrh">${(() => { const u = (ps.find((p) => p.url) || {}).url; const href = u ? u.replace(/\/pull\/\d+.*$/, "") : "";   // the repo links to GitHub from its own icon
-      return href ? `<a class="pkgh" href="${esc(href)}" target="_blank" rel="noopener" aria-label="Open ${esc(repo)} on GitHub" title="Open ${esc(repo)} on GitHub">${GHICON}</a>` : `<span class="pkgh">${GHICON}</span>`; })()}<b>${esc(repo)}</b><span class="muted">${pl(ps.length, "PR")}</span>${linesChip(...pkgLines(ps), "pchip")}</div><div class="pkbody">${stacks}${rest}</div></section>`; }).join("")}${relHtml}</div>`;
+      return href ? `<a class="pkgh" href="${esc(href)}" target="_blank" rel="noopener" aria-label="Open ${esc(repo)} on GitHub" title="Open ${esc(repo)} on GitHub">${GHICON}</a>` : `<span class="pkgh">${globalThis.brHost?.(ps) || GHICON}</span>`; })()}<b>${esc(repo)}</b><span class="muted">${pl(ps.length, "PR")}</span>${linesChip(...pkgLines(ps), "pchip")}</div><div class="pkbody">${stacks}${rest}</div></section>`; }).join("")}${relHtml}</div>`;
 }
 /* ---------- header actions: refresh (the review's time and commits on hover), then settings with the Review template picker ---------- */
 const HICON = {
@@ -1223,8 +1230,9 @@ const prFilterOk = () => C.prs.length > 1 && !curBlocks().includes("review");   
 const FWD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
 const prCount = () => { const n = prs().length; return S.pr === "all" ? "" : `${n} of ${C.prs.length} PR${C.prs.length === 1 ? "" : "s"}`; };
 const wpkMeta = (s) => {   // the package in counts: PRs, repos and stacks, no names
-  const repos = s.repos ?? new Set(s.prs.map((k) => String(k).split("#")[0])).size;
-  return [pl1(s.prs.length, "PR"), pl1(repos, "repo"), pl1(s.stacks || 0, "stack")].join(" · ");
+  const repos = s.repos ?? new Set(s.prs.map((k) => String(k).split(/[#@]/)[0])).size;
+  const b = s.branches || 0, n = s.prs.length - b;   // branches counted apart ("1 PR · 1 local branch")
+  return [(n || !b) && pl1(n, "PR"), b && `${b} local branch${b === 1 ? "" : "es"}`, pl1(repos, "repo"), pl1(s.stacks || 0, "stack")].filter(Boolean).join(" · ");
 };
 function wpkMenu() {   // hovering the current package flies out its PR filter
   const local = WPKS.length === 1 && WPKS[0].local;
@@ -1322,7 +1330,7 @@ function agoText(iso) {   // "just now", "5 min ago", "3 h ago", "2 days ago"
   return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : pl(Math.round(m / 1440), "day") + " ago";
 }
 function freshHtml() {   // the side nav's foot: how long ago the review's data was read, then More and Settings
-  return `<span class="hago snav-ago">${C.reviewed_at ? esc(agoText(C.reviewed_at)) : ""}</span><button type="button" class="snav-fd snav-more" data-nvmore aria-haspopup="menu" aria-expanded="false" aria-label="More" title="More"><svg class="sico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button><button type="button" class="snav-fd snav-set" data-settings-open aria-haspopup="dialog" aria-label="Settings" title="Settings">${MICON.gear}</button>`;
+  return `<span class="hago snav-ago">${C.reviewed_at ? "Refreshed " + esc(agoText(C.reviewed_at)) : ""}</span><button type="button" class="snav-fd snav-more" data-nvmore aria-haspopup="menu" aria-expanded="false" aria-label="More" title="More"><svg class="sico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button><button type="button" class="snav-fd snav-set" data-settings-open aria-haspopup="dialog" aria-label="Settings" title="Settings">${MICON.gear}</button>`;
 }
 function refreshHtml() {   // the header's primary button: refresh the review; its details (fetch time, the data folder, server, commits, evidence, access) on hover
   const moved = C.prs.some((p) => (LIVE[p.key] || {}).moved), live = KIT.served && !C.demo;
@@ -1330,7 +1338,7 @@ function refreshHtml() {   // the header's primary button: refresh the review; i
 }
 const folderBtn = () => KIT.served ? `<button type="button" class="ft-fold" data-reveal aria-label="${/Mac/.test(navigator.platform) ? "Open the data folder in Finder" : "Open the data folder"}" title="${/Mac/.test(navigator.platform) ? "Open in Finder" : "Open the data folder"}: this review's session folder (sessions/${esc(KIT.host.session || "")})">${MICON.folder}</button>` : "";   // in the refresh details, beside when the data was fetched
 const drawHead = () => { $("#cknav").innerHTML = headActions(); $("#snavfoot").innerHTML = freshHtml(); };   // the header's buttons and the nav's refresh, drawn together
-setInterval(() => { const h = document.querySelector(".hago"); if (h && C.reviewed_at) h.textContent = agoText(C.reviewed_at); }, 60000);   // the label keeps up as time passes
+setInterval(() => { const h = document.querySelector(".hago"); if (h && C.reviewed_at) h.textContent = "Refreshed " + agoText(C.reviewed_at); }, 60000);   // the label keeps up as time passes
 function freshTip() {   // when the data was read and whether the server answers, then the PR commits (in a dialog) and the evidence limits
   const at = C.reviewed_at ? new Date(C.reviewed_at) : null, when = at && !isNaN(at) ? at.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
   const act = C.demo ? "The demo is fixed; there's nothing to re-read." : KIT.served ? ""
@@ -1352,8 +1360,6 @@ async function srvPing() {   // every 15 s: is the local server still answering?
   finally { clearTimeout(t); srvPaint(); }
 }
 if (KIT.served && !C.demo) { srvPing(); setInterval(srvPing, 15000); setInterval(srvPaint, 5000); }   // the "ago" keeps up between pings
-const LAYOUT1 = { cockpit: "Agent Session Review", focus: "Focus", risk: "Briefing", package: "Work Package", guided: "Guided", behavior: "Behavior", console: "Console", onepage: "One-page", decisions: "Decisions" };   // short layout labels
-const oneWord = (s) => LAYOUT1[s.id] || String(s.name || "").split(" ")[0];
 const MICON = {
   gear: '<svg class="sico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>',
   layout: '<svg class="sico" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>',
@@ -1368,9 +1374,9 @@ function keysHtml() {   // the keys for the part of the page being read; clickin
       : `<button class="kd-row" ${a ? `data-kd="${a}"` : "disabled"}><span class="kd-k"><kbd>${esc(k)}</kbd></span><span>${esc(t)}</span></button>`; }).join("")}</div>`;
 }
 function settingsHtml() {   // the Settings modal: its tabs down the left, like a small side menu; the open one on the right
-  const tabs = [["general", "General", MICON.gear], KIT.served && ["packages", "File paths", MICON.folder], ["style", "Review style", MICON.layout], ["keys", "Shortcuts", MICON.keys]].filter(Boolean);
+  const tabs = [["general", "General", MICON.gear], KIT.served && ["packages", "File paths", MICON.folder], ["keys", "Shortcuts", MICON.keys]].filter(Boolean);
   if (!tabs.some((t) => t[0] === SETTAB)) SETTAB = "general";
-  const body = SETTAB === "keys" ? keysHtml() : SETTAB === "style" ? stylesTab()
+  const body = SETTAB === "keys" ? keysHtml()
     : SETTAB === "packages" ? `<p class="smod-k">File paths</p><div class="smod-r smod-src"><span><b>Work package folder</b><em>The Workpackage menu lists the packages in this folder, and new reviews are collected into it</em></span>
         <form class="src-f" data-src-form><input class="src-in" name="path" spellcheck="false" autocomplete="off" placeholder="Loading…" aria-label="Work package folder"><button class="btn pri sm" type="submit">Save</button><button class="wz-ic src-rv" type="button" data-reveal="sessions" aria-label="Show the work package folder in Finder" title="Show in Finder">${MICON.folder}</button></form>
         <p class="src-m" aria-live="polite"></p></div>`
@@ -1406,25 +1412,9 @@ function setOpen(on) {
   if (on) { const vm = document.querySelector(".vw-m"), vb = document.querySelector("[data-vw]"); if (vm) vm.hidden = true; if (vb) vb.setAttribute("aria-expanded", "false"); m.innerHTML = settingsHtml(); m.hidden = false; (m.querySelector(".smod-t[aria-selected=true]") || m).focus(); if (SETTAB === "packages") srcLoad(); } else m.hidden = true;
 }
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.querySelector(".smod:not([hidden])")) { e.stopPropagation(); setOpen(false); } }, true);
-function stylesTab() {   // Settings › Review style: every style and saved layout, one row each with what it is
-  const H = KIT.host, here = H.style === "focus", own = here && RECIPE !== FOCUS ? RECIPE : null;
-  const fUrl = (H.styles.find((s) => s.id === "focus" && s.url && !s.needs) || {}).url;
-  const opt = (tag, attrs, name, on, what, later) => `<${tag} class="hopt vw-r smod-r sty-r${on ? " on" : ""}${later ? " later" : ""}" role="radio" aria-checked="${on}"${attrs}><i class="hrad" aria-hidden="true"></i><span><b>${esc(name)}</b>${what ? `<em title="${esc(what)}">${esc(what)}</em>` : ""}</span>${later ? "<em class=\"sty-ask\">Copy for Claude</em>" : ""}</${tag}>`;
-  const items = H.styles.slice().sort((a, b) => (b.id === "package") - (a.id === "package")).map((s) => s.id === H.style && !own ? opt("div", "", s.name, true, s.what)
-    : s.id === "focus" && here ? opt("button", ` data-ck-recipe="focus"`, s.name, false, s.what)
-    : s.id === H.style || (s.url && !s.needs) ? opt("a", ` href="${esc(s.url)}"`, s.name, false, s.what)
-    : s.ask ? opt("button", ` data-ck-ask="${esc(s.ask)}"`, s.name, false, "Claude Code makes this layout first: copy the request and paste it there", true) : "").join("");
-  const mine = KIT.recipes().map((r) => own && own.id === r.id ? opt("div", "", r.name, true, r.about)
-    : here ? opt("button", ` data-ck-recipe="${esc(r.id)}"`, r.name, false, r.about)
-    : fUrl ? opt("a", ` href="${esc(fUrl)}#style-${esc(r.id)}"`, r.name, false, r.about) : "").join("");
-  const create = here ? `<button class="ck-create" data-ck="create">＋ Create your own</button>` : fUrl ? `<a class="ck-create" href="${esc(fUrl)}#create">＋ Create your own</a>` : "";
-  return `<p class="smod-k">Review styles</p><div class="sty-l" role="radiogroup" aria-label="Review styles">${items}</div>`
-    + (mine || create ? `<p class="smod-k smod-k2">Your styles</p><div class="sty-l" role="radiogroup" aria-label="Your styles">${mine}</div>${create}` : "");
-}
 document.addEventListener("click", (e) => {
   const so = e.target.closest && e.target.closest("[data-settings-open]"); if (so) return setOpen(true);   // the gear opens Settings straight away
   const st = e.target.closest && e.target.closest("[data-settab]"); if (st) { SETTAB = st.dataset.settab; const m = document.querySelector(".smod"); m.innerHTML = settingsHtml(); m.querySelector(`[data-settab="${SETTAB}"]`).focus(); if (SETTAB === "packages") srcLoad(); return; }
-  if (e.target.closest && e.target.closest('.smod [data-ck-recipe], .smod [data-ck="create"]')) return setOpen(false);   // a style picked here: the page re-lays out behind
   const sk = e.target.closest && e.target.closest(".smod [data-kd]"); if (sk) { setOpen(false); return dockGo(sk.dataset.kd); }   // a shortcut clicked does it
   const wd = e.target.closest && e.target.closest("[data-wide]");
   if (wd) { WIDE = !WIDE; viewSet("wide", WIDE); wd.setAttribute("aria-checked", String(WIDE)); document.body.classList.toggle("wide", WIDE); return keepScroll(() => {}); }
@@ -1456,7 +1446,7 @@ function viewMenu() {   // Page view: how a page's widgets open, one mode at a t
   const opt = (k) => `<button class="hopt${VMODE === k ? " on" : ""}" role="menuitemradio" aria-checked="${VMODE === k}" data-vmode="${k}" title="${esc(VMDESC[k][1])}"><i class="hrad" aria-hidden="true"></i><b>${VMDESC[k][0]}</b></button>`;
   return `<p class="vw-h">Page view preferences</p><div class="hlay vw-lay"><button class="hsrow" data-hsub aria-haspopup="menu" aria-expanded="false"><span>Widgets open</span><b class="vw-cur">${VMDESC[VMODE][0]}</b><i class="hchev" aria-hidden="true">›</i></button><div class="hsub" role="menu" aria-label="How widgets open">${VMODES.map(opt).join("")}</div></div>`   // the mode as a sub-menu
     + `<div class="vw-sep"></div><button class="hsrow htg vw-r" role="menuitemcheckbox" aria-checked="${WIDE}" data-wide><span><b>Wide widgets</b><em>Widgets use more of the window's width</em></span><i class="hsw" aria-hidden="true"></i></button>`
-    + `<button class="hsrow htg vw-r" role="menuitemcheckbox" aria-checked="${FIT}" data-fit><span><b>Fit height to content</b><em>An open widget grows to show all of its content instead of scrolling inside its own box</em></span><i class="hsw" aria-hidden="true"></i></button>`;
+    + `<button class="hsrow htg vw-r" role="menuitemcheckbox" aria-checked="${FIT}" data-fit><span><b>Fit height to content</b><em>An open widget grows to show all of its content instead of scrolling inside its own box</em></span><i class="hsw" aria-hidden="true"></i></button>` + wdPrefRow();
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest && e.target.closest("[data-vw]"), m = document.querySelector(".vw-m");
@@ -1809,7 +1799,7 @@ function scopeStatus(it, keys) {
 const MARK = { done: "●", partial: "◐", missing: "○" };
 function scopeHtml(b, bare) {
   const keys = scopeKeys(b);
-  return `${bare ? "" : `<h3>${md(b.title)}</h3>`}<p class="ld">${md(b.lede || "")}</p><div class="tw"><table class="scope"><thead><tr><th>${esc(b.item_label || "Requirement")}</th>${keys.map((k) => `<th class="c" title="${esc(k)}">${C.prs.some((p) => p.key === k) ? `<button class="chip" data-pr="${esc(k)}">#${esc(k.split("#")[1])}</button>` : "#" + esc(k.split("#")[1])}</th>`).join("")}<th>Status</th></tr></thead><tbody>${(b.items || []).map((it) => { const st = scopeStatus(it, keys);
+  return `${bare ? "" : `<h3>${md(b.title)}</h3>`}<p class="ld">${md(b.lede || "")}</p><div class="tw"><table class="scope"><thead><tr><th>${esc(b.item_label || "Requirement")}</th>${keys.map((k) => `<th class="c" title="${esc(k)}">${C.prs.some((p) => p.key === k) ? `<button class="chip" data-pr="${esc(k)}">${esc(shortPr(k))}</button>` : esc(shortPr(k))}</th>`).join("")}<th>Status</th></tr></thead><tbody>${(b.items || []).map((it) => { const st = scopeStatus(it, keys);
     return `<tr><td>${md(it.text)}${it.source ? ` <span class="muted" style="font-size:12.5px">· ${esc(it.source)}</span>` : ""}</td>${keys.map((k) => { const v = (it.by || {})[k]; return `<td class="c ${MARK[v] ? "m " : ""}${esc(v || "")}" title="${esc(v ? `${shortPr(k)}: ${v}` : "")}">${MARK[v] || esc(v || "")}</td>`; }).join("")}<td><span class="tk ${st === "done" ? "good" : st === "missing" ? "risk" : "gap"}">${esc(st)}</span></td></tr>`; }).join("")}</tbody></table></div>`;
 }
 function scopeLine(b) {   // the overview's one line: how the set stands against the spec, and what isn't there
@@ -2061,14 +2051,14 @@ const BLOCKS = {   // kept in step with BLOCKS in cockpit/recipes.py
   bhv: { label: "Primary behaviors", what: "Plain answers to a newcomer's first questions about the change", render: () => behOn() && (FLOW.answers || []).length ? behBody(`<ol class="bdecs">${FLOW.answers.map((a) => `<li><b>${md(a.q)}</b><p>${md(a.a)}</p></li>`).join("")}</ol>`) : "",
     sub: () => behOn() && (FLOW.answers || []).length ? chip(`${FLOW.answers.length} behavior${FLOW.answers.length === 1 ? "" : "s"}`) : "" },
   bdif: { label: "What's different", what: "How this path differs from the usual one, aspect by aspect", render: () => behBody(behPart("dif")?.body), sub: () => behSub("dif") },
-  bdec: { label: "Key decisions", what: "The design decisions behind the change, and what each was chosen over", render: () => behBody(behPart("dec")?.body), sub: () => behSub("dec") },
+  bdec: { label: "Key decisions", what: "The design decisions behind the change, and what each was chosen over", render: bHumanDec, sub: () => behSub("dec") },
   bcon: { label: "Contract changes", what: "The contracts the change alters, and which callers each one reaches", render: () => behBody(behPart("con")?.body), sub: () => behSub("con") },
   bhop: { label: "Hop by hop", what: "One request followed across systems: what each hop carries, returns and does on failure", render: () => { const x = behPart("hop"); return x && x.body ? behBody(`<p class="bhop-t">${x.title}</p>${x.body}`) : ""; }, sub: () => behSub("hop") },
   bwhy: { label: "Why it's being built", what: "The problem the change solves, with its sources", render: () => behOn() ? behBody(behWhy()) : "" },
   flow: { label: "Flow", what: "How it works: plain answers, then one request followed hop by hop with what each hop carries", render: bFlow },
   plan: { label: "Code map", what: "The reading-plan bar, with Map · Tree", render: bPlan, sub: () => `${C.prs.reduce((a, p) => a + ((p.attention.summary || {}).total || 0), 0).toLocaleString()} changed lines` },
   risk: { label: "Merge Risk", what: "One level from each failure scenario's blast radius, potential damage and complexity through two tables: what would go wrong, the deciding scenario, how it was decided, review effort and the auto-approval preview; then Quality and plan alignment", render: bRisk, sub: () => (RK && RK.scenarios.length ? rchip(RK.level) : ""), act: () => (RK && RK.scenarios.length ? riskHelp() : "") },
-  rsum: { label: "Risk assessment", what: "Merge Risk's level, what would go wrong, and a chart of each factor's highest level", render: bRiskSum, sub: () => (rOn() ? rchip(RK.level) : "") },
+  rsum: { label: "Risk assessment", what: "Merge Risk's level, what would go wrong, and a chart of each factor's highest level", render: bRiskSum, sub: () => (rOn() ? rchip(RK.level) : "") + (typeof wdSrcChips === "function" ? wdSrcChips("rsum") : "") },
   rtext: { label: "Risk summary", what: "What would go wrong, in a sentence, and why Merge Risk is at its level", render: bRiskText },
   rblast: { label: "Blast radius", what: "How far a fault can reach, scenario by scenario, with the evidence", render: () => bRiskAxis("rblast"), sub: () => (rOn() ? rchip(RK.picture.radius) : "") },
   rcplx: { label: "Complexity", what: "How hard each scenario is to get right, with the evidence", render: () => bRiskAxis("rcplx"), sub: () => (rOn() ? rchip(RK.picture.complexity) : "") },
@@ -2086,11 +2076,11 @@ const BLOCKS = {   // kept in step with BLOCKS in cockpit/recipes.py
       return [`${n} contract${n === 1 ? "" : "s"}`, k.missing && `${k.missing} missing`, k.mismatches && `${k.mismatches} mismatch${k.mismatches === 1 ? "" : "es"}`, k.collisions && `${k.collisions} colliding`, k.one_way && `${k.one_way} one-way`].filter(Boolean).join(" · "); } },
   other: { label: "Other work", what: "Other work on the same code", render: () => otherWorkHtml(), sub: () => (OW.length ? owHead() : "") },
   verdict: { label: "Verdict", what: "The bottom line: whether the package is ready to merge, and what still blocks it", render: bVerdict,
-    sub: () => { const at = C.live_at || C.reviewed_at; return at ? `<span class="chip pkn" title="${esc(new Date(at).toLocaleString())}">As of ${esc(agoText(at))}</span>` : ""; } },   // when its data was read, in the title bar
+    sub: () => { const at = C.live_at || C.reviewed_at; return (globalThis.brHead?.() || "") + (at ? `<span class="chip pkn" title="${esc(new Date(at).toLocaleString())}">As of ${esc(agoText(at))}</span>` : ""); } },   // when its data was read, in the title bar
   decisions: { label: "Agent decisions", what: "Each behavior or technical decision the code makes, set against its human instruction: accept it or ask for a correction", render: bDecisions, sub: decSub },
   issues: { label: "Quality & Issue findings", what: "What the reviewers, scanners and CI found and how it was tested, then how the code kept to the plan", render: bIssues, sub: issuesSub },
   prs: { label: "Package contents", what: "Each PR by repo: its state, issues and size, and how the PRs stack", render: () => bPrs(), sub: () => pkgSub() },
-  prstable: { label: "Package table", what: "The package as a table: a row per repo that opens to a row per PR, with merge, findings, CI and lines", render: () => bPrs(true), sub: () => pkgSub() },
+  prstable: { label: "Package table", what: "The package as a table: a row per repo that opens to a row per PR, with merge, findings, CI and lines", render: () => bPrs(true), sub: () => (globalThis.brHead?.() || "") + pkgSub() },
   stories: { label: "Stories", what: "The journey and who it's for", render: () => vStories(), secs: sStories },
   arch: { label: "Architecture", what: "The lenses and diagrams", render: () => vArch(), mermaid: true, secs: sArch },
   changes: { label: "Changes", what: "The behavior diff, file by file", render: () => vChanges(), prsel: true, secs: sChanges },
@@ -2214,7 +2204,7 @@ function wfullDraw() {
   const B = BLOCKS[WFULL], fresh = !m, body = m && m.querySelector(".wfm-b"), top = body && m.dataset.w === WFULL ? body.scrollTop : 0;   // a new widget starts at its top
   const seq = wseq(), done = WFULL === WDONE;
   if (!m) { m = document.createElement("div"); m.id = "wfm"; m.className = "lmod"; document.body.appendChild(m); }
-  m.innerHTML = `<div class="lmod-c wfm-c" role="dialog" aria-modal="true" aria-label="Reader">${rdHead(true)}<div class="wfm-b sbody">${done ? wdoneHtml(seq) : rdTitle(WFULL, WFPAGE) + widgetHtml(WFULL)}</div>${rdFoot(true)}</div>`;   // Reader in Stepper: the header steps, the body holds the widget with its title
+  m.innerHTML = `<div class="lmod-c wfm-c" role="dialog" aria-modal="true" aria-label="Reader">${rdHead(true)}<div class="wfm-b sbody">${done ? wdoneHtml(seq) : rdTitle(WFULL, WFPAGE) + wBody(WFULL)}</div>${rdFoot(true)}</div>`;   // Reader in Stepper: the header steps, the body holds the widget with its title
   if (B && B.after) B.after(m);   // a widget's own setup (Finding review fills its frames here), in this dialog
   if (m.dataset.w === "system" && WFULL !== "system" && BLOCKS.system) BLOCKS.system.after();   // stepping off System hands the map back to the page's copy
   m.querySelector(".wfm-b").scrollTop = top; m.dataset.w = WFULL; if (fresh) m.querySelector("[data-wfm-close]").focus();
@@ -2222,7 +2212,7 @@ function wfullDraw() {
 const WDONE = "_done";   // full screen's last step, after every widget
 const wdoneHtml = (seq) => `<div class="wfm-done"><span class="wfm-done-i">${svg('<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>')}</span><h3>All done</h3><p class="muted">You've been through all ${seq.length} widgets in this review, page by page.</p>
   <div class="wfm-done-a"><button type="button" class="btn" data-wfstart>Start again</button><button type="button" class="btn" data-wfm-close>Close</button></div></div>`;
-const wseq = () => LAYOUT.pages.flatMap((p) => p.widgets.filter((w) => BLOCKS[w]).map((w) => [w, p.id]));   // every widget on every page, top to bottom: a widget on two pages counts twice
+const wseq = () => LAYOUT.pages.flatMap((p) => p.widgets.filter((w) => BLOCKS[w] && wdShown(w)).map((w) => [w, p.id]));   // every widget on every page, top to bottom: a widget on two pages counts twice
 let WFPAGE = null;   // the page of the open full-screen widget, so a widget on two pages keeps its place
 const wpos = (seq) => { const i = seq.findIndex(([w, p]) => w === WFULL && p === WFPAGE); return i >= 0 ? i : seq.findIndex(([w]) => w === WFULL); };
 function wfStep(dir) {   // full screen: the previous or next widget; past the last one, All done
@@ -2247,6 +2237,9 @@ const GLASSES = '<svg class="g24" viewBox="0 0 24 24" aria-hidden="true"><circle
 let READER = null, RDAT = 0;   // READER: "scroll" or "step" while open; RDAT: the widget in focus in Scroll, by its place in wseq()
 /*@READER@*/   // cockpit/styles.py puts app/styles/reader.js here, inside this scope
 /*@EVIDENCE@*/   // and app/styles/evidence.js here
+/*@WIDGETDATA@*/
+/*@HUMANDEC@*/
+/*@SCOPE@*/
 /*@WELCOME@*/   // and app/styles/welcome.js
 /*@NAV@*/
 const soloHtml = (s) => `<div class="rpart" id="blk-${s.id}"><div class="sec solo" role="region" aria-label="${esc(s.label)}"><div class="ssum"><span class="stile">${sico(s.icon)}</span><h2>${esc(s.label)}</h2>${s.sub ? `<span class="ssub">${s.sub}</span>` : ""}${wfullBtn(s)}</div><div class="sbody">${s.html}</div></div></div>`;   // a widget that doesn't fold: a page's only one, or every one in Always open
@@ -2395,7 +2388,8 @@ let VR = Object.assign({}, VRDEF, store.get(VRKEY, {}) || {});   // the merge th
 const vrSev = (f) => { const s = ({ critical: "high", info: "low" })[f.severity] || f.severity; return ["high", "medium", "low"].includes(s) ? s : "low"; };   // Qodo's five severities in the widget's three; none counts as Low
 const vrBlocks = (f) => VR.sev.length === 3 || VR.sev.includes(vrSev(f));   // All: every open finding, whatever its severity
 function bVerdict() {   // the bottom line: does the package meet every merge threshold, then the numbers behind it; Merge Risk has its own widget and no say here
-  const ps = prs(), fs = KIT.openFindings({ ...C, prs: ps }), P = !!C.product;
+  const br = (p) => !!globalThis.isBr?.(p), B = prs().filter(br), ps = prs().filter((p) => !br(p)), fs = KIT.openFindings({ ...C, prs: ps }), P = !!C.product;
+  if (B.length && !ps.length) return brVerdict(B);   // local branches only: Pre-PR (scope.js)
   const ciKnown = !P || !productCiUnknown(ps), rvKnown = ps.every(reviewCoverageKnown), fdKnown = !P || ps.every((p) => (p.product_evidence || {}).qodo_complete === true && !p.qodo_read_error);   // product mode: Qodo's findings read in full, else unknown   // product mode: incomplete evidence is unknown, never a pass
   const cst = (c) => String(c.state || c.conclusion || "").toUpperCase(), ci = ps.filter((p) => ciChecks(p).some((c) => CI_BAD.includes(cst(c))));
   const wt = ps.filter((p) => !ci.includes(p) && ciChecks(p).some((c) => !CI_BAD.includes(cst(c)) && !CI_OK.includes(cst(c)))), nc = ps.filter((p) => !ci.includes(p) && !wt.includes(p) && !ciChecks(p).some((c) => cst(c) === "SUCCESS"));   // still running; no passing check (skipped and neutral are not passes, as in the package table)
@@ -2411,11 +2405,12 @@ function bVerdict() {   // the bottom line: does the package meet every merge th
   if (unread.length) why.push(`${unread.length > 1 ? unread.slice(0, -1).join(", ") + " and " + unread.at(-1) : unread[0]} not checked yet`);
   const unmet = [VR.sev.length && (bf.length || !fdKnown), VR.ci && (ci.length || wt.length || !ciKnown || nc.length), VR.conflicts && (cf.length || !cfKnown), VR.review && (aw.length || !rvKnown), VC && (cm || ps.some((p) => vdN(p) == null))].filter(Boolean).length;
   const blk = [sh.length && `${pr(sh.length)} merged or closed`, dr.length && `${pr(dr.length)} still a draft`, stGap && "PR states not checked yet", unmet && `${unmet} of ${on} merge threshold${on === 1 ? "" : "s"} not met`].filter(Boolean);   // drafts and closed PRs block whatever the thresholds
+  const bn = B.length ? globalThis.brNotReady?.(B) || 0 : 0; if (bn) { why.push(`${bn} local branch${bn === 1 ? "" : "es"} not ready`); blk.push(`${bn} local branch${bn === 1 ? "" : "es"} not ready`); }   // a mixed package: its branches count
   const st = why.length ? ["no", "Not ready to merge", blk.join(" · ")] : ["ok", "Ready to merge", "Every merge threshold is met."];   // the cards below say which; the full list is on hover
   const sev = ["high", "medium", "low"].map((k) => [k, fs.filter((f) => vrSev(f) === k).length]).filter(([, n]) => n), offT = ` title="Not a merge threshold: change it in Customize › Verdict settings"`;
-  return `<div class="vd ${st[0]}"><div class="vd-st"${why.length ? ` title="${esc(why.join(" · "))}"` : ""}><svg viewBox="0 0 24 24" aria-hidden="true">${VDICON[st[0]]}</svg><div><b>${st[1]}</b><span>${esc(st[2])}</span></div></div>
+  return (B.length ? brVerdict(B) : "") + `<div class="vd ${st[0]}"><div class="vd-st"${why.length ? ` title="${esc(why.join(" · "))}"` : ""}><svg viewBox="0 0 24 24" aria-hidden="true">${VDICON[st[0]]}</svg><div><b>${st[1]}</b><span>${esc(st[2])}</span></div></div>
     <div class="vd-t${VR.sev.length ? "" : " off"}"${VR.sev.length ? "" : offT}><span class="vd-k">Open findings</span><b class="vd-n${bf.length ? " block" : " none"}">${fs.length}${vdOf(KIT.allFindings({ ...C, prs: ps }).length)}</b>
-      <span class="vd-sev">${fdKnown ? "" : `<span class="vd-s">coverage unknown</span>`}${sev.length ? sev.map(([k, n]) => `<span class="vd-s ${k}${VR.sev.length && !VR.sev.includes(k) ? " off" : ""}">${n} ${k}</span>`).join("") : `<span class="vd-s none">none open</span>`}</span></div>
+      <span class="vd-sev">${fdKnown ? "" : vdStale(ps)}${sev.length ? sev.map(([k, n]) => `<span class="vd-s ${k}${VR.sev.length && !VR.sev.includes(k) ? " off" : ""}">${n} ${k}</span>`).join("") : `<span class="vd-s none">none open</span>`}</span></div>
     ${vdPrs("PRs failing CI", ci, ciKnown, ps.length, "high", "/checks", !VR.ci, P)}
     ${vdPrs("PRs with merge conflicts", cf, cfKnown, ps.length, "high", "", !VR.conflicts)}
     ${vdPrs("PRs awaiting human review", aw, rvKnown, ps.length, "medium", "", !VR.review, P)}
@@ -2516,7 +2511,7 @@ function render() {
   const c = counts(), blocks = curBlocks();
   wpkMark();   // the PR filter (in the work package menu) narrows every widget
   const parts = EDIT ? curPage().widgets.map((w) => ({ id: "w-" + w, label: wname(w), icon: w }))
-    : blocks.map((b) => [b, (has(b) && widgetHtml(b)) || wEmpty(b)]).map(blockSec);
+    : blocks.map((b) => [b, wBody(b)]).map(blockSec);
   SECS = parts.length > 1;   // several widgets: listed in the nav as a sub-menu
   const FOLD = SECS || !OPENV();   // widgets fold by the Page view, however many the page holds
   if (!EDIT) parts.forEach((s) => { if (s.sub) return; const n = c[s.id] || 0, w = PCOUNT[s.id] || (parts.length === 1 && PCOUNT[S.tab]);   // the count lives in the widget's header, never above it
@@ -2524,8 +2519,8 @@ function render() {
   document.body.classList.toggle("tab-system", blocks.includes("system"));
   if (!blocks.includes("system") && typeof CM !== "undefined" && CM.endWalk) CM.endWalk();   // its bar sits on the page, not in the tab
   $("#tabs").innerHTML = navHtml(c, parts);
-  $("#panel").innerHTML = EDIT ? editHtml() : S.pr !== "all" && !S.pr.length ? `<p class="lempty">No PRs are selected. Pick one or more in the Workpackage menu's PR filter, or <button type="button" class="btn sm" data-pr-all>show all PRs</button>.</p>` : !blocks.length ? `<p class="lempty">This page has no widgets yet. Click <b>Edit</b> to add some.</p>` : VMODE === "tabs" ? wtabsHtml(parts) : FOLD ? `<div class="scol">${parts.map((p) => OPENV() ? soloHtml(p) : secHtml(p, SECT[S.tab], parts[0].id)).join("")}</div>`
-    : parts.map(soloHtml).join("");
+  $("#panel").innerHTML = EDIT ? editHtml() : gapHtml() + (S.pr !== "all" && !S.pr.length ? `<p class="lempty">No PRs are selected. Pick one or more in the Workpackage menu's PR filter, or <button type="button" class="btn sm" data-pr-all>show all PRs</button>.</p>` : !blocks.length ? `<p class="lempty">This page has no widgets yet. Click <b>Edit</b> to add some.</p>` : VMODE === "tabs" ? wtabsHtml(parts) : FOLD ? `<div class="scol">${parts.map((p) => OPENV() ? soloHtml(p) : secHtml(p, SECT[S.tab], parts[0].id)).join("")}</div>`
+    : parts.map(soloHtml).join(""));
   document.documentElement.style.setProperty("--hh", headH() + "px"); tocMark(); accFit(); psecFit(); caMark(); pmEyeFit(); unlinkWidgets();   // a full-screen widget follows the page's changes
   if (!EDIT) blocks.forEach((b) => BLOCKS[b] && BLOCKS[b].after && BLOCKS[b].after());   // parts may be a page's own sections now
   if (READER === "scroll") rdDraw();   // Reader's copy follows the page
@@ -2997,190 +2992,7 @@ document.addEventListener("click", (e) => { const c = e.target.closest && e.targ
   if (hit("[data-qa-clr]")) { ASK.log = []; store.set(QKEY, []); askDraw(true); }
   if (hit("[data-qa-add]")) { ASK.ctx = contextHere(); ctxMark(true); askDraw(true); } });
 document.addEventListener("input", (e) => { const t = e.target; if (t.matches && t.matches("#qask textarea")) { t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 160) + "px"; } });   // the box grows with the question
-/* ---------- the style wizard: describe it (Claude arranges) or arrange it yourself; the page behind is the preview ---------- */
-const W = { open: false, step: "start", base: "focus", draft: null, text: "", msg: "", busy: false, ask: "", req: null, ctl: null, poll: 0 };
-const EXAMPLES = ["Only what could block the merge", "For a PM: why and what, no code", "Everything on one page, compact", "Code first: the walkthrough and changes up front"];
-let SAMPLE_P = null;   // the page's "ask Claude", when it is a Claude artifact; null everywhere else
-const sampler = () => SAMPLE_P || (SAMPLE_P = window.claude && typeof window.claude.use === "function"
-  ? window.claude.use("sample").catch(() => null) : Promise.resolve(null));
-const clone = (r) => JSON.parse(JSON.stringify(r));
-function openWizard() {
-  if (ASK.open) askHide();   // both live on the right: one at a time
-  W.open = true; W.step = "start"; W.base = RECIPE.id; W.draft = null; W.msg = ""; W.ask = ""; W.busy = false;
-  sampler().then((s) => { W.canSample = !!s; if (W.open) drawWz(); });
-  drawWz();
-}
-function closeWizard() {
-  if (W.ctl) W.ctl.abort(); clearInterval(W.poll); W.open = false; DRAFT = null;
-  const el = $("#wz"); if (el) el.remove(); document.body.classList.remove("wz-open");
-  render(); drawHead();
-}
-function preview() { const r = cleanRecipe(W.draft); if (r) DRAFT = r; keepScroll(() => {}); }
-const seg = (key, opts, cur) => `<div class="bviews wz-seg" role="group">${opts.map(([v, t]) => `<button class="bv" data-wz="set:${key}:${v}" aria-selected="${cur === v}">${t}</button>`).join("")}</div>`;
-function wzHtml() {
-  const head = (back) => `<div class="wz-h">${back ? `<button class="wz-ic" data-wz="${back}" aria-label="Back">←</button>` : ""}<b>Create your style</b><button class="wz-ic" data-wz="close" aria-label="Close">✕</button></div>`;
-  const msg = W.msg ? `<p class="wz-msg">${md(W.msg)}</p>` : "";
-  const ask = W.ask ? `<div class="wz-ask"><code>${esc(W.ask)}</code><button class="btn sm" data-wz="copy">Copy</button></div>` : "";
-  if (W.step === "start") {
-    const bases = [FOCUS].concat(KIT.recipes().map(cleanRecipe).filter(Boolean));
-    return head() + `<p class="wz-p">A style picks which parts of a review you see, in what order, in tabs or on one page. It works on every review.</p>
-      <label class="wz-l">Start from <select data-wz-base>${bases.map((r) => `<option value="${esc(r.id)}"${r.id === W.base ? " selected" : ""}>${esc(r.name)}</option>`).join("")}</select></label>
-      <button class="wz-card" data-wz="describe"><b>Describe it</b><span>Say how you like to review, and Claude arranges the parts.</span></button>
-      <button class="wz-card" data-wz="remix"><b>Arrange it</b><span>Pick the parts, put them in order, group them into tabs.</span></button>`;
-  }
-  if (W.step === "describe") {
-    const how = W.canSample ? "Claude answers right here, on your own Claude account." : KIT.served ? "Claude Code makes it: you get one line to paste, and this page picks up the result." : "You get one line to paste into Claude Code, where this review was made.";
-    return head("start") + `<label class="wz-l" for="wz-text">How do you like to review?</label>
-      <textarea id="wz-text" data-wz-text rows="5" placeholder="e.g. Risk first: what blocks the merge, then the findings, then the code. No stories.">${esc(W.text)}</textarea>
-      <div class="wz-chips">${EXAMPLES.map((x, i) => `<button class="wz-chip" data-wz="ex:${i}">${esc(x)}</button>`).join("")}</div>
-      <div class="wz-row"><button class="btn pri" data-wz="make"${W.busy ? " disabled" : ""}>${W.busy ? "Thinking…" : "Make it"}</button>${W.busy && W.ctl ? `<button class="btn" data-wz="stop">Stop</button>` : ""}</div>
-      ${msg}${ask}<p class="wz-fine">${how}</p>`;
-  }
-  if (W.step === "saved") return head() + msg + ask + `<div class="wz-row"><button class="btn pri" data-wz="close">Done</button></div>`;
-  const d = W.draft, page = d.layout === "page", used = new Set(d.tabs.flatMap((t) => t.blocks)), unused = Object.keys(BLOCKS).filter((b) => !used.has(b));
-  const tabHtml = (t, i) => `<div class="wz-tab">${page ? "" : `<div class="wz-th"><input data-wz-tlabel="${i}" value="${esc(t.label)}" aria-label="Tab name"><button class="wz-ic" data-wz="tdel:${i}" aria-label="Remove tab" title="Remove tab">✕</button></div>`}
-    <ol>${t.blocks.map((b, j) => `<li><span title="${esc(BLOCKS[b].what)}">${esc(BLOCKS[b].label)}</span>
-      <button class="wz-ic" data-wz="mv:${i}:${j}:-1" aria-label="Up"${j ? "" : " disabled"}>↑</button><button class="wz-ic" data-wz="mv:${i}:${j}:1" aria-label="Down"${j < t.blocks.length - 1 ? "" : " disabled"}>↓</button>
-      ${!page && d.tabs.length > 1 ? `<select data-wz-move="${i}:${j}" aria-label="Move to tab"><option value="">Move…</option>${d.tabs.map((x, k) => k === i ? "" : `<option value="${k}">${esc(x.label)}</option>`).join("")}</select>` : ""}
-      <button class="wz-ic" data-wz="rm:${i}:${j}" aria-label="Hide ${esc(BLOCKS[b].label)}">✕</button></li>`).join("")}</ol>
-    ${unused.length ? `<select class="wz-add" data-wz-add="${i}"><option value="">＋ Add a part</option>${unused.map((b) => `<option value="${b}">${esc(BLOCKS[b].label)}</option>`).join("")}</select>` : ""}</div>`;
-  return head("start") + msg + `<label class="wz-l">Name <input data-wz-name value="${esc(d.name)}"></label>
-    <div class="wz-k">Layout</div>${seg("layout", [["tabs", "Tabs"], ["page", "One page"]], d.layout)}
-    ${d.tabs.map(tabHtml).join("")}${!page && d.tabs.length < 6 ? `<button class="wz-more" data-wz="tadd">＋ Add a tab</button>` : ""}
-    <div class="wz-k">Density</div>${seg("density", [["calm", "Calm"], ["compact", "Compact"]], d.density)}
-    <div class="wz-k">Accent</div><div class="wz-sw">${Object.entries(ACCENTS).map(([k, c]) => `<button data-wz="set:accent:${k}" aria-label="${k}" aria-pressed="${d.accent === k}" style="--c:${c}"></button>`).join("")}</div>
-    <div class="wz-k">The brief opens on</div>${seg("brief", [["line", "One line"], ["why", "Why"], ["what", "What"], ["how", "How"]], d.brief)}
-    <div class="wz-row wz-foot"><button class="btn pri" data-wz="save">Save style</button><button class="btn" data-wz="close">Cancel</button></div>`;
-}
-function drawWz() {
-  let el = $("#wz");
-  if (!el) { el = document.createElement("aside"); el.id = "wz"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Create your style"); document.body.appendChild(el); }
-  const f = document.activeElement && document.activeElement.closest && document.activeElement.closest("#wz") ? (document.activeElement.dataset.wz || null) : null;
-  el.innerHTML = wzHtml(); document.body.classList.add("wz-open");
-  const back = f && el.querySelector(`[data-wz="${CSS.escape(f)}"]`); if (back) back.focus();
-}
-function describePrompt(text) {
-  const base = cleanRecipe(W.draft) || findRecipe(W.base) || FOCUS;
-  return `You arrange a code-review page from parts. Reply with only one JSON object, no other text:
-{"name": "2-4 word name", "about": "one sentence: who it is for and what it puts first", "layout": "tabs" or "page",
- "tabs": [{"label": "short tab label", "blocks": ["block ids"]}], "density": "calm" or "compact",
- "accent": "purple" | "blue" | "green" | "amber" | "rose", "brief": "line" | "why" | "what" | "how"}
-The parts (use each at most once, in reading order; leave out what the reader doesn't want):
-${Object.entries(BLOCKS).map(([k, b]) => `- ${k}: ${b.what}`).join("\n")}
-Rules: 1-6 tabs; with "page", put every part in one tab. Keep "review" unless the reader asks to drop it. "brief" is the
-opening sentence the page leads with. Name it after how it reads, not after this review.
-The arrangement to start from: ${JSON.stringify({ layout: base.layout, tabs: base.tabs, density: base.density, accent: base.accent, brief: base.brief })}
-What the reader wants: ${text.slice(0, 1500)}`;
-}
-const SAMPLE_MSG = { not_granted: "Claude wasn't allowed for this page. Arrange it yourself instead.", sampling_disabled: "Claude isn't available on this account. Arrange it yourself instead.",
-  rate_limited: "Too many asks for now. Try again in a little while.", refused: "Claude declined that one. Try saying it differently.", invalid_json: "Claude's answer wasn't a style. Try again, or say it more simply.",
-  session_expired: "Sign in to Claude again, then try.", cancelled: "" };
-async function make() {
-  const text = W.text.trim(); if (!text) { W.msg = "Say how you like to review first."; return drawWz(); }
-  W.msg = ""; W.ask = "";
-  const sample = await sampler();
-  if (sample) {
-    const ctl = (W.ctl = new AbortController()); W.busy = true; drawWz();
-    try {
-      const r = cleanRecipe(await sample.json(describePrompt(text), { signal: ctl.signal }));
-      if (!W.open || W.ctl !== ctl) return;   // closed or asked again while Claude answered
-      if (!r) throw { code: "invalid_json" };
-      W.draft = r; W.editing = null; W.step = "remix"; W.msg = `Claude's arrangement${r.about ? `: ${r.about.replace(/\.$/, "")}` : ""}. Change anything, then save.`; preview();
-    } catch (e) { if (!W.open || W.ctl !== ctl) return; W.msg = SAMPLE_MSG[e && e.code] ?? "Something went wrong asking Claude. Try again."; }
-    W.busy = false; W.ctl = null; return drawWz();
-  }
-  if (KIT.served) {
-    try {
-      const res = await (await fetch("/api/recipe-request", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, base: findRecipe(W.base) || FOCUS }) })).json();
-      if (res.error) throw new Error(res.error);
-      W.ask = res.ask; W.req = res.request.id; W.msg = "Paste this into Claude Code. This page picks up the style when it's ready.";
-      clearInterval(W.poll); W.poll = setInterval(async () => {
-        if (!W.open) return clearInterval(W.poll);
-        try { const j = await (await fetch("/api/recipes")).json(); const hit = (j.recipes || []).find((r) => r.request === W.req);
-          if (hit) { clearInterval(W.poll); W.draft = cleanRecipe(hit); W.editing = { id: hit.id, name: hit.name, draft: true }; W.step = "remix"; W.ask = ""; W.msg = `Claude Code's arrangement${hit.about ? `: ${hit.about.replace(/\.$/, "")}` : ""}. Change anything, then save.`; preview(); drawWz(); } } catch (_) {}
-      }, 4000);
-    } catch (e) { W.msg = `Couldn't send it: ${e.message}`; }
-    return drawWz();
-  }
-  W.ask = `/review-prs make my review style for review session ${C.session || ""}: ${text}`; W.msg = "Paste this into Claude Code, where this review was made.";
-  drawWz();
-}
-function styleId(r) {   // editing keeps the style's id (a Claude Code draft keeps it through a rename); anything else gets its own
-  const ed = W.editing, taken = new Set(["focus", "merge-risk"].concat(KIT.recipes().map((x) => x.id)));
-  if (ed && (ed.draft || ed.name === r.name)) return ed.id;
-  let id = rslug(r.name), n = 2; while (taken.has(id)) id = `${rslug(r.name)}-${n++}`;
-  return id;
-}
-async function saveStyle() {
-  let r = cleanRecipe(W.draft); if (!r) { W.msg = "A style needs a name and at least one part."; return drawWz(); }
-  r = { ...r, id: styleId(r) };
-  let where = "in this browser", kept = false;
-  if (KIT.served) {   // the server's copy is the one: a browser copy would hide later updates from Claude Code
-    try { const j = await (await fetch("/api/recipes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ recipe: r }) })).json();
-      if (j.error) throw new Error(j.error); r = cleanRecipe(j.recipe) || r; kept = true; where = "with your reviews, for every review";
-      KIT.host.recipes = (KIT.host.recipes || []).filter((x) => x.id !== r.id).concat([r]); } catch (e) { where = `in this browser (the server said: ${e.message})`; }
-  }
-  if (!kept) { const local = store.get(KIT.RECIPES, []).filter((x) => x && x.id !== r.id); local.push(r); store.set(KIT.RECIPES, local); }
-  S.bview = undefined; save();
-  RECIPE = r; DRAFT = null; store.set(KIT.ACTIVE, r.id);
-  W.step = "saved"; W.msg = `**${r.name}** is saved ${where}. It's in the Style menu.`;
-  W.ask = kept ? "" : `/review-prs save my review style: ${JSON.stringify(r)}`;
-  if (W.ask) W.msg += " To keep it for every review, paste this into Claude Code:";
-  render(); drawHead(); drawWz();
-}
-function wzAct(a) {
-  const d = W.draft, [k, x, y, z] = a.split(":");
-  if (k === "close") return closeWizard();
-  if (k === "start") { W.step = "start"; W.msg = ""; W.ask = ""; DRAFT = null; render(); return drawWz(); }
-  if (k === "describe") { W.step = "describe"; W.editing = null; W.draft = clone(findRecipe(W.base) || FOCUS); drawWz(); const t = $("#wz-text"); if (t) t.focus(); return; }
-  if (k === "remix") { const b = clone(findRecipe(W.base) || FOCUS); W.editing = b.id === "focus" ? null : { id: b.id, name: b.name }; W.draft = b.id === "focus" ? { ...b, id: undefined, name: "My style" } : b; W.step = "remix"; W.msg = ""; preview(); return drawWz(); }
-  if (k === "ex") { W.text = EXAMPLES[+x]; drawWz(); const t = $("#wz-text"); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } return; }
-  if (k === "make") return make();
-  if (k === "stop") { if (W.ctl) W.ctl.abort(); return; }
-  if (k === "copy") { try { navigator.clipboard.writeText(W.ask).then(() => { W.msg = "Copied. Paste it into Claude Code."; drawWz(); }); } catch (_) {} return; }
-  if (k === "save") return saveStyle();
-  if (!d) return;
-  if (k === "set") {
-    if (x === "layout" && y !== d.layout) {
-      d.tabs = y === "page" ? [{ label: d.name, blocks: d.tabs.flatMap((t) => t.blocks) }]
-        : (() => { const all = d.tabs.flatMap((t) => t.blocks), ov = all.filter((b) => OVERVIEWISH.includes(b));
-            return (ov.length ? [{ label: "Overview", blocks: ov }] : []).concat(all.filter((b) => !OVERVIEWISH.includes(b)).map((b) => ({ label: BLOCKS[b].label, blocks: [b] }))); })();
-    }
-    d[x] = y;
-    if (x === "brief") { S.bview = undefined; save(); }   // preview the style's opening reading, not the last one picked
-  }
-  if (k === "mv") { const t = d.tabs[+x], j = +y, n = j + +z; [t.blocks[j], t.blocks[n]] = [t.blocks[n], t.blocks[j]]; }
-  if (k === "rm") { d.tabs[+x].blocks.splice(+y, 1); d.tabs = d.tabs.filter((t) => t.blocks.length); if (!d.tabs.length) d.tabs = [{ label: "Overview", blocks: ["brief"] }]; }
-  if (k === "tdel") { const [gone] = d.tabs.splice(+x, 1); if (!d.tabs.length) d.tabs = [{ label: "Overview", blocks: [] }]; d.tabs[0].blocks.push(...gone.blocks); }
-  if (k === "tadd") d.tabs.push({ label: "New tab", blocks: [] });
-  preview(); drawWz();
-}
-document.addEventListener("click", (e) => { const b = e.target.closest("#wz [data-wz]"); if (b && !b.disabled) { e.preventDefault(); wzAct(b.dataset.wz); } });
-document.addEventListener("change", (e) => {
-  const t = e.target; if (!t.closest || !t.closest("#wz")) return; const d = W.draft;
-  if (t.dataset.wzBase !== undefined) { W.base = t.value; return; }
-  if (!d) return;
-  if (t.dataset.wzMove && t.value !== "") { const [i, j] = t.dataset.wzMove.split(":").map(Number), [b] = d.tabs[i].blocks.splice(j, 1); d.tabs[+t.value].blocks.push(b); d.tabs = d.tabs.filter((x) => x.blocks.length); }
-  else if (t.dataset.wzAdd !== undefined && t.value) d.tabs[+t.dataset.wzAdd].blocks.push(t.value);
-  else return;
-  preview(); drawWz();
-});
-document.addEventListener("input", (e) => {
-  const t = e.target; if (!t.closest || !t.closest("#wz")) return;
-  if (t.dataset.wzText !== undefined) { W.text = t.value; return; }
-  if (!W.draft) return;
-  if (t.dataset.wzName !== undefined) W.draft.name = t.value;
-  else if (t.dataset.wzTlabel !== undefined) W.draft.tabs[+t.dataset.wzTlabel].label = t.value;
-  else return;
-  const r = cleanRecipe(W.draft); if (r) { DRAFT = r; keepScroll(() => {}); }   // the tabs above update; the field keeps focus
-});
-document.addEventListener("keydown", (e) => {
-  if (!W.open) return;
-  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); return closeWizard(); }
-  if (e.key === "Enter" && !e.shiftKey && e.target.dataset && e.target.dataset.wzText !== undefined) { e.preventDefault(); make(); }
-}, true);
-window.addEventListener("ck:create", openWizard);
-window.addEventListener("ck:recipe", (e) => { RECIPE = findRecipe(e.detail) || FOCUS; store.set(KIT.ACTIVE, RECIPE.id === "focus" ? null : RECIPE.id); S.bview = undefined; save(); render(); drawHead(); window.scrollTo({ top: 0 }); });
+/*@OWNSTYLES@*/   // cockpit/styles.py puts app/styles/ownstyles.js here: the style wizard and the Marketplace's style picks
 {{WALKTHROUGH}}
 /* ---------- layout: the pages and their widgets; Edit adds, removes and orders them, saved in this browser ---------- */
 SICON.builder = '<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>';   // a route: how the code runs, start to end
@@ -3379,13 +3191,12 @@ const navSet = (xs) => { LAYOUT.pages = xs.filter((x) => x.widgets); LAYOUT.divi
 let LAYOUT = cleanLayout(store.get(LKEY, null)) || LDEF(), EDIT = false, LD = null;   // LD: the open dialog (the gallery or the page form)
 const has = (w) => Object.hasOwn(BLOCKS, w);   // Execution paths and Finding review exist only when the session holds their files
 function layoutRecipe() {   // every page and every widget on it, whether or not this review has data for it: an empty widget says so
-  return { ...RISKR, id: "package-layout", tabs: LAYOUT.pages.map((p) => ({ id: p.id, label: p.label, icon: p.icon, dividers: (LAYOUT.dividers || []).filter((d) => d.at === p.id).map((d) => d.label), blocks: p.widgets.slice() })) };
+  return { ...RISKR, id: "package-layout", tabs: wdHide(LAYOUT.pages.map((p) => ({ id: p.id, label: p.label, icon: p.icon, dividers: (LAYOUT.dividers || []).filter((d) => d.at === p.id).map((d) => d.label), blocks: p.widgets.slice() }))) };
 }
-const WEMPTY = { builder: "No execution paths were written for this review. Ask the coding agent for one with the code-review-master skill.",
-  codechg: "No code changes tree was written for this review. Ask the coding agent for one with the code-review-master skill.",
-  triage: "No findings triage was built for these PRs. Ask the coding agent for one with the qodo-findings-triage skill.",
+const WEMPTY = { builder: "No execution paths were written for this review. Ask the coding agent for one.",
+  codechg: "No code changes tree was written for this review. Ask the coding agent for one.",
+  triage: "No findings triage was built for these PRs. Ask the coding agent for one.",
   system: "This review has no system map. It's drawn when the coding agent writes one with the review." };
-const wEmpty = (b) => `<p class="wempty">${esc(WEMPTY[b] || `${(WIDGETS[b] || [b])[0]} has nothing to show for this review yet.`)}</p>`;   // a widget with no data keeps its place and says why
 const curPage = () => LAYOUT.pages.find((p) => p.id === S.tab) || LAYOUT.pages[0];
 const WOPEN = {};   // folding sections (the walkthrough's flows) opened or closed by hand; otherwise they follow EXPAND
 function widgetHtml(b) {   // a page-sized widget shows its own sections one after another
@@ -3429,7 +3240,7 @@ function dialogHtml() {
   if (LD.kind === "mysave") return `<div class="lmod-c sm" role="dialog" aria-modal="true" aria-label="Add to my layouts"><div class="lmod-h"><b>Add to my layouts</b><button class="wz-ic" data-ly="close" aria-label="Close">✕</button></div>
     <p class="lmod-p">Saves your pages, widgets and each page's Page view. Find it in My layouts in the More menu, in any review.</p>
     <label class="wz-l">Layout name<input data-ly-name maxlength="40" value="${esc(LD.name)}" placeholder="e.g. My thorough review"></label>
-    <div class="wz-row"><button class="btn pri" data-ly="my-save">Save</button><button class="btn" data-ly="${LD.back ? "mine" : "close"}">Cancel</button></div></div>`;
+    <div class="wz-row"><button class="btn pri" data-ly="my-save">Save</button><button class="btn" data-ly="close">Cancel</button></div></div>`;
   if (LD.kind === "wname") return `<div class="lmod-c sm" role="dialog" aria-modal="true" aria-label="Rename widget"><div class="lmod-h"><b>Rename widget</b><button class="wz-ic" data-ly="close" aria-label="Close">✕</button></div>
     <label class="wz-l">Name on ${esc(p.label)}<input data-ly-name maxlength="40" value="${esc(LD.name)}" placeholder="${esc((BLOCKS[LD.w] && BLOCKS[LD.w].label) || WIDGETS[LD.w][0])}"></label>
     <div class="wz-row"><button class="btn pri" data-ly="w-save">Save</button><button class="btn" data-ly="close">Cancel</button>${(p.names || {})[LD.w] ? `<button class="btn" data-ly="w-reset" style="margin-left:auto">Use its own name</button>` : ""}</div></div>`;
@@ -3491,40 +3302,38 @@ const LGAL = [
   { id: "cockpit", name: "Agent Session Review", from: "The Agent Session Review app", what: "The story first, then the reading plan, the walk through the code, the findings and your review", views: { story: { mode: "open" }, plan: { mode: "open" }, findings: { mode: "tabs" } }, pages: [
     { id: "story", label: "Story", icon: "stories", widgets: ["summary", "stories", "flow"] }, { id: "plan", label: "Reading plan", icon: "plan", widgets: ["plan", "starts"] },
     { id: "walk", label: "Walk", icon: "walk", widgets: ["walk", "codechg"] }, { id: "findings", label: "Findings", icon: "findings", widgets: ["findings", "triage"] }, { id: "review", label: "Your review", icon: "review", widgets: ["review"] }] },
-  { id: "focus", name: "Focus", from: "The Focus style", what: "One calm overview (the brief, how it works, the reading plan, merge danger, where to start), then a page per view", views: { overview: { mode: "manual" } }, pages: [
+  { id: "focus", name: "Focus", what: "One calm overview (the brief, how it works, the reading plan, merge danger, where to start), then a page per view", views: { overview: { mode: "manual" } }, pages: [
     { id: "overview", label: "Overview", icon: "ovw", widgets: ["prstable", "summary", "bwhy", "bhv", "flow", "plan", "impact", "issues", "starts", "scope", "contracts", "other"] },
     { id: "stories", label: "Stories", icon: "stories", widgets: ["stories"] }, { id: "arch", label: "Architecture", icon: "arch", widgets: ["arch"] }, { id: "changes", label: "Changes", icon: "changes", widgets: ["changes"] },
     { id: "code-changes", label: "Code changes", icon: "codechg", widgets: ["codechg"] },
     { id: "findings", label: "Quality", icon: "findings", widgets: ["findings"] }, { id: "walk", label: "Review walkthrough", icon: "walk", widgets: ["walk"] }, { id: "review", label: "Your review", icon: "review", widgets: ["review"] }] },
-  { id: "briefing", name: "Briefing", from: "The Briefing style", what: "The big picture one level at a time: the system, the brief, Merge Risk, then where to start", views: { brief: { mode: "accordion" }, risk: { mode: "accordion" }, start: { mode: "manual" } }, pages: [
+  { id: "briefing", name: "Briefing", what: "The big picture one level at a time: the system, the brief, Merge Risk, then where to start", views: { brief: { mode: "accordion" }, risk: { mode: "accordion" }, start: { mode: "manual" } }, pages: [
     { id: "system", label: "System", icon: "contracts", widgets: ["system"] },
     { id: "brief", label: "Brief", icon: "brief", widgets: ["prstable", "summary", "bwhy", "bhv", "bdif", "bdec", "bcon", "bhop"] },
     { id: "risk", label: "Merge Risk", icon: "risk", widgets: ["rsum", "rtext", "rblast", "rcplx", "rdmg", "rdeep"] },
     { id: "start", label: "Where to start", icon: "starts", widgets: ["decisions", "issues", "plan", "codechg", "starts", "scope", "contracts", "other"] },
     { id: "findings", label: "Quality", icon: "findings", widgets: ["findings"] }, { id: "walk", label: "Review walkthrough", icon: "walk", widgets: ["walk"] }, { id: "review", label: "Your review", icon: "review", widgets: ["review"] }] },
-  { id: "verdict", name: "Verdict", from: "The Verdict style", what: "The merge decision as four questions: built the right way, what it touches, what could go wrong, can Qodo approve it", views: { way: { mode: "open" }, touches: { mode: "tabs" }, wrong: { mode: "open" }, approve: { mode: "open" } }, pages: [
+  { id: "verdict", name: "Verdict", what: "The merge decision as four questions: built the right way, what it touches, what could go wrong, can Qodo approve it", views: { way: { mode: "open" }, touches: { mode: "tabs" }, wrong: { mode: "open" }, approve: { mode: "open" } }, pages: [
     { id: "verdict", label: "Verdict", icon: "verdict", widgets: ["verdict"] }, { id: "way", label: "Built the right way?", icon: "decisions", widgets: ["bdec", "decisions"] },
     { id: "touches", label: "What it touches", icon: "contracts", widgets: ["system", "codechg", "rblast", "contracts"] }, { id: "wrong", label: "What could go wrong", icon: "risk", widgets: ["rsum", "rtext", "rdmg", "rcplx"] },
     { id: "approve", label: "Can Qodo approve it?", icon: "ci", widgets: ["rdeep", "issues"] }] },
-  { id: "guided", name: "Guided Review", from: "The Guided Review style", what: "Brief, read, decide: a short briefing, a reading plan, then the decisions and your review", views: { brief: { mode: "open" }, read: { mode: "tabs" }, decide: { mode: "open" } }, pages: [
+  { id: "guided", name: "Guided Review", what: "Brief, read, decide: a short briefing, a reading plan, then the decisions and your review", views: { brief: { mode: "open" }, read: { mode: "tabs" }, decide: { mode: "open" } }, pages: [
     { id: "brief", label: "Brief", icon: "brief", widgets: ["summary", "bwhy", "starts"] }, { id: "read", label: "Read", icon: "plan", widgets: ["plan", "codechg", "walk"] },
     { id: "decide", label: "Decide", icon: "decisions", widgets: ["decisions", "triage", "review"] }] },
-  { id: "behavior", name: "Behavior Diff", from: "The Behavior Diff style", what: "The change as behavior: what it does, what's different and the contracts, then the changes and your review", views: { behavior: { mode: "open" } }, pages: [
+  { id: "behavior", name: "Behavior Diff", what: "The change as behavior: what it does, what's different and the contracts, then the changes and your review", views: { behavior: { mode: "open" } }, pages: [
     { id: "behavior", label: "Behavior", icon: "flow", widgets: ["bhv", "bdif", "bcon"] }, { id: "changes", label: "Changes", icon: "changes", widgets: ["changes", "codechg"] }, { id: "review", label: "Your review", icon: "review", widgets: ["review"] }] },
-  { id: "console", name: "Review Console", from: "The Review Console style", what: "The set and its merge lanes, a walkthrough of each PR's layers, then your verdicts and decisions", views: { overview: { mode: "open" }, walk: { mode: "tabs" }, review: { mode: "open" } }, pages: [
+  { id: "console", name: "Review Console", what: "The set and its merge lanes, a walkthrough of each PR's layers, then your verdicts and decisions", views: { overview: { mode: "open" }, walk: { mode: "tabs" }, review: { mode: "open" } }, pages: [
     { id: "overview", label: "Overview", icon: "ovw", widgets: ["prstable", "system"] }, { id: "walk", label: "Walkthrough", icon: "builder", widgets: ["builder", "codechg", "walk"] },
     { id: "review", label: "Your review", icon: "review", widgets: ["decisions", "review"] }] },
-  { id: "onepage", name: "One-Page Brief", from: "The One-Page Brief style", what: "Everything on one calm page: the point, how it works, the evidence, merge danger and your outcome", views: { brief: { mode: "open" } }, pages: [
+  { id: "onepage", name: "One-Page Brief", what: "Everything on one calm page: the point, how it works, the evidence, merge danger and your outcome", views: { brief: { mode: "open" } }, pages: [
     { id: "brief", label: "One-page brief", icon: "brief", widgets: ["summary", "flow", "codechg", "issues", "impact", "review"] }] },
-  { id: "decisions", name: "Decision Review", from: "The Decision Review style", what: "What the agent decided on its own, unplanned first, then the rollout and what to verify", views: { decisions: { mode: "open" }, rollout: { mode: "open" } }, pages: [
+  { id: "decisions", name: "Decision Review", what: "What the agent decided on its own, unplanned first, then the rollout and what to verify", views: { decisions: { mode: "open" }, rollout: { mode: "open" } }, pages: [
     { id: "decisions", label: "Decisions", icon: "decisions", widgets: ["decisions", "bdec", "codechg"] }, { id: "rollout", label: "Rollout", icon: "merge", widgets: ["impact", "rdeep"] }, { id: "review", label: "Your review", icon: "review", widgets: ["review"] }] }];
 const lgMode = (p, views) => ((views || {})[p.id] || {}).mode || (p.widgets.length === 1 ? "open" : "accordion");   // a page's Page view in a template: its own, else one widget open, several as an accordion
 function lgViews(pages, views) { pages.forEach((p) => (PV[p.id] = { wide: false, fit: false, ...((views || {})[p.id] || {}), mode: lgMode(p, views) })); store.set(PVKEY, PV); }   // set for every page, so no older choice leaks in
 const MYKEY = "cockpit:my-layouts";   // your saved layouts, kept with the app settings so every review has them
-if (!Array.isArray(store.get(MYKEY, null))) store.set(MYKEY, [{ id: "dana", name: "Dana's layout", from: "Dana's own layout", what: "Two pages: the scope (product, PRs, the verdict and Merge Risk) as tabs, then one review page with the reading, walkthrough, findings, decisions and the system",
-    pages: [{ id: "verdict", label: "Scope", icon: "ovw", names: { verdict: "Merge overview", prstable: "Package contents", summary: "Product overview" }, widgets: ["summary", "prstable", "verdict", "rsum"] },
-      { id: "code-reading", label: "Review", icon: "plan", widgets: ["plan", "builder", "codechg", "triage", "rsum", "decisions", "system", "arch"] }],
-    views: { verdict: { mode: "tabs" }, "code-reading": { mode: "accordion", fit: true, wide: false } } }]);   // the first time: Dana's layout to start from
+const mySeeded = (g) => g && g.id === "dana" && g.from === "Dana's own layout";   // an internal-testing layout older versions seeded; a layout you save never has this from
+{ const l = store.get(MYKEY, null); if (Array.isArray(l) && l.some(mySeeded)) store.set(MYKEY, l.filter((g) => !mySeeded(g))); }   // My layouts starts empty
 const myLayouts = () => (store.get(MYKEY, []) || []).filter((g) => g && g.id && g.name && cleanLayout(g)).map((g) => ({ ...g, mine: true, pages: cleanLayout(g).pages, dividers: cleanLayout(g).dividers, home: cleanLayout(g).home,
   from: g.from || (g.saved ? `Saved ${new Date(g.saved).toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : "Saved"), what: g.what || "Your pages, widgets and Page views, as you saved them" }));
 function mySave(name) {   // the layout and its Page views as they are now, under a name; the same name replaces that one
@@ -3588,31 +3397,32 @@ function lgalHtml() {
   const card = (g) => { const nw = g.pages.reduce((a, x) => a + x.widgets.length, 0);
     return `<div class="wtile lgt">${lgSketch(g)}<span class="wt-n"><b>${esc(g.name)}</b></span><span class="wt-d">${esc(g.what)}</span>
       <span class="lg-pages">${g.pages.map((x) => esc(x.label) + (x.widgets.length > 1 && LGMODE[lgMode(x, g.views)] ? ` <em>(${LGMODE[lgMode(x, g.views)]})</em>` : "")).join(" · ")}</span>
-      <span class="wt-f"><span class="wt-s">${esc(g.from)} · ${pl(g.pages.length, "page")}, ${pl(nw, "widget")}</span><button class="btn sm" data-ly="lgal-use" data-lyv="${esc(g.id)}" aria-label="Use the ${esc(g.name)} layout">Use</button></span></div>`; };
+      <span class="wt-f"><span class="wt-s">${pl(g.pages.length, "page")}, ${pl(nw, "widget")}</span><button class="btn sm" data-ly="lgal-use" data-lyv="${esc(g.id)}" aria-label="Use the ${esc(g.name)} layout">Use</button></span></div>`; };
   const sec = (title, sub, list) => list.length ? `<section class="wgal-sec"><p class="wgal-h">${title}<span>${sub}</span></p><div class="wgal">${list.map(card).join("")}</div></section>` : "";
-  const cards = sec("Review styles", "Each review style rebuilt as a Work Package layout", LGAL);   // the styles, then yours
-  return `<div class="lmod-c" role="dialog" aria-modal="true" aria-label="Layout Marketplace"><div class="lmod-h"><b>Layout Marketplace</b><button class="wz-ic" data-ly="close" aria-label="Close">✕</button></div>
-    <p class="lmod-p">Each review style's parts, in its order, rebuilt as a Work Package layout. Using one replaces your pages and widgets; change them after with Customize in the More menu.</p>${cards}</div>`;
+  const own = KIT.recipes().map(cleanRecipe).filter(Boolean), on = (id) => (RECIPE.id === id ? " pri" : "");   // your own styles: made with Create your style, kept until a layout is used
+  const cards = sec("Layouts", "Ready-made ways to lay out a review", LGAL) + `<section class="wgal-sec"><p class="wgal-h">Your own styles<span>Describe how you like to review, or arrange the parts yourself</span></p><div class="wz-row"><button class="btn${on("package-layout")}" data-ck-recipe="package-layout">Your layout</button>${own.map((r) => `<button class="btn${on(r.id)}" data-ck-recipe="${esc(r.id)}">${esc(r.name)}</button>`).join("")}<button class="btn" data-ck="create">＋ Create your style</button></div></section>`;
+  return `<div class="lmod-c" role="dialog" aria-modal="true" aria-label="Layout Marketplace"><div class="lmod-h">${LD.back ? `<button class="wz-ic" data-ly="close" aria-label="Back to Build your own review" title="Back">←</button>` : ""}<b>Layout Marketplace</b><button class="wz-ic" data-ly="close" aria-label="${LD.back ? "Back to Build your own review" : "Close"}">✕</button></div>
+    <p class="lmod-p">Using a layout replaces your pages and widgets; change them after with Customize in the More menu.</p>${cards}${LD.back ? `<div class="lmod-f"><button class="btn" data-ly="close">← Back to the questions</button><span></span></div>` : ""}</div>`;
 }
 setTimeout(wcAuto, 0);   // the first open, or a regenerated review, opens on the welcome page (welcome.js)
 const lDraw = () => { const ps = LAYOUT.pages; (LAYOUT.dividers || []).forEach((d) => { let i = ps.findIndex((x) => x.id === d.at); while (i >= 0 && i < ps.length && !ps[i].widgets.length) i++; d.at = i >= 0 && i < ps.length ? ps[i].id : null; });   // a divider above a page that goes moves to the next page
   LAYOUT.pages = ps.filter((x) => x.widgets.length);   // a page whose last widget moved or went is gone
   if (!LAYOUT.pages.some((x) => x.id === S.tab)) S.tab = LAYOUT.pages[0].id;
-  store.set(LKEY, LAYOUT); RECIPE = layoutRecipe(); save(); render(); drawHead(); };
+  store.set(LKEY, LAYOUT); store.set(KIT.ACTIVE, null); RECIPE = layoutRecipe(); save(); render(); drawHead(); };   // a layout change leaves your own style
 document.addEventListener("click", (e) => {
-  if (LD && e.target.id === "ldlg") return lDialog(null);   // a click beside the dialog closes it
+  if (LD && e.target.id === "ldlg") return lDialog(LD.back || null);   // a click beside the dialog closes it (back to the one it came from)
   const b = e.target.closest && e.target.closest("[data-ly]"); if (!b) return;
   const a = b.dataset.ly, v = b.dataset.lyv, p = curPage(), ws = p.widgets, i = +v;
   if (a === "mode") { EDIT = !EDIT; lDraw(); return EDIT || toast("Layout saved"); }   // every change is kept as it's made; Save layout leaves Edit mode
   if (a === "gallery") return lDialog({ kind: "gallery" });
-  if (a === "close") return lDialog(null);
+  if (a === "close") return lDialog(LD && LD.back || null);   // back: the dialog this one came from
   if (a === "add") {
     if (LD.newPage) { let id = rslug(WIDGETS[v][0]); while (LAYOUT.pages.some((x) => x.id === id)) id += "-2";
       LAYOUT.pages.push({ id, label: WIDGETS[v][0], icon: Object.hasOwn(SICON, v) ? v : "ovw", widgets: [v] }); S.tab = id; (LAYOUT.dividers || []).forEach((d) => { if (!LAYOUT.pages.some((x) => x.id === d.at)) d.at = id; }); LD.newPage = false; } else p.widgets.push(v);   // the next picks join the new page; a divider below the last page goes above it
     LD.added = (LD.added || 0) + 1; lDraw(); return lDialog(LD); }   // the gallery stays open: pick more, then Done
   if (a === "rm") { ws.splice(i, 1); return lDraw(); }
   if (a === "tpl") { const m = document.querySelector(".nv-mm"); if (m) m.hidden = true; return lDialog({ kind: "tpl", ...(store.get("cockpit:layout-template:2", null) || { who: "other", depth: "thorough", type: "full" }), kind: "tpl" }); }
-  if (a === "lgal") { const m = document.querySelector(".nv-mm"); if (m) m.hidden = true; return lDialog({ kind: "lgal" }); }
+  if (a === "lgal") { const m = document.querySelector(".nv-mm"); if (m) m.hidden = true; return lDialog({ kind: "lgal", back: LD && LD.kind === "tpl" ? LD : null }); }   // from the questions: back to them
   if (a === "lgal-use") { const g = LGAL.concat(myLayouts()).find((x) => x.id === v); if (!g) return; LAYOUT = cleanLayout({ pages: JSON.parse(JSON.stringify(g.pages)), dividers: JSON.parse(JSON.stringify(g.dividers || [])), home: g.home }) || LDEF(); S.tab = LAYOUT.home || LAYOUT.pages[0].id;
     lgViews(LAYOUT.pages, g.views); EDIT = false; lDialog(null); lDraw(); return toast(`Layout: ${g.name}`); }
   if (a === "tpl-pick") { const [k, val] = v.split(":"); LD[k] = val; return lDialog(LD); }
@@ -3627,9 +3437,9 @@ document.addEventListener("click", (e) => {
   if (a === "mine") { const m = document.querySelector(".nv-mm"); if (m) m.hidden = true; return lDialog({ kind: "mine" }); }
   if (a === "mine-ren-save") { const name = document.querySelector("[data-ly-name]").value.trim().slice(0, 40); if (!name) return document.querySelector("[data-ly-name]").focus();
     store.set(MYKEY, (store.get(MYKEY, []) || []).map((g) => (g && g.id === v ? { ...g, name } : g))); LD.ren = null; lDialog(LD); return toast(`Renamed to ${name}`); }
-  if (a === "my-new") { const m = document.querySelector(".nv-mm"); if (m) m.hidden = true; return lDialog({ kind: "mysave", name: "", back: !!(LD && LD.kind === "mine") }); }   // from My layouts, saving goes back to it
+  if (a === "my-new") { const m = document.querySelector(".nv-mm"); if (m) m.hidden = true; return lDialog({ kind: "mysave", name: "", back: LD && LD.kind === "mine" ? { kind: "mine" } : null }); }   // from My layouts, saving goes back to it
   if (a === "my-save") { const f = document.querySelector("[data-ly-name]"), name = f.value.trim().slice(0, 40); if (!name) return f.focus();
-    const had = (store.get(MYKEY, []) || []).some((g) => g && g.name === name); mySave(name); lDialog(LD.back ? { kind: "mine" } : null); return toast(had ? `Updated in My layouts: ${name}` : `Added to My layouts: ${name}`); }
+    const had = (store.get(MYKEY, []) || []).some((g) => g && g.name === name); mySave(name); lDialog(LD.back || null); return toast(had ? `Updated in My layouts: ${name}` : `Added to My layouts: ${name}`); }
   if (a === "my-rm") { const g = myLayouts().find((x) => x.id === v); store.set(MYKEY, (store.get(MYKEY, []) || []).filter((x) => x && x.id !== v)); LD.rm = null; lDialog(LD); return toast(`Deleted ${g ? g.name : "the layout"}`); }
   if (a === "page-new") return lDialog({ kind: "gallery", newPage: true });
   if (a === "div-new" || a === "div-edit") { const d = (LAYOUT.dividers || []).find((x) => x.id === v); return lDialog({ kind: "div", id: d && d.id, name: d ? d.label : "" }); }
@@ -3689,14 +3499,13 @@ document.addEventListener("keydown", (e) => {   // on a handle, the arrow keys m
   [xs[i], xs[j]] = [xs[j], xs[i]]; if (DRAGS[k].set) DRAGS[k].set(xs); lDraw(); const h = document.querySelector(`[data-grip="${k}:${j}"]`); if (h) h.focus();
 }, true);
 document.addEventListener("keydown", (e) => { if (!LD) return;
-  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); lDialog(null); }
+  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); lDialog(LD.back || null); }
   else if (e.key === "Enter" && e.target.matches && e.target.matches("[data-ly-name]")) { e.preventDefault(); document.querySelector('[data-ly="page-save"], [data-ly="div-save"], [data-ly="w-save"], [data-ly="my-save"], [data-ly="wpk-ren-save"], [data-ly="mine-ren-save"]').click(); } }, true);
-RECIPE = layoutRecipe(); TABS = tabsOf(RECIPE);
+RECIPE = findRecipe(store.get(KIT.ACTIVE, null)) || layoutRecipe(); TABS = tabsOf(RECIPE);   // your own style, if you picked one, survives a reload
 const hasPlan = TABS.some(([id]) => id === "plan");   // Code map's page is "plan" here; only older styles fold a "plan" tab into the walkthrough
 const h0 = ((location.hash || "").slice(1) || "").replace(/^plan$/, hasPlan ? "plan" : "walk");
 if (S.tab === "plan" && !hasPlan) S.tab = "walk";
-if (/^style-/.test(h0)) { const r = findRecipe(h0.slice(6)); if (r) { RECIPE = r; store.set(KIT.ACTIVE, r.id); } }   // a link from another style's menu
-else if (TABS.some(([id]) => id === h0) || Object.hasOwn(BLOCKS, h0)) S.tab = h0;   // render() finds the tab holding a block
+if (TABS.some(([id]) => id === h0) || Object.hasOwn(BLOCKS, h0)) S.tab = h0;   // render() finds the tab holding a block
 else if (C.system && /^[cn]-/.test(h0)) S.tab = "system";   // a link to one contract or part opens the Contract Map (#system opens the tab)
 if (LAYOUT.home && TABS.some(([id]) => id === LAYOUT.home) && !/^style-/.test(h0) && !(C.system && /^[cn]-/.test(h0))) { S.tab = LAYOUT.home; save(); try { history.replaceState(null, "", "#" + LAYOUT.home); } catch (_) {} }   // a home page wins on every load
 render();

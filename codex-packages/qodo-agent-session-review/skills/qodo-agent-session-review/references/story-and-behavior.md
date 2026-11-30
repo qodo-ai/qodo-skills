@@ -42,6 +42,10 @@ in `keyed`, returned data, and what the caller sees in `fails`. Cite the definit
 with `defined`/`consumed` PR identities where known. A new provider/mode needs a `differs` comparison
 of identity, transport, triggers, failure handling and writes; do not assume the old behavior carries
 over. If nothing crosses parts, include an explicit flow `skip` reason rather than inventing hops.
+Each flow `decisions` item (`decision`, `instead`, `why`) may also say where the instruction came from,
+`source: {kind: prompt|context, title, url}` (context: the ticket, PRD, spec or doc; prefer an entry of
+`context.sources`), and whether the code carries it out: `implemented: true|false` with changed-line
+`ev` ({pr, path, side, from, to}) and, when false, `implemented_why`.
 
 Keep headlines, answers and ledes understandable without PR numbers, file paths or ticket keys.
 Put exact identities in refs, contributions, hops and scope evidence. Use a diagram for a contract

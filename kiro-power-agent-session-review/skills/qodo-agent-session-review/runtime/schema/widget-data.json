@@ -1,0 +1,186 @@
+{
+  "schema_version": 1,
+  "about": "The data each widget of the default Work Package layout needs. A field is read through Qodo (source qodo), written by the agent (agent), or read and then enriched by the agent (qodo+agent). `fill` is the ordered chain that fills it: each step is tried in turn, and the first that succeeds supplies the value and is recorded as its source. `none_when` says which empty values mean nothing exists to collect (a field the agent wrote empty on purpose, a read that doesn't apply, such as CI for a branch with no PR), so the field is `none` instead of a gap or a failed read; a failed read is never `none`. `cockpit.widget_schema` validates a session against this file on every `gaps` run and every page load.",
+  "sources": ["qodo", "agent", "qodo+agent"],
+  "fields": {
+    "brief": {
+      "label": "Product summary", "per": "package", "source": "agent", "file": "review-data.json", "path": "story[kind=brief]",
+      "rule": {"type": "nonempty"},
+      "description": "Story beat `brief` with the Today, The change and Why paragraphs",
+      "purpose": "The feature in one line and the problem it solves, for a reviewer who hasn't seen it",
+      "fill": [{"via": "agent", "step": "enrich", "write": "story beat `brief` (Today, The change, Why paragraphs)"}]
+    },
+    "brief.assets": {
+      "label": "Product assets", "per": "package", "source": "agent", "file": "review-data.json", "path": "story[kind=brief].assets",
+      "rule": {"type": "nonempty"}, "required": "if_sources_have_it",
+      "none_when": {"written_empty": true},
+      "description": "The PRD, tickets, deck or prototype links found in the PR descriptions, linked tickets and specs",
+      "purpose": "Links to the feature's own documents next to the review",
+      "fill": [{"via": "agent", "step": "enrich", "write": "`assets` on the `story` beat {kind: brief} (path story[kind=brief].assets): the PRD, tickets, deck or prototype links found in the PR descriptions, linked tickets and specs"}]
+    },
+    "flow.behaviors": {
+      "label": "Primary behaviors", "per": "package", "source": "agent", "file": "review-data.json",
+      "path": "story[kind=flow].answers", "rule": {"type": "nonempty"}, "unless": "story[kind=flow].skip",
+      "description": "1-3 plain answers to a newcomer's first questions on the `flow` beat; the widget draws only these, not the hops",
+      "purpose": "How the change works, before the code",
+      "fill": [{"via": "agent", "step": "enrich", "write": "`answers` (1-3 {q, a}) on the `story` beat {kind: flow} (path story[kind=flow].answers); hops alone leave this widget empty"}]
+    },
+    "flow.decisions": {
+      "label": "Human decisions", "per": "package", "source": "agent", "file": "review-data.json", "path": "story[kind=flow].decisions",
+      "rule": {"type": "nonempty"}, "unless": "story[kind=flow].skip",
+      "none_when": {"written_empty": true},
+      "description": "The design choices, what each was chosen over and why",
+      "purpose": "The decisions a reviewer should agree with before reading the code",
+      "fill": [{"via": "agent", "step": "enrich", "write": "`decisions` on the `story` beat {kind: flow} (path story[kind=flow].decisions): the design choices, what each was chosen over and why"}]
+    },
+    "flow.contracts": {
+      "label": "Contract changes", "per": "package", "source": "agent", "file": "review-data.json", "path": "story[kind=flow].contracts",
+      "rule": {"type": "nonempty"}, "unless": "story[kind=flow].skip",
+      "none_when": {"written_empty": true},
+      "description": "Each contract the change alters and who it reaches",
+      "purpose": "What callers outside the change have to cope with",
+      "fill": [{"via": "agent", "step": "enrich", "write": "`contracts` on the `story` beat {kind: flow} (path story[kind=flow].contracts): each contract the change alters and who it reaches"}]
+    },
+    "system": {
+      "label": "System", "per": "package", "source": "agent", "file": "review-data.json", "path": "system",
+      "rule": {"type": "any_nonempty", "keys": ["contracts", "components"]},
+      "none_when": {"written_empty": true},
+      "description": "The contracts the package changes, with code on both sides",
+      "purpose": "The map of systems and contracts the package touches",
+      "fill": [{"via": "agent", "step": "enrich", "write": "`system`: the contracts the package changes, with code on both sides"}]
+    },
+    "builder.flows": {
+      "label": "Execution paths", "per": "package", "source": "agent", "file": "builder.json", "path": "flows",
+      "rule": {"type": "flows_with_steps"},
+      "description": "Each trigger traced through the changed code, step by step (a flow without steps draws nothing)",
+      "purpose": "How a page load, click, API call or webhook reaches the changed code",
+      "fill": [{"via": "agent", "step": "walkthrough --builder", "write": "builder.json `flows`: each trigger traced through the changed code"}]
+    },
+    "builder.files": {
+      "label": "Code changes", "per": "package", "source": "agent", "file": "builder.json", "path": "files",
+      "rule": {"type": "builder_files_matched"},
+      "description": "Every changed file with its methods, each in one line",
+      "purpose": "What each changed file and method does",
+      "fill": [{"via": "agent", "step": "walkthrough --builder", "write": "builder.json `files`: every changed file with its methods"}]
+    },
+    "pr.decisions": {
+      "label": "Agent decisions", "per": "pr", "source": "agent", "file": "review-data.json", "path": "decisions",
+      "rule": {"type": "nonempty"},
+      "description": "The behavior and technical decisions the code makes, against the plan, with changed-line evidence",
+      "purpose": "What the coding agent decided, set against what was asked",
+      "fill": [{"via": "agent", "step": "enrich", "write": "prs[key].decisions against the plan, with changed-line evidence"}]
+    },
+    "pr.layers": {
+      "label": "Guided reading", "per": "pr", "source": "qodo+agent", "file": "review-data.json", "path": "layers",
+      "rule": {"type": "nonempty"}, "needs": ["pr.patches"],
+      "description": "The PR's reading layers over its changed ranges",
+      "purpose": "The order to read the diff in; built on the patches Qodo read",
+      "fill": [{"via": "agent", "step": "enrich", "write": "prs[key].layers over the changed ranges"}]
+    },
+    "pr.triage": {
+      "label": "Findings review", "per": "pr", "source": "qodo+agent", "file": "triage/triage-{number}.html", "path": "",
+      "rule": {"type": "triage_ready"}, "needs": ["pr.findings"],
+      "description": "The PR's findings triage page (triage-N.html with its spec triage-N.json and the findings-N.json it was built from), or a findings-N.json with nothing open",
+      "purpose": "Qodo's findings, explained and ready to decide on",
+      "fill": [{"via": "agent", "step": "walkthrough --triage-dir", "write": "triage-{number}.json, findings-{number}.json and triage-{number}.html"}]
+    },
+    "pr.risk": {
+      "label": "Qodo risk assessment", "per": "pr", "source": "qodo", "file": "review-data.json", "path": "qodo_risk",
+      "rule": {"type": "qodo_risk_current"}, "fallback": "pr.impact",
+      "none_when": {"pr_kind": ["branch"]},
+      "description": "Qodo's saved merge risk for the PR's head: level, the three factors, freshness and limitations",
+      "purpose": "Merge Risk from Qodo's own assessment",
+      "fill": [{"via": "qodo", "read": "qodo read pr-review-session risk"}]
+    },
+    "pr.impact": {
+      "label": "Qodo risk assessment", "per": "pr", "source": "agent", "file": "review-data.json", "path": "impact",
+      "rule": {"type": "impact_covers_pr"},
+      "description": "Failure scenarios covering the PR, each with blast radius, damage and complexity factors and their evidence",
+      "purpose": "Merge Risk when Qodo has no saved assessment for the PR's head",
+      "fill": [{"via": "agent", "step": "enrich", "write": "`impact`: failure scenarios covering {key}, with blast radius, damage and complexity factors"}]
+    },
+    "pr.files": {
+      "label": "Changed files", "per": "pr", "source": "qodo", "file": "review-data.json", "path": "read_evidence.sections.files",
+      "rule": {"type": "files_complete"},
+      "description": "The PR's full changed-file list",
+      "purpose": "Every changed file is in the review, none missing",
+      "fill": [{"via": "codebase", "read": "codebase read-review-data kind=files"}, {"via": "github", "read": "gh api repos/{repo}/pulls/{number}/files"}]
+    },
+    "pr.patches": {
+      "label": "Patches", "per": "pr", "source": "qodo", "file": "review-data.json", "path": "files[*].patch_evidence",
+      "rule": {"type": "patches_confirmed"},
+      "description": "Every changed file's patch, proved complete (full byte coverage and matching +/- line counts)",
+      "purpose": "The code map, walkthrough and verdict see the whole diff",
+      "fill": [{"via": "codebase", "read": "codebase read-review-data kind=patch"},
+               {"via": "codebase", "read": "codebase get-pr include_diff=true"},
+               {"via": "github", "read": "gh api repos/{repo}/pulls/{number} (diff)"}]
+    },
+    "pr.checks": {
+      "label": "CI checks", "per": "pr", "source": "qodo", "file": "review-data.json", "path": "read_evidence.sections.checks",
+      "rule": {"type": "section_complete", "section": "checks"},
+      "none_when": {"status": ["not_applicable"], "complete_empty": true},
+      "description": "Every check run at the PR's head",
+      "purpose": "Whether CI passed",
+      "fill": [{"via": "codebase", "read": "codebase read-review-data kind=checks"},
+               {"via": "github", "read": "gh api repos/{repo}/commits/{head_sha}/check-runs"}]
+    },
+    "pr.statuses": {
+      "label": "Commit statuses", "per": "pr", "source": "qodo", "file": "review-data.json", "path": "read_evidence.sections.statuses",
+      "rule": {"type": "section_complete", "section": "statuses"},
+      "none_when": {"status": ["not_applicable"], "complete_empty": true},
+      "description": "The latest commit status per context at the PR's head",
+      "purpose": "CI that reports statuses instead of check runs",
+      "fill": [{"via": "codebase", "read": "codebase read-review-data kind=statuses"},
+               {"via": "github", "read": "gh api repos/{repo}/commits/{head_sha}/status"}]
+    },
+    "pr.annotations": {
+      "label": "Check annotations", "per": "pr", "source": "qodo", "file": "review-data.json", "path": "read_evidence.sections.annotations",
+      "rule": {"type": "section_complete", "section": "annotations"},
+      "none_when": {"status": ["not_applicable"], "complete_empty": true},
+      "description": "Each check run's annotations (per-line scanner results)",
+      "purpose": "Scanner findings that live only in check annotations",
+      "fill": [{"via": "codebase", "read": "codebase read-review-data kind=annotations check_id=<each check run>"},
+               {"via": "github", "read": "gh api repos/{repo}/check-runs/{id}/annotations"}]
+    },
+    "pr.reviews": {
+      "label": "Human reviews", "per": "pr", "source": "qodo", "file": "review-data.json", "path": "read_evidence.sections.reviews",
+      "rule": {"type": "section_complete", "section": "reviews"},
+      "none_when": {"status": ["not_applicable"], "complete_empty": true},
+      "description": "Every review submitted on the PR",
+      "purpose": "Who approved or asked for changes at this head",
+      "fill": [{"via": "codebase", "read": "codebase read-review-data kind=reviews"}, {"via": "github", "read": "gh api repos/{repo}/pulls/{number}/reviews"}]
+    },
+    "pr.readiness": {
+      "label": "Merge readiness", "per": "pr", "source": "qodo", "file": "review-data.json", "path": "read_evidence.sections.readiness",
+      "rule": {"type": "section_complete", "section": "readiness"},
+      "none_when": {"status": ["not_applicable"]},
+      "description": "The PR's state, draft flag and mergeability",
+      "purpose": "Whether the PR can merge now",
+      "fill": [{"via": "codebase", "read": "codebase read-review-data kind=readiness"}]
+    },
+    "pr.findings": {
+      "label": "Qodo findings", "per": "pr", "source": "qodo", "file": "review-data.json", "path": "qodo_review",
+      "rule": {"type": "qodo_review_current"},
+      "description": "Qodo's review of the PR's head, read in full",
+      "purpose": "Qodo's findings and whether its review is current",
+      "fill": [{"via": "qodo", "read": "qodo read pr-review-session findings"}]
+    }
+  },
+  "widgets": {
+    "summary": {"label": "Product summary", "pages": ["Overview", "Requirements"], "fields": ["brief"]},
+    "verdict": {"label": "Merge status", "pages": ["Overview"], "fields": ["pr.findings", "pr.checks", "pr.statuses", "pr.annotations", "pr.patches", "pr.reviews"]},
+    "prstable": {"label": "Package contents", "pages": ["Overview"], "fields": ["pr.files", "pr.readiness", "pr.checks"]},
+    "rsum": {"label": "Qodo risk assessment", "pages": ["Overview"], "fields": ["pr.risk"]},
+    "assets": {"label": "Product assets", "pages": ["Requirements"], "fields": ["brief.assets"]},
+    "bhv": {"label": "Primary behaviors", "pages": ["Requirements"], "fields": ["flow.behaviors"]},
+    "decisions": {"label": "Agent decisions", "pages": ["Decisions"], "fields": ["pr.decisions"]},
+    "bdec": {"label": "Human decisions", "pages": ["Decisions"], "fields": ["flow.decisions"]},
+    "system": {"label": "System", "pages": ["System"], "fields": ["system"]},
+    "triage": {"label": "Findings review", "pages": ["Findings"], "fields": ["pr.triage"]},
+    "plan": {"label": "Code map", "pages": ["Code map"], "fields": ["pr.layers"]},
+    "walk": {"label": "Review walkthrough", "pages": ["Review walkthrough"], "fields": ["pr.layers"]},
+    "builder": {"label": "Execution paths", "pages": ["Execution paths"], "fields": ["builder.flows"]},
+    "bcon": {"label": "Contract changes", "pages": ["Contract changes"], "fields": ["flow.contracts"]},
+    "codechg": {"label": "Code changes", "pages": ["Code changes"], "fields": ["builder.files"]}
+  }
+}

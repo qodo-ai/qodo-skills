@@ -24,7 +24,7 @@ function rdFoot(step) {   // a narrow footer, centred: first, previous, where yo
 const rdTitle = (w, pid) => { const B = BLOCKS[w] || {}; return `<div class="ssum rd-ht"><span class="stile">${sico(w)}</span><h2>${esc(wname(w, rdPage(pid)))}</h2>${B.sub ? `<span class="ssub">${B.sub()}</span>` : ""}</div>`; };   // Stepper: the widget's title, above its content
 const rdPage = (id) => LAYOUT.pages.find((p) => p.id === id) || {};
 const rdWidget = ([w, pid], i, extra = "") => { const B = BLOCKS[w], pg = rdPage(pid);   // a widget as Reader and the export show it: its title bar, then all of it
-  return `<section class="rd-w" data-rdi="${i}"><div class="ssum rd-h"${extra}><span class="stile">${sico(w)}</span><h2>${esc(wname(w, pg))}</h2>${B.sub ? `<span class="ssub">${B.sub()}</span>` : ""}</div><div class="sbody">${widgetHtml(w)}</div></section>`; };
+  return `<section class="rd-w" data-rdi="${i}"><div class="ssum rd-h"${extra}><span class="stile">${sico(w)}</span><h2>${esc(wname(w, pg))}</h2>${B.sub ? `<span class="ssub">${B.sub()}</span>` : ""}</div><div class="sbody">${wBody(w)}</div></section>`; };
 const rdSecs = () => { let s = ""; const m = {}; navItems().forEach((x) => { if (x.widgets) m[x.id] = s; else s = x.label || ""; }); return m; };   // each page's section: the divider above it in the nav
 const rdBody = (seq, extra) => { const ps = [...new Set(seq.map((x) => x[1]))], sec = rdSecs();   // each page opens with a strip: its icon, section › name, and where it sits
   return seq.map((x, i) => { if (i && seq[i - 1][1] === x[1]) return rdWidget(x, i, extra(i)); const pg = rdPage(x[1]), s = sec[x[1]];

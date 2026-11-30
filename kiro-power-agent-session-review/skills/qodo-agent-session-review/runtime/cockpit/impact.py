@@ -170,7 +170,8 @@ def _pr_key(k, prs: dict):
     if isinstance(k, str) and k in prs:
         return k
     n = str(k).lstrip("#") if isinstance(k, (int, str)) and not isinstance(k, bool) else ""
-    hits = [key for key in prs if n.isdigit() and key.rsplit("#", 1)[-1] == n]
+    num = lambda key, p: (p or {}).get("number") if isinstance(p, dict) and (p or {}).get("number") is not None else (key.rsplit("#", 1)[-1] if "@" not in key else None)
+    hits = [key for key, p in prs.items() if n.isdigit() and str(num(key, p)) == n]   # by the PR's number (a promoted PR keeps its branch key); a branch's "#" isn't one
     return hits[0] if len(hits) == 1 else k
 
 

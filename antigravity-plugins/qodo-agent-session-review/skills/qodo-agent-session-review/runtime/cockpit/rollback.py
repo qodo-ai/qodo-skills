@@ -59,7 +59,9 @@ def normalize(raw, pr_keys: set[str]) -> tuple[dict | None, list[str]]:
             prs = [k for k in raw_prs if isinstance(k, str)]
             bad = [k for k in prs if k not in pr_keys]
             if bad:
-                warn.append(f"rollback.{part} {i + 1}: unknown prs {bad}")
+                warn.append(f"rollback.{part} {i + 1}: unknown prs {bad}" + ("; left out" if len(bad) == len(prs) else ""))
+                if len(bad) == len(prs):   # every PR it undoes is gone: its covers would hide real gaps
+                    continue
             cov = [c for c in raw_cov if isinstance(c, str)]
             if len(cov) > MAX_COVERS:   # said, not silently cut: the cut patterns would show up as uncovered files
                 warn.append(f"rollback.{part} {i + 1}: {len(cov)} covers patterns; only the first {MAX_COVERS} count (use a glob like dir/** instead)")

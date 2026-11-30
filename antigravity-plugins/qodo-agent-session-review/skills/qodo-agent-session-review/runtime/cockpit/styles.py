@@ -1,7 +1,4 @@
-"""Review styles: different ways to read the same session.
-
-`cockpit` is the app in app/; the others are single pages in app/styles/ rendered from cockpit.view.
-"""
+"""The review page: Work Package (app/styles/package.html), rendered from cockpit.view. `cockpit` is the notes app in app/."""
 from __future__ import annotations
 
 import json
@@ -16,31 +13,11 @@ STYLES_DIR = ROOT / "app" / "styles"
 STYLES: dict[str, dict] = {
     "cockpit": {"name": "Agent Session Review", "ready": True,
                 "what": "The full app: story, reading plan, walk, findings, notes, publish and memory."},
-    "focus": {"name": "Focus", "ready": True, "template": "focus.html",
-              "what": "Calm and tabbed: the overview holds the brief (One line, Why, What, How; How carries how it works, step by step), the reading-plan bar, merge danger (door, deploy order, blast radius, domains, findings and tests) and three places to start; architecture, changes, findings, the review walkthrough and your review each get a tab."},
-    "risk": {"name": "Briefing", "ready": True, "template": "focus.html",   # id kept: links and configs name "risk"
-             "what": "The big picture first, one level at a time: the brief, with plain answers on how the change works, what differs from the usual path, the key decisions and what changed in the contracts; then Merge Risk, what would go wrong and why, from each failure scenario's blast radius, potential damage and complexity; then where to start. Keyboard keys in the corner, and / asks Qodo about the review, with answers that point back into it."},
     "package": {"name": "Work Package", "ready": True, "template": "package.html",   # Work Package layout
-                "what": "Briefing's content in a Qodo-themed page: the Qodo header with the review's name and icon actions (refresh, styles, keys), the PRs and product assets first, then the brief, Merge Risk with a wide radar and one fold per factor, issues and CI, and the reading plan as a file tree; rich tooltips, keys in the header instead of a dock. When the review wrote its contracts (`system`), a System tab holds Shlomo Dalezman's Contract Map: the components with each contract on the arrow between them, then every contract with its code on both sides."},
-    "verdict": {"name": "Verdict", "ready": True, "template": "verdict.html",
-                "what": "The merge decision as four questions, each answered by a picture first: is this the right way to build it (the routes weighed, side by side, with what each reuses, builds and would have to prove), what it touches and how much that matters (a criticality map: declared, suggested or not declared, with protected paths), what could go wrong (Merge Risk on a reach-by-damage grid), and whether Qodo can approve it (the gate, bound to the commits it read)."},
-    "guided": {"name": "Guided Review", "ready": True, "template": "guided.html",
-               "what": "Brief → Read → Decide in one page: a short briefing, a reading plan with a time box, a decision queue and a review to copy."},
-    "behavior": {"name": "Behavior Diff", "ready": True, "template": "behavior.html", "needs": "behavior",
-                 "what": "Each file as + / − / ~ lines of behavior, each citing its code; read by file or by capability; one comment on many places."},
-    "console": {"name": "Review Console", "ready": True, "template": "console.html",
-                "what": "A dark console in three views: the overview maps the set and its merge lanes, the walkthrough takes each PR along a path of its layers with code to mark read, and your review gathers verdicts, decisions and notes."},
-    "onepage": {"name": "One-Page Brief", "ready": True, "template": "onepage.html",
-                "what": "Each PR on one calm page: the point, the summary in its own shapes, tables and code, the evidence (tests and checks), merge danger (one-way or two-way door, blast radius) and your outcome."},
-    "decisions": {"name": "Decision Review", "ready": True, "template": "decisions.html", "needs": "decisions",
-                  "what": "What the agent decided on its own: each decision in the diff against the plan (Qodo's review notes, the tickets), unplanned first, with its code; accept it, ask why or ask for a fix, then the rollout step by step with what to verify."},
-    "living": {"name": "Living Review", "ready": False,
-               "what": "Planned: the agent in the page (chat that re-lays out the canvas, requests to the session). Needs the claude.ai artifact runtime."},
-    "briefing": {"name": "Briefing", "ready": False, "what": "Planned: a paced walkthrough, one idea per screen."},
-    "literate": {"name": "Literate Review", "ready": False, "what": "Planned: the review as an article for someone who wasn't there."},
+                "what": "The review in a Qodo-themed page: the Qodo header with the review's name and icon actions (refresh, styles, keys), the PRs and product assets first, then the brief, Merge Risk with a wide radar and one fold per factor, issues and CI, and the reading plan as a file tree; rich tooltips, keys in the header instead of a dock. When the review wrote its contracts (`system`), a System tab holds Shlomo Dalezman's Contract Map: the components with each contract on the arrow between them, then every contract with its code on both sides."},
 }
 APP = "cockpit"      # the full app (app/index.html)
-DEFAULT = "package"  # what a review opens on when neither --style nor config "style" says otherwise
+DEFAULT = "package"  # the review page; the old review styles (focus, verdict, guided, ...) are gone
 # the product notice: a prominent toast over the content area (a desktop computer, the rule in bold, then what it means) until the reader acknowledges it
 NOTICE_BAR = ('<style>.ck-notice{position:fixed;z-index:50;bottom:max(20px,env(safe-area-inset-bottom,0px));left:var(--nvw,0px);right:0;margin:0 auto;width:min(600px,calc(100vw - var(--nvw,0px) - 32px));'
               'display:flex;align-items:center;gap:14px;padding:14px 14px 14px 16px;border:1px solid var(--accent-line,var(--line-strong));border-radius:12px;'
@@ -63,6 +40,12 @@ def names(ready_only: bool = True) -> list[str]:
     return [k for k, v in STYLES.items() if v["ready"] or not ready_only]
 
 
+def saved_style(cfg: dict) -> str:
+    """The style a saved config opens: always Work Package. An older install may have saved an old review style in
+    config "style"; those styles are gone, so that choice is ignored."""
+    return DEFAULT
+
+
 def require(style: str | None) -> str:
     style = (style or DEFAULT).lower()
     if style not in STYLES:
@@ -72,20 +55,55 @@ def require(style: str | None) -> str:
     return style
 
 
-def missing_content(style: str, data: dict) -> str | None:
-    """What the skill still has to write for this style, if anything."""
-    need = STYLES[style].get("needs")
-    if need == "behavior" and not data.get("behavior"):
-        return "This session has no behavior diff. Ask the skill for one (`/review-prs ... --style behavior`), or write `behavior` into enrich.json."
-    if need == "decisions" and not any(p.get("decisions") for p in data.get("prs", [])):
-        return "This session has no decisions yet. Ask the skill to write them (`/review-prs ... --style decisions`), or write `decisions` per PR into enrich.json."
-    return None
+def cli_style(style: str | None) -> str:
+    """--style from the command line: Work Package, or the notes app (cockpit). An old style's name says so in one line and opens Work Package."""
+    if style and style.lower() in STYLES:
+        return style.lower()
+    if style:
+        import sys
+        print(f"The {style!r} review style was removed; opening Work Package.", file=sys.stderr)
+    return DEFAULT
 
 
 def _json_tag(obj, **attrs) -> str:
     a = "".join(f' {k.replace("_", "-")}="{v}"' for k, v in attrs.items())
     # inside <script>: escape every '<' so data can never close the tag or open a comment
     return f'<script type="application/json"{a}>' + json.dumps(obj, ensure_ascii=False).replace("<", "\\u003c") + "</script>"
+
+
+# what a managed read gap means, in words: the part that wasn't read, why, and what the reader can do
+SECTION_NAMES = {"files": "Changed-file list", "comments": "PR comments", "inline_comments": "Inline comments", "reviews": "Reviews",
+                 "threads": "Review threads", "checks": "CI checks", "statuses": "Commit statuses", "annotations": "Check annotations",
+                 "readiness": "Merge readiness", "history": "Commit history"}
+SECTION_STATUS = {
+    "unavailable": ("Qodo can't read this from the git provider for this repository.", "Nothing to do here; the review works without it, but can't call this part clean."),
+    "permission_limited": ("Qodo's app doesn't have the permission to read this, so reading again won't change it.", "Give Qodo's app that permission on the repository, then use Refresh."),
+    "bounded": ("Reading stopped at its size limit before the end.", "Use Refresh to read it again."),
+    "malformed": ("Qodo returned something the review couldn't read.", "Use Refresh; if it happens again, report it."),
+}
+SECTION_UNCONFIRMED = ("It was read, but not confirmed complete.", "Use Refresh to read it again.")
+
+
+SECTION_FAILED = ("Qodo couldn't read it when the package was collected.", "Use Refresh to read it again.")   # unavailable with an error: a gateway or transport failure, not a missing capability
+
+
+def section_words(name: str, status: str, error: str = "") -> dict:
+    """One gap as words: {label, why, fix}; the raw name and status stay with it as the detail. An `unavailable`
+    read that recorded an error failed this time (Refresh may fix it); without one, the read isn't offered."""
+    why, fix = SECTION_FAILED if status == "unavailable" and error else SECTION_STATUS.get(status, SECTION_UNCONFIRMED)
+    return {"label": SECTION_NAMES.get(name, name.replace("_", " ").capitalize()), "why": why, "fix": fix}
+
+
+def collection_gap(data: dict) -> dict | None:
+    """The PRs asked for that didn't make it into the package, as {collected, requested, omitted, why, fix}; None when it's whole."""
+    coll = data.get("collection") or {}
+    if coll.get("complete") is not False:
+        return None
+    why = ("Collection stopped at its read limit before every PR was read." if coll.get("reason") == "budget_exhausted"
+           else "Some PRs couldn't be read.")
+    return {"collected": len(coll.get("collected_refs") or []), "requested": len(coll.get("requested_refs") or []),
+            "omitted": [str(r) for r in coll.get("omitted_refs") or []], "why": why,
+            "fix": "Use Refresh to try again, or start a review of the missing PRs on their own."}
 
 
 def evidence_limits(data: dict) -> dict:
@@ -96,38 +114,21 @@ def evidence_limits(data: dict) -> dict:
     for pr in data.get('prs', []):
         read = pr.get('read_evidence') or {}
         files = pr.get('files', [])
-        def done(f):   # a returned patch counts only with complete, nonempty items, as local_patch_evidence() requires
-            ev = f.get('patch_evidence') or {}
-            return ev.get('complete') is True and bool(ev.get('items')) and all(x.get('patch_complete') is True for x in ev['items'])
+        from .product import patch_confirmed as done   # the same proof local_patch_evidence() requires
         listed = pr.get('files_complete', ((read.get('sections') or {}).get('files') or {}).get('complete'))
         prs.append({'key': pr.get('key', ''), 'title': pr.get('title', ''), 'recorded': bool(read) or any(f.get('patch_evidence') for f in files),
                     'files_list_complete': listed is True, 'files_missing': max(0, int(pr.get('files_missing') or 0)),
-                    'sections': [{'name': k, 'status': str(v.get('status') or ''), 'complete': v.get('complete') is True} for k, v in (read.get('sections') or {}).items()],
+                    'sections': [{'name': k, 'status': str(v.get('status') or ''), 'complete': v.get('complete') is True, 'source': str(v.get('source') or ''), **section_words(k, str(v.get('status') or ''), str(v.get('error') or '')),
+                                  **({'capability': True, 'note': str(v.get('note') or '')} if v.get('status') == 'permission_limited' else {}),   # a permission Qodo's access lacks
+                                  'tried': [{'via': str(a.get('via') or ''), 'error': str(a.get('error') or '')} for a in (v.get('attempts') or [])[1:]
+                                            if isinstance(a, dict) and not a.get('ok')]}   # the fallback steps that failed after Qodo's read, each fixable here
+                                 for k, v in (read.get('sections') or {}).items()],
                     'files': len(files), 'files_open': [f.get('path', '') for f in files if f.get('patch_evidence') and not done(f)],
                     'files_unrecorded': sum(1 for f in files if not f.get('patch_evidence')),
+                    'files_github': sum(1 for f in files if (f.get('patch_evidence') or {}).get('source') == 'github'),
+                    'files_counted': sum(1 for f in files if f.get('patch_evidence') and done(f) and not all(isinstance(x, dict) and x.get('patch_complete') is True for x in f['patch_evidence'].get('items') or [])),   # proved by line counts, not by the server
                     'overlaps': [str(w) for w in pr.get('overlap_read_warnings') or []], 'qodo_error': str(pr.get('qodo_read_error') or '')})
     return {'prs': prs}
-
-
-def limits_block(lim: dict) -> str:
-    """Evidence limits for a style without the Work Package script (which shows them in its refresh details): one folded block, a line per PR."""
-    rows = []
-    for p in lim['prs']:
-        if not p['recorded']:
-            gaps = ['no completeness recorded, so no read can be confirmed complete']
-        else:
-            gaps = [f"{s['name']} not read in full ({s['status'] or 'unknown'})" for s in p['sections'] if not s['complete']]
-            if not p['files_list_complete'] and not any(s['name'] == 'files' and not s['complete'] for s in p['sections']):
-                gaps.append('changed-file list not confirmed complete')
-            if p['files_missing']:
-                gaps.append(f"{p['files_missing']} changed file(s) missing from the review")
-            if p['files_open'] or p['files_unrecorded']:
-                gaps.append(f"patches confirmed complete: {p['files'] - len(p['files_open']) - p['files_unrecorded']} of {p['files']}")
-        gaps += [f'overlapping work: {w}' for w in p.get('overlaps') or []] + ([f"Qodo findings: {p['qodo_error']}"] if p.get('qodo_error') else [])   # read failures show with or without completeness records
-        rows.append(f"<li><b>{_esc(p['key'])}</b>: {_esc('; '.join(gaps) or 'every section and patch read in full')}</li>")
-    return ('<details class="ck-limits" style="margin:16px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-size:13px">'
-            '<summary style="cursor:pointer;font-weight:600">Fetch requests</summary><p style="color:var(--muted)">Each PR is read through Qodo\'s managed tools, a page at a time. '
-            'Unread or unconfirmed evidence never counts as a clean review. Diagrams and fonts load from their public CDNs.</p><ul>' + ''.join(rows) + '</ul></details>')
 
 
 def _esc(s: str) -> str:
@@ -135,20 +136,15 @@ def _esc(s: str) -> str:
 
 
 def menu(sdir: Path, data: dict, mode: str, links: dict[str, str] | None = None) -> list[dict]:
-    """The style switcher's entries: how to open each ready style from this page. Served, the server renders any
-    style; a snapshot opens the styles exported next to it (`links`: style -> file). The rest carry the ask to copy
-    for Claude: a style whose content the skill hasn't written, or one not exported with this page."""
+    """How to open each page from this one: served, at its route; a snapshot, the file exported next to it (`links`:
+    style -> file), else the ask to copy for Claude."""
     out = []
     for k, v in STYLES.items():
         if not v["ready"]:
             continue
         url = ("/index.html" if k == APP else f"/s/{k}") if mode == "serve" else (links or {}).get(k)
         e = {"id": k, "name": v["name"], "what": v["what"], "url": url}
-        need = missing_content(k, data)
-        if need:
-            e["needs"] = "Not written yet."
-            e["ask"] = f"/review-prs write the {v['name'].lower()} for review session {sdir.name}, then export it in the {v['name']} style"
-        elif not url:
+        if not url:
             e["ask"] = f"/review-prs export review session {sdir.name} in the {v['name']} style"
         out.append(e)
     return out
@@ -170,26 +166,28 @@ def render(style: str, sdir: Path, *, mode: str = "snapshot", title: str | None 
            links: dict[str, str] | None = None, access_link: bool = False) -> str:
     """The style as a page fragment (title, fonts, styles, markup, scripts; no html/head/body).
     mode: "serve" (notes go to the local server) or "snapshot" (they stay in the reader's browser).
-    links: in a snapshot, the other styles exported next to it (style -> file name)."""
+    links: in a snapshot, the other pages exported next to it (style -> file name)."""
     style = require(style)
     if style == APP:
         raise ValueError("Agent Session Review style is the app itself; use export.build")
     data = data or json.loads((sdir / "review-data.json").read_text())
-    view = view_data(sdir, inline_media=(mode != "serve"), data=data, story_media=(style == "onepage"))
+    view = view_data(sdir, inline_media=(mode != "serve"), data=data)
     if mode != "serve":   # a shared page never carries or applies the exporter's personal preferences to its readers
         view["prefs"] = {"enabled": False, "rules": []}
     meta = STYLES[style]
     host = {"mode": mode, "style": style, "cockpit": "/index.html" if mode == "serve" else None,
             "styles": menu(sdir, data, mode, links),
-            "missing": missing_content(style, data), "recipes": _recipes(),
+            "recipes": _recipes(),
             "session": sdir.name if mode == "serve" else None}
+    from .widget_schema import for_page
+    host["widget_data"] = for_page(data, sdir)   # each displayed widget: valid, gap or unavailable, by the stored widget data schema
     if mode == "serve":   # your app settings, the same in every session; a snapshot keeps its reader's own
         from . import appstate
         host["app"] = {"keys": list(appstate.APP_KEYS), "state": appstate.load(), "path": str(appstate.path())}
     tpl = (STYLES_DIR / meta["template"]).read_text()
     if '{{PACKAGE_SCRIPT}}' in tpl:
         script = (STYLES_DIR / 'package.js').read_text()
-        for mark, part in (('/*@READER@*/', 'reader.js'), ('/*@EVIDENCE@*/', 'evidence.js'), ('/*@WELCOME@*/', 'welcome.js'), ('/*@NAV@*/', 'nav.js')):   # parts in their own files keep package.js under the 512 KiB limit
+        for mark, part in (('/*@READER@*/', 'reader.js'), ('/*@EVIDENCE@*/', 'evidence.js'), ('/*@WIDGETDATA@*/', 'widgetdata.js'), ('/*@HUMANDEC@*/', 'humandec.js'), ('/*@SCOPE@*/', 'scope.js'), ('/*@WELCOME@*/', 'welcome.js'), ('/*@NAV@*/', 'nav.js'), ('/*@OWNSTYLES@*/', 'ownstyles.js')):   # parts in their own files keep package.js under the 512 KiB limit
             script = script.replace(mark, (STYLES_DIR / part).read_text(), 1)
         tpl = tpl.replace('{{PACKAGE_SCRIPT}}', (STYLES_DIR / 'product-state.js').read_text() + '\n' + script)
     kit = (STYLES_DIR / "kit.js").read_text()
@@ -201,14 +199,11 @@ def render(style: str, sdir: Path, *, mode: str = "snapshot", title: str | None 
         head, _, rest = NOTICE.partition('. ')   # the rule as its title, the rest below it
         tpl += NOTICE_BAR.replace('{{TITLE}}', head).replace('{{NOTICE}}', rest)
         host['limits'] = evidence_limits(data)   # shown in the refresh details, in full in a dialog
-        if '{{PACKAGE_SCRIPT}}' not in (STYLES_DIR / meta['template']).read_text():   # other styles have no refresh details: the limits as a block on the page
-            tpl += limits_block(host['limits'])
     if mode == "serve" and access_link:   # served to a browser that already holds access: Open in external browser asks the server to open a one-time link (never in a snapshot, never a key in the page)
         host['access_link'] = True
-    if enabled(data) and (data.get('collection') or {}).get('complete') is False:
-        coll = data['collection']
-        gap = f"Work package collection incomplete: {len(coll.get('collected_refs') or [])} of {len(coll.get('requested_refs') or [])} requested changes retained. Omitted: {', '.join(coll.get('omitted_refs') or []) or 'some source evidence'}."
-        tpl = tpl.replace('</title>', '</title><div role="status" style="padding:12px;background:var(--surface);color:var(--ink);border:1px solid var(--line)">' + _esc(gap) + '</div>', 1)
+    gap = collection_gap(data) if enabled(data) else None
+    if gap:   # drawn above every page, never above <body> where the fixed header and nav cover it
+        host['collection_gap'] = gap
     html = tpl.replace("{{TITLE}}", _esc(page_title), 1)
     extra = ""
     if "{{WALKTHROUGH}}" in html:   # Execution paths, Code changes and Finding review: always drawn, with data only when the session has their files

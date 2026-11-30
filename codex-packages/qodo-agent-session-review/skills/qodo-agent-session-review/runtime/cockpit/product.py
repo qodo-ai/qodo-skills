@@ -56,6 +56,21 @@ NOTICE = ('Local review and export only. Notes and accept/dismiss marks stay on 
           'they do not publish comments, resolve provider threads or change Qodo dispositions.')
 
 
+def qodo_note(pr):
+    """Why the PR's Qodo findings aren't Qodo's complete review of its head, so a count is never shown as current."""
+    rv = pr.get('qodo_review') or {}
+    if pr.get('qodo_read_error'):
+        return f"Qodo's findings couldn't be read: {pr['qodo_read_error']}"
+    if pr.get('qodo_source') == 'comments':
+        return "From Qodo's PR comments, not its review of this commit"
+    if rv.get('commit') and pr.get('head_sha') and rv['commit'] != pr['head_sha']:
+        return f"From Qodo's review of an earlier commit ({rv['commit'][:7]})"
+    own = [f for f in pr.get('findings') or [] if isinstance(f, dict) and f.get('source') != 'agent' and not f.get('scanner')]   # a scanner's or the agent's finding isn't Qodo's review
+    if not own and (pr.get('qodo_source') in (None, 'none') or not rv.get('status')):
+        return "No Qodo review of this commit"
+    return "Qodo's review of this commit isn't complete"
+
+
 def qodo_current(pr):
     rv = pr.get('qodo_review') or {}
     return bool(pr.get('qodo_source') == 'cli' and pr.get('head_sha') and
@@ -89,6 +104,17 @@ def presentation_links(value):
     return value
 
 
+def patch_confirmed(file):
+    """A file's patch counts as read in full when the server proved every item complete, or when it left them
+    unknown and the patch proves itself (managed.patch_proof: full byte coverage and matching +/- line counts)."""
+    from .adapters.managed import patch_proof
+    patch = file.get('patch_evidence') or {}
+    items = patch.get('items') or []
+    if patch.get('complete') is True and items and (patch.get('proof') or all(isinstance(i, dict) and i.get('patch_complete') is True for i in items)):
+        return True
+    return patch.get('complete') is None and patch_proof(patch, file.get('provider_file') or file) is not None   # a package saved before the proof was recorded
+
+
 def local_patch_evidence(pr):
     """Local collection quality, independent of Qodo's authoritative review run."""
     files = ((pr.get('read_evidence') or {}).get('sections') or {}).get('files') or {}
@@ -96,11 +122,7 @@ def local_patch_evidence(pr):
         return {'complete':False, 'reason':'Changed-file list completeness is unknown.'}
     if pr.get('files_missing', 0) > 0:
         return {'complete':False, 'reason':f"{pr['files_missing']} known changed files are missing."}
-    missing = []
-    for file in pr.get('files', []):
-        patch = file.get('patch_evidence') or {}
-        if patch.get('complete') is not True or not patch.get('items') or not all(item.get('patch_complete') is True for item in patch['items']):
-            missing.append(file.get('path') or 'unknown file')
+    missing = [file.get('path') or 'unknown file' for file in pr.get('files', []) if not patch_confirmed(file)]
     if missing:
         return {'complete':False, 'reason':'Patch evidence is missing or incomplete for ' + ', '.join(missing) + '.'}
     return {'complete':True, 'reason':None}
@@ -119,6 +141,8 @@ def project_pr(pr):
     sections = (pr.get('read_evidence') or {}).get('sections') or {}
     known = lambda kinds: all((sections.get(k) or {}).get('complete') is True for k in kinds)
     ci = known(('checks', 'statuses'))
+    ci_gaps = [{'section': k, 'kind': 'capability' if (sections.get(k) or {}).get('status') == 'permission_limited' else 'read',
+                'status': (sections.get(k) or {}).get('status')} for k in ('checks', 'statuses') if (sections.get(k) or {}).get('complete') is not True]
     scans = []
     for scan in pr.get('scans') or []:
         observed = scan.get('observed_status', scan.get('status'))
@@ -127,11 +151,12 @@ def project_pr(pr):
                       'status': observed if authoritative else 'unknown',
                       'text': scan.get('text') if authoritative else 'Comment evidence; current-head scanner run unverified'})
     review = qodo_current(pr)
+    note = None if review else qodo_note(pr)
     patch_proof = local_patch_evidence(pr)
     patches = patch_proof['complete']
     complete = not pr.get('collection_incomplete') and patches and review and ci and known(('comments', 'inline_comments', 'annotations')) and all(s['authoritative'] for s in scans)
     return presentation_links({**pr, 'product': True, 'scans': scans, 'findings': [project_finding(pr, f) for f in pr.get('findings', [])],
-            'product_evidence': {'qodo_complete': review, 'ci_complete': ci, 'patches_complete': patches, 'patches_reason': patch_proof['reason'], 'quality_complete': complete}})
+            'product_evidence': {'qodo_complete': review, 'ci_complete': ci, 'ci_gaps': ci_gaps, 'patches_complete': patches, 'patches_reason': patch_proof['reason'], 'quality_complete': complete, 'qodo_note': note}})
 
 
 def project_data(data):

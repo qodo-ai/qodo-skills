@@ -113,6 +113,8 @@ def _pr_view(p: dict) -> dict:
     keep = ("id", "source", "category", "severity", "severity_guessed", "status", "closed_as", "verdict", "path", "line", "end_line", "side", "title", "stance", "url", "scanner", "local", "status_why", "qodo_type", "review_source", "git_sha", "review_run_id", "created_at", "commit", "qodo_id", "source_location", "current_anchor")
     return {
         "key": p["key"], "repo": p["repo"], "number": p["number"], "title": p["title"], "url": p.get("url"),
+        **({"kind": "branch", "local": p.get("local"), "local_review": p.get("local_review"), "commits": len(p.get("commits") or []),
+            "authors": p.get("authors")} if p.get("kind") == "branch" else {}),   # Pre-PR: a local branch, not a PR yet
         "author": p.get("author"), "base": p.get("base"), "head": p.get("head"), "head_sha": p.get("head_sha"), "base_sha": p.get("base_sha"),
         "add": p.get("additions", 0), "del": p.get("deletions", 0),
         **({"review_decision_complete": p.get("review_decision_complete")} if p.get("product") else {}), "approvals": p.get("approvals") or [], "changes_requested": p.get("changes_requested") or [],   # human reviews at collection time
@@ -181,13 +183,38 @@ def title_of(data: dict) -> str:
     return (st[0].get("title") if st else None) or (data["prs"][0]["title"] if len(data.get("prs", [])) == 1 else "PR review")
 
 
+def friendly(title: str, data: dict | None = None) -> str:
+    """A PR title as a feature name: no "feat:" style prefix, no "- 2 of 3" part number; a branch name stays as it is."""
+    if any(p.get("kind") == "branch" and title == p.get("head") for p in (data or {}).get("prs") or []):
+        return title
+    t = re.sub(r"^\s*\w+(\([^)]*\))?!?:\s*", "", title)
+    t = re.sub(r"\s*[-–(]\s*\d+\s*(of|/)\s*\d+\)?\s*$", "", t).strip()
+    return t[:1].upper() + t[1:] if t else title
+
+
+def auto_title(data: dict, short: bool = False) -> str:
+    """The package's name when nobody named it: its story's title, else what most of its changes are named for, else
+    the first change's name and how many more (never just one change's, which another package may be named for)."""
+    title = friendly(title_of(data), data) if short else title_of(data)   # a story's headline as written; short: as the switcher reads it
+    if title == "PR review" and data.get("prs"):   # no story yet
+        names = [friendly(p.get("title") or "", data) for p in data["prs"]]
+        best = max(names, key=names.count)
+        if best and (len(names) == 1 or names.count(best) > 1):
+            title = best
+        elif best:
+            title = f"{names[0]} + {len(names) - 1} more"
+    return title
+
+
 def blurb_of(data: dict) -> str:
     prs = data.get("prs", [])
     repos = sorted({p["repo"] for p in prs})
-    n = len(prs)
+    b = sum(p.get("kind") == "branch" for p in prs)
+    n = len(prs) - b
     lines = sum(p.get("additions", 0) + p.get("deletions", 0) for p in prs)
     where = repos[0] if len(repos) == 1 else f"{len(repos)} repos"
-    return f"{n} PR{'s' if n != 1 else ''} in {where} · {lines:,} changed lines"
+    what = " · ".join(x for x in ((n or not b) and f"{n} PR{'s' if n != 1 else ''}", b and f"{b} local branch{'es' if b != 1 else ''}") if x)
+    return f"{what} in {where} · {lines:,} changed lines"
 
 
 def _prefs(sdir: Path) -> dict:
@@ -213,7 +240,7 @@ def view_data(sdir: Path, *, inline_media: bool = False, data: dict | None = Non
         data = project_data(data)
     ctx = data.get("context") or {}
     effective_impact = data.get("impact") or _derived_impact(data)
-    out = {"case": data["session"], "session": data["session"], "title": package_name(sdir) or title_of(data), "blurb": blurb_of(data),
+    out = {"case": data["session"], "session": data["session"], "title": package_name(sdir) or auto_title(data), "blurb": blurb_of(data),
            "collection": data.get("collection"), "product": bool(data.get("product")), "demo": bool(data.get("demo")), "dummy": bool(data.get("dummy")), "story": data.get("story") or [], "sources": ctx.get("sources", []), "related": ctx.get("related", []),
            "impact": effective_impact, "impact_source": "review" if data.get("impact") else "diff",
            "deploy": data.get("deploy") or [], "door": data.get("door"), "notices": data.get("notices") or [],

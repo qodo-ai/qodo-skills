@@ -17,10 +17,22 @@ def canonical_identity(pr):
 def validate_identities(prs):
     grouped = defaultdict(set)
     for pr in prs:
+        if pr.get('kind') == 'branch' and not pr.get('identity'):
+            continue   # an unregistered local repo: nothing to confuse it with
         grouped[pr['repo']].add(canonical_identity(pr))
     if any(len(identities) > 1 for identities in grouped.values()):
         raise ReadError('The same repository path maps to different provider/hosts. Review these repositories in separate sessions; no associations were built.')
     return prs
+
+
+OVERLAP_ROWS = 10
+
+
+def cut_short(result, rows, limit):
+    """A list read could be missing rows: it filled its cap, or says there is more."""
+    more = any(result.get(k) for k in ('truncated', 'next_page_token', 'next_cursor', 'has_more', 'qar_operation_result_truncated'))
+    total = result.get('total_count')
+    return more or len(rows) >= limit or (isinstance(total, int) and total > len(rows))
 
 
 def _rows(result):
@@ -31,8 +43,9 @@ def _rows(result):
 
 
 @bounded_operation
-def collect(refs, default_repo, cfg):
+def collect(refs, default_repo, cfg, branches=()):
     from .collect import build
+    from .branch_scope import collect as branch
     client = Client()
     requested = list(refs)
     prs, omitted = [], []
@@ -46,31 +59,104 @@ def collect(refs, default_repo, cfg):
                 raise
             omitted = requested[index:]
             break
-    meta = {'complete': not omitted, 'requested_refs': requested, 'collected_refs': requested[:len(prs)],
+    kept = len(prs)   # PRs collected before the budget ran out; branches come after and aren't refs
+    for spec in branches:   # local git only: never cut short by the read budget
+        prs.append(branch(spec))
+        validate_identities(prs)
+    meta = {'complete': not omitted, 'requested_refs': requested, 'collected_refs': requested[:kept],
             'omitted_refs': omitted, 'default_repo': default_repo,
-            'reason': 'budget_exhausted' if omitted else None}
+            'reason': 'budget_exhausted' if omitted else None,
+            **({'requested_branches': [p['spec'] for p in prs if p.get('kind') == 'branch']} if branches else {})}
     return build(prs, cfg, collection_meta=meta)
 
 
 
 @bounded_operation
-def refresh(sdir, old, cfg):
+def refresh(sdir, old, cfg, refs=None, default_repo=None, branches=None):
     from .product import scope
     from .session_writer import session_writer
     with scope({'product': True}), session_writer(sdir):
         # The caller may have read before a newer enrichment was accepted.
         current = json.loads((sdir / 'review-data.json').read_text())
-        return _refresh(sdir, current, cfg)
+        return _refresh(sdir, current, cfg, refs, default_repo, branches)
 
 
-def _refresh(sdir, old, cfg):
+def _same_repo(saved, repo):
+    """GitHub paths are case-insensitive; other providers' are compared exactly."""
+    return saved['repo'] == repo or ((saved.get('identity') or {}).get('provider') == 'github' and saved['repo'].casefold() == repo.casefold())
+
+
+def _same_change(a, b, default=None):
+    """Two refs to one PR: owner/repo#7 and its URL are the same change."""
+    try:
+        (ra, na, ha), (rb, nb, hb) = parse_ref(a, default), parse_ref(b, default)
+    except ValueError:
+        return a == b
+    return ra.lower() == rb.lower() and na == nb and (not ha or not hb or ha.lower() == hb.lower())
+
+
+def _branches(old, requested, branches, scoped, default=None):
+    """Re-read the package's local branches. A branch that now has an open PR continues as that PR, under the same
+    key and with its repository identity, so notes, marks and enrichment stay attached:
+    (branch entries, PR refs it adds, {ref: kept key}, {ref: identity}). A PR already in scope just replaces the branch."""
+    from .branch_scope import BranchError, PrLookupError, collect as branch, open_pr, same_spec
+    saved = [p for p in old.get('prs') or [] if p.get('kind') == 'branch']
+    specs = list(branches) if scoped else (old.get('collection') or {}).get('requested_branches') or [p['spec'] for p in saved if p.get('spec')]
+    out, refs, keys, ids, origin = [], [], {}, {}, {}
+    for spec in specs:
+        before = next((p for p in saved if p.get('spec') and same_spec(p['spec'], spec)), None)
+        try:
+            entry = branch(spec, identity=(before or {}).get('identity'))
+        except BranchError as e:   # its checkout or branch is gone, or it was merged: keep what was saved, refresh the rest
+            if not before:
+                raise
+            out.append({**before, 'collection_warning': f"{before['key']}: {e}; kept as it was"})
+            continue
+        if before and entry['repo'] != before['repo']:   # the checkout now points at another repository: new work, not this branch's
+            before = None
+        try:
+            found = open_pr(entry)
+        except PrLookupError as e:   # couldn't check: stays the branch, and the refresh says why it may have a PR it didn't find
+            found = None
+            entry['collection_warning'] = f"{(before or entry)['key']}: couldn't check for an open PR ({e}); kept as the local branch"
+        url = (found or {}).get('html_url') or ''
+        if found and not url.startswith(('https://', 'http://')):
+            url = f"{entry['repo']}#{found['number']}"   # a list row without a link: the repo and number name it as well
+        if found:
+            same = next((r for r in list(requested) + refs if _same_change(r, url, default)), None)
+            had = any(p.get('number') is not None and _same_change(p.get('url') or f"{p['repo']}#{p['number']}", url, default)
+                      for p in old.get('prs') or [])   # the PR was already in the package, with its own key and notes
+            ref = same or url
+            if same is None:
+                refs.append(url)
+            if not had and ref not in keys:   # the branch's key and identity carry over to the PR, however it was asked for
+                keys[ref] = (before or entry)['key']
+                if (before or entry).get('identity'):
+                    ids[ref] = (before or entry)['identity']
+            origin[ref] = ({**entry, 'key': (before or entry)['key']}, same is not None)   # kept if the PR isn't this branch's work; and was the PR asked for itself
+            continue
+        if before:
+            entry['key'] = before['key']
+        out.append(entry)
+    return out, refs, keys, ids, origin
+
+
+def _refresh(sdir, old, cfg, refs=None, default_repo=None, branches=None):
     from .collect import build, _events
     client = Client()
     prs = []
     previous_collection = old.get('collection') or {}
-    requested = previous_collection.get('requested_refs') or [p.get('url') or f"{p['repo']}#{p['number']}" for p in old['prs']]
+    # refs: the package's new scope (PRs added or removed); otherwise what it was asked for before
+    scoped = refs is not None or branches is not None
+    requested = list(refs or []) if scoped else previous_collection.get('requested_refs') or [p.get('url') or f"{p['repo']}#{p['number']}" for p in old['prs'] if p.get('kind') != 'branch']
+    default = default_repo if scoped else previous_collection.get('default_repo')
+    local, promoted, kept_keys, promoted_ids, origin = _branches(old, requested, branches or [], scoped, default)
+    gone = [p.pop('collection_warning') for p in local if p.get('collection_warning')]
+    requested += promoted
+    skipped = set()
+    kept_keys = {**(previous_collection.get('scope_keys') or {}), **kept_keys}
     for ref in requested:
-        repo, number, host = parse_ref(ref, previous_collection.get('default_repo'))
+        repo, number, host = parse_ref(ref, default)
         collected = previous_collection.get('collected_refs') or []
         paired = list(zip(collected, old['prs'])) if len(collected) == len(old['prs']) else []
         # Exact saved inputs and returned native URLs bind to the identity observed at collection.
@@ -79,17 +165,41 @@ def _refresh(sdir, old, cfg):
                  (not host or (p.get('identity') or {}).get('provider_host') == host)]
         if len(saved) > 1:
             raise ReadError('Saved input reference maps to multiple changes; no identity was selected')
-        previous = saved[0] if saved else next((p for p in old['prs'] if p['repo'] == repo and p['number'] == number and
+        previous = saved[0] if saved else next((p for p in old['prs'] if _same_repo(p, repo) and p['number'] == number and
                          (not host or (p.get('identity') or {}).get('provider_host') == host)), {})
-        pr = client.change(repo, number, host, identity=previous.get('identity'))
-        pr['key'] = previous.get('key') or pr['key']
+        pr = client.change(repo, number, host, identity=previous.get('identity') or promoted_ids.get(ref))
+        if pr.get('collection_error'):   # neither Qodo nor GitHub could read it: keep the saved snapshot rather than replace it with nothing
+            raise ReadError(pr['collection_error'])
+        own = False   # a PR the package asked for itself keeps its own key when the branch stays beside it
+        if ref in origin:
+            from .branch_scope import pr_relation
+            entry, asked = origin[ref]
+            rel = pr_relation(entry, pr.get('head_sha'))
+            if rel != 'covers':   # behind: unpushed local commits stay in the review; None: a fork's same-named branch, say
+                local.append(entry)
+                gone.append(f"{entry['key']}: " + (f"has local commits {ref} doesn't have yet; kept as the local branch until they're pushed"
+                                                   if rel == 'behind' else f"{ref} isn't this branch's work; kept as the local branch")
+                            + (f", and {ref} stays as asked" if asked else ""))
+                if not asked:   # added only to promote the branch: dropped again
+                    skipped.add(ref)
+                    continue
+                own = True
+                kept_keys.pop(ref, None)   # nor later, once it covers the branch: its own key holds its notes and enrichment by then
+            else:
+                pr['promoted_from'] = entry['key']
+        pr['key'] = (None if own else kept_keys.get(ref)) or previous.get('key') or pr['key']
         if previous.get('agent_finding_ids') or any(f.get('source') == 'agent' for f in previous.get('findings', [])):
             from .agent_findings import remembered
             pr['agent_finding_ids'] = remembered(previous)
         prs.append(pr)
         validate_identities(prs)
+    requested = [r for r in requested if r not in skipped]
+    prs += local
+    validate_identities(prs)
     meta = {'complete': True, 'requested_refs': requested, 'collected_refs': requested,
-            'omitted_refs': [], 'default_repo': previous_collection.get('default_repo'), 'reason': None}
+            'omitted_refs': [], 'default_repo': default, 'reason': None,
+            **({'requested_branches': [p['spec'] for p in local]} if local or previous_collection.get('requested_branches') else {}),
+            **({'scope_keys': {r: k for r, k in kept_keys.items() if r in requested}} if kept_keys else {})}
     known = {e.get('github_id') for e in _events(sdir) if e.get('github_id')}
     snapshot_path = sdir / 'review-data.json'
     snapshot = snapshot_path.read_bytes()
@@ -100,10 +210,10 @@ def _refresh(sdir, old, cfg):
             from .reviewers import basis
             data['reviewers'] = {**old['reviewers'], 'stale': old['reviewers'].get('basis') != basis(data)}
         write_json(sdir / 'review-data.json', data)
-        warnings = []
+        warnings = list(gone)
         if (sdir / 'enrich.json').is_file():
             from .enrich import enrich
-            warnings = enrich(sdir, json.loads((sdir / 'enrich.json').read_text()))['warnings']
+            warnings += enrich(sdir, json.loads((sdir / 'enrich.json').read_text()), reapply=True)['warnings']
         return {'session': sdir.name, 'warnings': warnings}
     except BaseException:
         # Rebuild and re-enrichment are one saved-snapshot operation. Local events are
@@ -125,6 +235,10 @@ def _refresh(sdir, old, cfg):
 def live_state(prs, since_default=''):
     out, client = {}, Client()
     for pr in prs:
+        if pr.get('kind') == 'branch':
+            from .branch_scope import live
+            out[pr['key']] = live(pr)
+            continue
         try:
             identity = pr.get('identity') or client.identity(pr['repo'], pr.get('provider_host'))
             ctx = client.read('codebase', 'get-change-context', **identity, change_number=pr['number'])
@@ -183,6 +297,8 @@ def overlaps(prs, cfg, session=None):
     own = {(canonical_identity(p), p['number']) for p in prs}
     grouped = defaultdict(list)
     for p in prs:
+        if p.get('kind') == 'branch' and not p.get('identity'):
+            continue   # not registered with Qodo: other work in its repo can't be listed
         grouped[canonical_identity(p)].append(p)
     if (cfg.get('overlaps') or {}).get('enabled') is False:
         return [], []
@@ -191,10 +307,11 @@ def overlaps(prs, cfg, session=None):
         identity = ours[0]['identity']
         for state in ('open', 'merged'):
             try:
-                result = client.read('codebase', 'list-prs', repo=identity.get('repository_url') or repo, state=state, max_results=10)
+                result = client.read('codebase', 'list-prs', repo=identity.get('repository_url') or repo, state=state, max_results=OVERLAP_ROWS)
                 rows = _rows(result)
-                warnings.append(f'overlaps: {repo} {state} discovery bounded to 10 changes; not exhaustive')
-                for row in rows[:10]:
+                if cut_short(result, rows, OVERLAP_ROWS):
+                    warnings.append(f'overlaps: {repo} {state} discovery bounded to {OVERLAP_ROWS} changes; not exhaustive')
+                for row in rows[:OVERLAP_ROWS]:
                     number = row.get('number') or row.get('pr_number')
                     if not number or (canonical, number) in own:
                         continue
@@ -206,7 +323,7 @@ def overlaps(prs, cfg, session=None):
                         warnings.append(f'overlaps: {repo}#{number} files incomplete/unknown')
                     changed = {f.get('filename') or f.get('path') for f in files['items']}
                     other = {'repo': repo, 'number': number, 'key': f'{canonical[0]}@{canonical[1]}/{repo}#{number}', 'title': row.get('title'),
-                             'url': row.get('url'), 'state': state, 'read_evidence': {'context': context, 'files': files}}
+                             'url': row.get('url') or row.get('html_url'), 'state': state, 'read_evidence': {'context': context, 'files': files}}
                     for pr in ours:
                         for f in pr['files']:
                             if f['path'] in changed:
@@ -216,7 +333,7 @@ def overlaps(prs, cfg, session=None):
                 warnings.append(f'overlaps: {repo} {state} unavailable: {e}')
     for pr in prs:
         pr['overlap_spans'] = []
-        pr['overlap_read_warnings'] = warnings
+        pr['overlap_read_warnings'] = [w for w in warnings if w.startswith(f"overlaps: {pr['repo']} ") or w.startswith(f"overlaps: {pr['repo']}#")]
     return out, warnings
 
 
@@ -228,7 +345,9 @@ def reviewers(data, cfg, max_calls):
     excluded = {p.get('author') for p in data['prs']} | {data.get('reviewer_login')}
     owned, gaps = {}, {}
     for pr in data['prs']:
-        identity = pr['identity']
+        identity = pr.get('identity')
+        if not identity:   # a local branch Qodo doesn't know: no history to suggest reviewers from
+            continue
         try:
             if calls >= max_calls:
                 break

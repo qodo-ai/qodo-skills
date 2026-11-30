@@ -31,8 +31,9 @@ def _git(cwd: str | None, *args: str) -> str | None:
 
 
 def _repo_of(url: str | None) -> str | None:
-    m = re.search(r"github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?/?$", url or "")
-    return m.group(1) if m else None
+    """owner/repo (or a deeper GitLab/Azure path) of a remote URL, any provider."""
+    from ..branch_scope import remote_repo
+    return remote_repo(url)[1]
 
 
 def _fid(f: dict) -> str:
@@ -76,6 +77,14 @@ def _digest(result: dict) -> str:
     return hashlib.sha1(json.dumps(result, sort_keys=True, default=str).encode()).hexdigest()[:12]
 
 
+def _kept(rec: dict) -> str:
+    """A kept review's identity: its result and what it reviewed. Two branches' identical outputs (the same failure,
+    say) stay two records; the same result handed over twice for one branch is one."""
+    who = [rec["pr"]] if rec.get("pr") else [str(rec.get("repo") or "").lower(), rec.get("branch")]   # a PR's review is the PR's; a branch's, its repo and branch
+    who.append(rec.get("commit"))
+    return _digest({"result": rec.get("result"), "for": who})
+
+
 def _ran_at(result: dict) -> str | None:
     """When the review ran: its checkpoint, current run timing, else its newest finding."""
     meta = result.get("meta") if isinstance(result.get("meta"), dict) else {}
@@ -84,6 +93,31 @@ def _ran_at(result: dict) -> str | None:
     timing = run.get('timing') if isinstance(run.get('timing'), dict) else {}
     made = [str(f["created_at"]) for f in _all(result) if f.get("created_at")]
     return _first(cp, "created_at") or _first(timing, 'finished_at', 'started_at') or (max(made) if made else None)
+
+
+def failure(result) -> dict | None:
+    """{code, message} of a `qodo review --json` run that failed, else None: its error object or string, or an
+    `ok: false` / error status with a code or message and no findings list."""
+    if not isinstance(result, dict):
+        return None
+    meta = result.get("meta") if isinstance(result.get("meta"), dict) else {}
+    cov, fs = meta.get("coverage") if isinstance(meta.get("coverage"), dict) else {}, result.get("finding_state") if isinstance(result.get("finding_state"), dict) else {}
+    if isinstance(result.get("findings"), list) and not result.get("error"):   # a result: failed only when it says it covered part of the change
+        if cov.get("complete") is False or fs.get("complete") is False:
+            return {"code": "incomplete", "message": "the local review covered only part of the branch; run it again"}
+        return None
+    err = result.get("error")
+    if isinstance(err, dict):
+        code, msg = err.get("code"), err.get("message") or err.get("detail")
+    elif isinstance(err, str):
+        code, msg = result.get("code"), err
+    elif result.get("ok") is False or str(result.get("status") or "").lower() in ("error", "failed") or result.get("code"):
+        code, msg = result.get("code"), result.get("message") or result.get("detail")
+    else:
+        return None
+    if not (code or msg):
+        return None
+    return {"code": str(code)[:80] if code else None, "message": str(msg or code)[:300]}
 
 
 def norm_pr(ref: str | None) -> str | None:
@@ -96,12 +130,23 @@ def norm_pr(ref: str | None) -> str | None:
     return f"{m.group(1)}#{m.group(2)}"
 
 
+def _full_sha(cwd: str | None, commit: str | None) -> str | None:
+    """A short SHA given as --commit, as the checkout's full one, so it matches the branch tip; anything else as given."""
+    if commit and cwd and re.fullmatch(r"[0-9a-fA-F]{4,39}", commit):
+        return _git(cwd, "rev-parse", "--verify", "--quiet", commit + "^{commit}") or commit
+    return commit
+
+
 def add(result: dict, *, pr: str | None = None, repo: str | None = None, branch: str | None = None,
         commit: str | None = None, cwd: str | None = None) -> dict:
     """Keep one `qodo review --json` result for the PR it belongs to. Repo and branch come from the findings
     themselves, else from git in `cwd`, the author's checkout (never Agent Session Review's own, where its commands usually
     run); `pr` names the PR when those won't find it (a fork, say). The reviewed commit is never taken from the
-    checkout: the author may have committed since the review ran."""
+    checkout: the author may have committed since the review ran. A run that failed (`qodo review --json` printed an
+    error, such as repo_not_connected) is kept too, with its reason, so the page can say why there are no findings."""
+    failed = failure(result)
+    if failed:
+        result = {"findings": [], "failed": failed}
     if not isinstance(result, dict) or not isinstance(result.get("findings"), list):
         raise ValueError("not a `qodo review --json` result: no findings list")
     if cwd and Path(cwd).resolve() == ROOT:
@@ -114,19 +159,24 @@ def add(result: dict, *, pr: str | None = None, repo: str | None = None, branch:
            "repo": repo or (pr.split("#")[0] if pr else None) or org or _repo_of(_git(cwd, "remote", "get-url", "origin")),
            "branch": branch or next((f["branch_name"] for f in found if f.get("branch_name")), None)
                      or _git(cwd, "rev-parse", "--abbrev-ref", "HEAD"),
-           "commit": commit, "ran_at": _ran_at(result), "added_at": now_iso(), "result": result}
+           "commit": _full_sha(cwd, commit), "ran_at": _ran_at(result), "added_at": now_iso(), "result": result}
     if rec["branch"] == "HEAD":   # detached: no branch to match a PR by
         rec["branch"] = None
+    if not rec["repo"] and not rec["pr"] and cwd:   # no remote: the name branch collection gives the checkout (local/<folder>)
+        from ..branch_scope import checkout_repo
+        rec["repo"] = checkout_repo(cwd, rec["branch"])
     if not rec["pr"] and not (rec["repo"] and rec["branch"]):
         raise ValueError("can't tell which PR this review is for: pass --pr owner/repo#n, or --dir with the checkout on the PR's branch")
+    if rec["local_review_id"].startswith("noid-"):   # no id of its own: one per branch and commit, never shared with another branch's identical output
+        rec["local_review_id"] = "noid-" + _kept(rec)
     STORE.mkdir(parents=True, exist_ok=True)
-    # named by content too: two different results never overwrite each other, the same one handed over twice does
-    name = re.sub(r"[^A-Za-z0-9._-]", "_", rec["local_review_id"]) + "-" + _digest(result)
+    # named by content and what it reviewed: two branches never overwrite each other, the same result handed over twice does
+    name = re.sub(r"[^A-Za-z0-9._-]", "_", rec["local_review_id"]) + "-" + _kept(rec)
     from ..file_lock import file_lock
     with file_lock(STORE / '.import.lock'):
         write_json(STORE / f'{name}.json', rec)  # publish before retiring any older copy
         for old in STORE.glob('*.json'):
-            if old.name != f'{name}.json' and _kept_digest(old) == _digest(result):
+            if old.name != f'{name}.json' and _kept_digest(old) == _kept(rec):
                 old.unlink()
     return rec
 
@@ -136,7 +186,7 @@ def _kept_digest(p: Path) -> str | None:
         r = json.loads(p.read_text())
     except (OSError, ValueError):
         return None
-    return _digest(r["result"]) if isinstance(r, dict) and isinstance(r.get("result"), dict) else None
+    return _kept(r) if isinstance(r, dict) and isinstance(r.get("result"), dict) else None
 
 
 def _order(r: dict) -> tuple:
@@ -155,7 +205,7 @@ def records() -> list[dict]:
         except (OSError, ValueError):
             continue
         if isinstance(r, dict) and isinstance(r.get("result"), dict):
-            d = _digest(r["result"])
+            d = _kept(r)
             if d not in by_result or (r.get("added_at") or "") >= (by_result[d].get("added_at") or ""):
                 by_result[d] = r
     return sorted(by_result.values(), key=_order)

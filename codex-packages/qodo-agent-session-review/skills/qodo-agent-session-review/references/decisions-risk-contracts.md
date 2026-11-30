@@ -8,7 +8,8 @@ only evidence. Check note applicability against the current head. Never invent w
 choice or why it was made.
 
 Inspect changed conditions, triggers, defaults, limits, fallbacks, retries, service/model calls,
-data retention and scope. Ask which are explicit requirements and which were chosen during coding.
+data retention and scope. Work out which are explicit requirements and which were chosen during
+coding from the notes, tickets and PR text; don't ask the user.
 Write per-PR `decisions` with a short `text`, source, effect, why it matters and changed-line `ev`:
 
 | Status | Evidence needed |
@@ -23,6 +24,9 @@ data, security, UX or contract. `notice` says how a silent change would be obser
 say so. Check the base's sibling implementation before claiming a new pattern. Do not duplicate
 Qodo requirement-gap findings as your own missing decisions. An author acknowledging a concern
 is not reviewer acceptance. UI decisions and finding stances remain local in V1.
+The human decisions behind the change live in the flow story's `decisions` (see story-and-behavior.md):
+give each its `source` (prompt or a linked context source) and `implemented` with `ev`, so the Human
+decisions widget can show and filter them the way Agent decisions are.
 
 ## Map the contracts before counting files
 
@@ -67,6 +71,11 @@ these factors. A fix changes risk only if its actual mechanism changes reach, da
 Use positive line numbers or an ordered range such as `12-18`. The engine verifies lines against
 one collected file's visible new-side source; unverified context keeps its original numbers but
 renders as a file-only reference with a warning. It does not prove that absent lines do not exist.
+
+When the Qodo CLI offers `pr-review-session risk`, collection reads Qodo's saved merge risk for each
+PR's head. Where one exists, Merge Risk shows it, with its freshness and limitations, in place of
+your rows that name only that PR; rows naming several PRs (a hazard of how they combine) always stay,
+and your `impact` rows still decide every PR without one, so write them anyway.
 
 Assess feature flags as if the path is enabled. Count unflagged startup/migration/background work.
 Only a demonstrated transaction, isolation or fallback contains the specific failure; a try/except
