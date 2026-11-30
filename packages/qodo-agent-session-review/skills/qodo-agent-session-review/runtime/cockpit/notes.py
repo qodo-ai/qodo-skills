@@ -158,6 +158,8 @@ def collect(prs: list[dict], cfg: dict) -> None:
         for pr in prs:
             if time.monotonic() > end:
                 pr["notes"] = {"status": "unavailable", "why": f"skipped: reading notes took over {BUDGET}s"}; continue
+            if pr.get("kind") == "branch":
+                pr["notes"] = {"status": "not_applicable", "why": "PR Review Notes bind to a PR; this branch is not a PR yet"}; continue
             try:
                 pr["notes"] = for_pr(pr, cfg, cache)
             except PermissionError:

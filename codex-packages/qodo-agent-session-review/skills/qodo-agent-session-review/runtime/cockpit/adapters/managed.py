@@ -1,4 +1,4 @@
-"""Bounded Qodo CLI managed repository reads. Never falls back to a provider client.
+"""Bounded Qodo CLI managed repository reads. A provider client runs only as a declared read-chain step (cockpit.read_chain).
 
 Raw page envelopes are retained alongside normalized data: exhaustion is not completeness,
 capability is not permission, and an observed change revision is not an atomic snapshot.
@@ -20,6 +20,7 @@ from urllib.parse import urlsplit
 
 MAX_PAGES = 20
 MAX_PATCHES = 100
+MAX_ANNOTATION_CHECKS = 50   # check runs whose annotations one change reads; more marks the section bounded
 MAX_OPERATION_CALLS = None   # no cap on managed reads per operation: a multi-PR package reads in full
 MAX_OPERATION_SECONDS = None   # no total time limit either; each read still has its own timeout
 READ_TIMEOUT_SECONDS = 120
@@ -37,7 +38,12 @@ class ReadError(RuntimeError):
 
 
 class ScopedPermissionDenied(ReadError):
-    """This provider read is unavailable; independent authorized reads may continue."""
+    """This provider read is unavailable; independent authorized reads continue, and a field whose schema declares
+    a read chain (cockpit.read_chain) tries its next step, GitHub with the user's own gh credentials included."""
+
+
+class RepositoryNotFound(ReadError):
+    """Qodo's workspace has no repository by this name (it isn't connected), as opposed to an ambiguous or cut-short search."""
 
 
 class BudgetExceeded(ReadError):
@@ -163,10 +169,13 @@ def decode_result(result, group, tool):
         metadata = (err.get('metadata') or {}) if isinstance(err, dict) else {}
         if 'RATE-LIMIT' in code.upper() or 'RATE_LIMIT' in code.upper():
             raise RateLimited(f'{group}/{tool}: {code}', reset_wait(metadata))
+        provider_refused = str(metadata.get('upstream_stage') or '').endswith('_to_provider') and str(metadata.get('upstream_status')) in ('401', '403')
+        if provider_refused and code.upper() not in ('MT-AUTH-MISSING', 'MT-AUTH-EXPIRED', 'MT-AUTH-INVALID'):   # the provider refused Qodo's app (MT-AUTH-FORBIDDEN): this read only
+            raise ScopedPermissionDenied(f'{group}/{tool}: provider permission limited ({metadata["upstream_status"]}); not retried')
         if code.upper().startswith('MT-AUTH-'):
             raise PermissionDenied(f'{group}/{tool}: {code}; owner action required')
         if str(metadata.get('upstream_status')) in ('401', '403'):
-            raise ScopedPermissionDenied(f'{group}/{tool}: provider permission limited ({metadata["upstream_status"]}); no retry or fallback')
+            raise ScopedPermissionDenied(f'{group}/{tool}: provider permission limited ({metadata["upstream_status"]}); not retried')
         if any(x in code.upper() for x in ('PERMISSION', 'FORBIDDEN', 'DENIED', 'NOT-IN-SCOPE', 'UNAUTHORIZED', 'NO-CREDENTIAL', 'NOT_LOGGED_IN', 'TOKEN_EXPIRED', 'INVALID_TOKEN')):
             raise PermissionDenied(f'{group}/{tool}: {code}; owner action required')
         raise ReadError(f'{group}/{tool}: {code} (exit {result.returncode})')
@@ -243,6 +252,8 @@ class Client:
         matches = [r for r in result.get('repos', []) if
                    (r.get('full_name') == repo or (str(r.get('provider') or '').lower() == 'github' and str(r.get('full_name') or '').casefold() == repo.casefold()) or (native_route and urlsplit(r.get('html_url') or '').path.rstrip('/') == '/' + repo.rstrip('/'))) and
                    (not host or urlsplit(r.get('html_url') or '').hostname == host)]
+        if not matches and not result.get('truncated') and not result.get('next_page_token'):
+            raise RepositoryNotFound(f'Repository not found in the Qodo workspace (not connected): {repo}')
         if len(matches) != 1 or result.get('truncated') or result.get('next_page_token'):
             raise ReadError('Repository discovery is ambiguous, missing or truncated; supply an exact registered repository and host URL')
         r = matches[0]
@@ -283,28 +294,84 @@ class Client:
             seen.add(cursor)
         return {'items': items, 'pages': pages, 'complete': False, 'status': 'bounded', 'next_cursor': cursor}
 
+    def annotations(self, identity, number, revision, checks):
+        """Every check run's annotations, read per check (kind=annotations requires check_id). A check reporting
+        annotations_count 0 has none to read; complete only when the checks list and every read are."""
+        items, reads, status = [], [], None if checks.get('complete') is True else (checks.get('status') or 'unknown')
+        for check in checks.get('items') or []:
+            if (check.get('output') or {}).get('annotations_count') == 0:
+                continue
+            if check.get('id') in (None, ''):
+                status = status or 'malformed'
+                continue
+            if len(reads) >= MAX_ANNOTATION_CHECKS:
+                status = status or 'bounded'
+                break
+            read = self.pages(identity, 'annotations', number, revision, check_id=str(check['id']))
+            reads.append({**read, 'check_id': str(check['id']), 'check': check.get('name')})
+            app = check.get('app')
+            items += [{**a, 'check': check.get('name'), 'app': app.get('slug') if isinstance(app, dict) else app,
+                       'url': a.get('url') or check.get('html_url') or check.get('details_url'), 'line': a.get('start_line', a.get('line')),
+                       'level': a.get('annotation_level', a.get('level')), 'title': a.get('title') or '', 'message': a.get('message') or ''}
+                      for a in read['items']]
+            if read.get('complete') is not True:
+                status = status or (read.get('status') if read.get('status') != 'observed' else 'unknown')
+        return {'items': items, 'complete': status is None, 'status': status or 'observed', 'basis': 'per_check_run', 'reads': reads}
+
     def change(self, repo, number, host=None, identity=None):
-        from ..collect import parse_diff
-        identity = identity or self.identity(repo, host)
-        caps = self.read('codebase', 'get-read-capabilities', **identity)
-        context = self.read('codebase', 'get-change-context', **identity, change_number=number)
-        revision = context.get('revision')
-        if not revision:
-            raise ReadError('Change context omitted its revision')
-        change = context.get('change') or {}
+        """One change through Qodo's managed reads. When Qodo can't identify the repository or read the change (a
+        repository not connected to the workspace), the change is read from GitHub instead (adapters.github_change)."""
+        from .github_change import change as github_change
+        known = None
+        try:
+            identity = identity if identity and identity.get('source') != 'github' else self.identity(repo, host)
+            known = identity
+            caps = self.read('codebase', 'get-read-capabilities', **identity)
+            context = self.read('codebase', 'get-change-context', **identity, change_number=number)
+            if not context.get('revision'):
+                raise ReadError('Change context omitted its revision')
+        except BudgetExceeded:
+            raise
+        except RepositoryNotFound as e:   # not connected to the workspace: GitHub at the ref's host
+            return github_change(self, repo, number, host, reason=str(e))
+        except ReadError as e:   # an ambiguous or cut-short search stops: guessing could read another repository
+            if known is None:
+                raise
+            return github_change(self, repo, number, host, reason=str(e), identity=known)   # the repository Qodo identified, at its own host
+        return self._change(identity, number, caps, context)
+
+    def _change(self, identity, number, caps, context):
+        revision = context['revision']
         evidence = {}
         for kind in ('files', 'comments', 'inline_comments', 'reviews', 'threads', 'checks', 'statuses', 'annotations', 'readiness', 'history'):
             if (caps.get('review_reads') or {}).get(kind) is not True:
                 evidence[kind] = {'items': [], 'complete': None, 'status': 'unavailable', 'capability': (caps.get('review_reads') or {}).get(kind)}
+            elif kind == 'annotations':   # annotations belong to one check run each: the read needs its check_id
+                evidence[kind] = self.annotations(identity, number, revision, evidence['checks'])
             else:
-                evidence[kind] = self.pages(identity, kind, number, revision)
+                evidence[kind] = capability_gap(self.pages(identity, kind, number, revision), kind, identity)
+        from .. import read_chain
+        chain_pr, patch_cache = {'number': number, 'head_sha': context.get('head_sha')}, {}
+        read_chain.sections(self, identity, chain_pr, evidence)   # each field's declared next steps, when its first read fell short
+
+        def patch_of(f, path):
+            patch = {'items': [], 'complete': None, 'status': 'unavailable'}
+            if (caps.get('review_reads') or {}).get('patch') is True:
+                patch = prove_patch(self.pages(identity, 'patch', number, revision, path=path), f)
+            return read_chain.patch(self, identity, chain_pr, f, path, patch, patch_cache)
+        return self.assemble(identity, number, caps, context, evidence, patch_of)
+
+    def assemble(self, identity, number, caps, context, evidence, patch_of):
+        """The PR entry from the sections read, wherever they came from; `patch_of(file, path)` reads one patch."""
+        from ..collect import parse_diff
+        change = context.get('change') or {}
         files = []
         for index, f in enumerate(evidence['files']['items']):
             path = next(f[k] for k in ('filename', 'path', 'filepath') if isinstance(f.get(k), str) and f[k].strip())
             patch = {'items': [], 'complete': None, 'status': 'unavailable'}
-            if index < MAX_PATCHES and (caps.get('review_reads') or {}).get('patch') is True and f.get('patch_available') is not False:
-                patch = self.pages(identity, 'patch', number, revision, path=path)
-            text = ''.join(x.get('patch') or x.get('content') or '' for x in patch['items'] if isinstance(x, dict))
+            if index < MAX_PATCHES and f.get('patch_available') is not False:
+                patch = patch_of(f, path)
+            text =''.join(x.get('patch') or x.get('content') or '' for x in patch['items'] if isinstance(x, dict))
             files.append({'path': path, 'previous': f.get('previous_filepath') or f.get('previous_filename'),
                           'additions': f.get('additions', 0), 'deletions': f.get('deletions', 0),
                           'hunks': parse_diff('+++ b/' + path + '\n' + text, deleted_path=path).get(path, []), 'patch_evidence': patch, 'provider_file': f})
@@ -330,7 +397,7 @@ class Client:
         decision_known = decision_known and evidence['reviews'].get('complete') is True
         if not decision_known:
             human = {'approvals': [], 'changes_requested': []}
-        return {'key': f"{identity['repo']}#{number}", 'repo': identity['repo'], 'number': number,
+        pr = {'key': f"{identity['repo']}#{number}", 'repo': identity['repo'], 'number': number,
                 'provider': identity['provider'], 'provider_host': identity['provider_host'], 'repository_url': identity.get('repository_url'),
                 'product': True, 'identity': identity, 'title': change.get('title') or f'Change {number}', 'body': change.get('body') or '',
                 'url': change.get('url'), 'author': change.get('author'), 'head': change.get('source_branch'), 'base': change.get('target_branch'),
@@ -340,7 +407,12 @@ class Client:
                 '_threads': None, 'provider_threads': evidence['threads'], 'summary': '', 'risk': '', 'diagrams': [],
                 'read_evidence': {'capabilities': caps, 'context': context, 'sections': evidence},
                 'review_decision_complete': decision_known, **human}
+        from ..qodo_risk import read as read_risk
+        read_risk(self, pr, context)   # Qodo's saved merge risk, when the CLI offers it
+        return pr
 
+
+from .evidence_proof import PROVIDER_NAMES, READ_NAMES, capability_gap, patch_proof, prove_patch  # noqa: E402,F401  (re-exported)
 
 
 def human_review_decision(reviews, head):

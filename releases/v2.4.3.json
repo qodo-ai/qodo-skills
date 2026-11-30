@@ -1,0 +1,16 @@
+{
+  "version": "2.4.3",
+  "summary": "Update Qodo skills and marketplace packages.\n- Merge pull request #187 from qodo-ai/automation/skills-release\n- Agent Session Review: reuse or rescope an existing work package instead of duplicating it (#173)\n- Agent Session Review: integrated browser, a ready line, and every widget filled without asking (#174)\n- Agent Session Review: offer the session review after a material change or a PR update (#175)\n- Agent Session Review stability (1/8): reliable, complete data fetching (#192)\n- Agent Session Review stability (2/8): offer wording in the skill description (#195)\n- Agent Session Review stability (3/8): bug fixes and widget UX (#196)\n- Agent Session Review stability (4/8): Pre-PR review of a local feature branch (#201)\n- Agent Session Review stability (5/8): remove the legacy review styles (#200)",
+  "package": {
+    "change": "patch"
+  },
+  "runtimeProtocolVersion": 2,
+  "minimumCliVersion": "2.0.0",
+  "skills": [
+    {
+      "name": "qodo-agent-session-review",
+      "version": "1.0.2",
+      "change": "patch"
+    }
+  ]
+}

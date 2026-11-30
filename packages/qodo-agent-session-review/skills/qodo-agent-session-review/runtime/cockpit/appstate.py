@@ -11,8 +11,8 @@ from .util import HOME, write_json
 # the browser keys the page may keep here; anything else stays in that browser (a review's own notes and picks)
 APP_KEYS = ("cockpit:theme", "cockpit:package-layout:4", "cockpit:page-view", "cockpit:widget-view:2", "cockpit:wide-widgets",
             "cockpit:fit-height", "cockpit:nav-submenus", "cockpit:nav-collapsed", "cockpit:ask-qodo:2", "cockpit:wizard-seen",
-            "cockpit:layout-template:2", "cockpit:layout-rtext", "cockpit:layout-codechg", "cockpit:decision-filter", "cockpit:my-layouts", "cockpit:verdict-rules",
-            "cockpit:layout-dividers", "cockpit:layout-icons", "cockpit:welcome", "cockpit:reader-mode", "cockpit:reader-zoom", "cockpit:reader-pages")   # cockpit:welcome: the welcome page, {hide, last}
+            "cockpit:layout-template:2", "cockpit:layout-rtext", "cockpit:layout-codechg", "cockpit:decision-filter", "cockpit:hdecision-filter", "cockpit:my-layouts", "cockpit:verdict-rules",
+            "cockpit:layout-dividers", "cockpit:layout-icons", "cockpit:welcome", "cockpit:reader-mode", "cockpit:reader-zoom", "cockpit:reader-pages", "cockpit:hide-empty")   # cockpit:welcome: the welcome page, {hide, last}
 MAX_BYTES = 512_000   # the whole file: a few dozen layouts fit easily
 _lock = threading.Lock()
 
@@ -30,9 +30,22 @@ def _raw() -> dict:
     return {k: v for k, v in d.items() if isinstance(k, str) and k.startswith("cockpit:")} if isinstance(d, dict) else {}
 
 
+def _seeded(g) -> bool:
+    """The internal-testing layout older versions put in My layouts on first run; a layout you saved never has this `from`."""
+    return isinstance(g, dict) and g.get("id") == "dana" and g.get("from") == "Dana's own layout"
+
+
+def _unseed(d: dict) -> dict:
+    """Settings without the seeded layout; everything else, your own layouts included, as it was."""
+    mine = d.get("cockpit:my-layouts")
+    if isinstance(mine, list) and any(_seeded(g) for g in mine):
+        d = {**d, "cockpit:my-layouts": [g for g in mine if not _seeded(g)]}
+    return d
+
+
 def load() -> dict:
     """The saved settings, only the known keys; a missing or damaged file reads as none."""
-    return {k: v for k, v in _raw().items() if k in APP_KEYS}
+    return {k: v for k, v in _unseed(_raw()).items() if k in APP_KEYS}
 
 
 @contextlib.contextmanager
@@ -58,6 +71,7 @@ def update(changes) -> dict:
                 d.pop(k, None)
             else:
                 d[k] = v
+        d = _unseed(d)   # an older page or file never brings the seeded layout back
         if len(json.dumps({k: v for k, v in d.items() if k in APP_KEYS}, ensure_ascii=False).encode()) > MAX_BYTES:   # this runtime's own settings only: another runtime's keys, which Customize can't delete, never block a save
             raise ValueError("the app settings would be too large; delete a saved layout first")
         write_json(path(), d)

@@ -46,9 +46,36 @@ def qodo_findings(pr: dict, cfg: dict) -> list[dict]:
     return got
 
 
+def branch_findings(pr: dict, cfg: dict) -> list[dict]:
+    """A local branch has no PR review yet: its findings are the author's local `qodo review` runs of the branch."""
+    reviews = qodo_local.fetch(pr, cfg)
+    last = reviews[-1] if reviews else None
+    pr["qodo_source"] = "local" if last else "none"
+    failed = (last or {}).get("result", {}).get("failed") if last else None   # the latest run failed: why, for the page
+    pr["local_review"] = {"commit": last.get("commit"), "ran_at": last.get("ran_at") or last.get("added_at"), "runs": len(reviews),
+                          "at_head": not failed and bool(last.get("commit")) and last.get("commit") == pr.get("head_sha"),
+                          **({"failed": failed} if failed else {})} if last else None
+    if failed:
+        pr["qodo_source"] = "none"
+    if not last or failed:   # the latest run failed: no older run's findings stand in for it
+        return []
+    got = qodo_local.collect(pr, cfg)
+    if pr["local_review"]["at_head"]:
+        return got
+    # ran on an older commit: its open findings are shown apart, marked with that commit, and never counted as the tip's
+    pr["local_review"]["older_findings"] = [{k: f.get(k) for k in ("title", "path", "severity")} | {"line": (f.get("local") or {}).get("line")}
+                                            for f in got if not f.get("status")]
+    return []
+
+
 def collect_findings(pr: dict, cfg: dict) -> list[dict]:
+    if pr.get("kind") == "branch":
+        return branch_findings(pr, cfg)
     out, seen = [], set()
-    for name in cfg.get("adapters", ["qodo_comments"]):
+    names = list(cfg.get("adapters", ["qodo_comments"]))
+    if pr.get("promoted_from") and "qodo_local" not in names:
+        names.append("qodo_local")   # a branch that became this PR: its local reviews' findings stay, as local findings
+    for name in names:
         from ..product import enabled
         if enabled(pr) and name == 'qodo_api':
             continue   # arbitrary user-configured command adapters are standalone-only
@@ -75,13 +102,15 @@ def annotation_checks(cfg: dict) -> list[str]:
 
 def scan_summary(pr: dict, cfg: dict, findings: list[dict]) -> list[dict]:
     """Which scanners ran on the PR and what they concluded, clean runs included."""
-    if "scanners" not in cfg.get("adapters", ["qodo_comments"]):
+    if "scanners" not in cfg.get("adapters", ["qodo_comments"]) or pr.get("kind") == "branch":
         return []
     return scanners.scans(pr, cfg, findings)
 
 
 def pr_context(pr: dict, cfg: dict) -> dict:
     out: dict = {}
+    if pr.get("kind") == "branch":
+        return out
     for name in cfg.get("adapters", ["qodo_comments"]):
         fn = getattr(REGISTRY.get(name), "pr_context", None)
         if fn:

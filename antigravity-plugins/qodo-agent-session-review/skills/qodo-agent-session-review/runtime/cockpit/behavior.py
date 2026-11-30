@@ -42,19 +42,62 @@ def _runs(nums: list[int], gap: int = 2) -> list[list[int]]:
     return runs
 
 
+def rows(value, where: str, warns: list[str]) -> list[dict]:
+    """A list of objects from what the agent wrote: one object becomes a one-item list, anything else that isn't an
+    object is left out with a warning, so a wrongly shaped field never stops enrich."""
+    if value is None:
+        return []
+    if isinstance(value, dict):
+        warns.append(f"behavior {where}: write a list of objects; one object was read as a one-item list")
+        return [value]
+    if not isinstance(value, list):
+        warns.append(f"behavior {where}: write a list of objects, not {type(value).__name__}; left out")
+        return []
+    bad = [i for i, x in enumerate(value) if not isinstance(x, dict)]
+    if bad:
+        warns.append(f"behavior {where}: item{'s' if len(bad) > 1 else ''} {', '.join(str(i) for i in bad)} not an object; left out")
+    return [x for x in value if isinstance(x, dict)]
+
+
 def check(behavior: dict, data: dict, *, resolve: bool = False) -> tuple[dict, list[str], list[str]]:
     """Validate a behavior diff against the session. Returns (behavior, errors, warnings); with
     resolve=True, cited ranges carry their code and `coverage` lists per-file gaps."""
-    import copy
-    bh = copy.deepcopy(behavior or {})
+    errs: list[str] = []
+    warns: list[str] = []
+    bh = shape(behavior, warns)
     prs = {p["key"]: p for p in data.get("prs", [])}
     files = {(p["key"], f["path"]): f for p in data.get("prs", []) for f in p.get("files", [])}
     fids = {f["id"] for p in data.get("prs", []) for f in p.get("findings", [])}
     links = {l.get("id") for l in bh.get("links") or []}
     caps = {c.get("id") for c in bh.get("capabilities") or []}
-    errs: list[str] = []
-    warns: list[str] = []
     cited: dict[tuple, set] = {}
+    return _check(bh, data, resolve, errs, warns, prs, files, fids, links, caps, cited)
+
+
+def shape(behavior, warns: list[str]) -> dict:
+    """A deep copy of the sketch in the shape the check walks (every list a list of objects); unchanged when it was."""
+    import copy
+    if behavior and not isinstance(behavior, dict):
+        warns.append(f"behavior: write an object {{files, links, capabilities, kept}}, not {type(behavior).__name__}; left out")
+        behavior = {}
+    bh = copy.deepcopy(behavior or {})
+    for k in ("links", "capabilities", "files", "kept"):   # the shape every check below relies on
+        if k in bh:
+            bh[k] = rows(bh[k], k, warns)
+    for i, fe in enumerate(bh.get("files") or []):
+        fe["hunks"] = rows(fe.get("hunks"), f"files[{i}].hunks", warns)
+        for j, h in enumerate(fe["hunks"]):
+            h["lines"] = rows(h.get("lines"), f"files[{i}].hunks[{j}].lines", warns)
+            for k, ln in enumerate(h["lines"]):
+                if "ev" in ln:
+                    ln["ev"] = rows(ln["ev"], f"files[{i}].hunks[{j}].lines[{k}].ev", warns)
+    for i, kp in enumerate(bh.get("kept") or []):
+        if "ev" in kp:
+            kp["ev"] = rows(kp["ev"], f"kept[{i}].ev", warns)
+    return bh
+
+
+def _check(bh, data, resolve, errs, warns, prs, files, fids, links, caps, cited):
 
     def ev_of(where, pr, path, evs, need):
         if need and not evs:

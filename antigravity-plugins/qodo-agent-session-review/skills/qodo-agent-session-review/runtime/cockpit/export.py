@@ -15,6 +15,7 @@ from pathlib import Path
 from .memory import OKF
 from .styles import _recipes
 from .util import ROOT, mem_path, memory_on, now_iso, session_config, slug
+from .walkthrough import file_id
 
 APP = ROOT / "app"
 
@@ -96,41 +97,22 @@ def as_fragment(html: str, title: str | None = None) -> str:
 
 
 def export(sdir: Path, out: Path | None = None, *, fragment: bool = False, title: str | None = None,
-           style: str | None = None, with_styles: bool = False, written: list | None = None) -> Path:
-    """One self-contained page. with_styles also writes every other ready style next to it (full documents, so a host
-    can serve them as extra files), and the style switcher on each page opens the others."""
-    from .styles import APP, as_document, menu, names, render, require, missing_content
-    style = require(style or session_config(sdir).get("style"))
+           style: str | None = None) -> Path:
+    """One self-contained page: Work Package, or the notes app (style "cockpit")."""
+    from .styles import APP, menu, render, require, saved_style, as_document
+    style = require(style or saved_style(session_config(sdir)))
     data = json.loads((sdir / "review-data.json").read_text())
-    name = slug("-".join(str(p["number"]) for p in data["prs"][:4]) + "-review" + ("" if style == APP else f"-{style}"))
+    name = slug("-".join(file_id(p) for p in data["prs"][:4]) + "-review" + ("" if style == APP else f"-{style}"))
     out = out or sdir / "share" / f"{name}{'-artifact' if fragment else ''}.html"
-    stem = slug("-".join(str(p["number"]) for p in data["prs"][:4]) + "-review")
-    # An artifact host serves the fragment at its own address, under no file name, so the other style pages can't
-    # link back to it: they link to a full copy of this style, written next to them, instead.
-    home = f"{stem}-{style}.html" if fragment and with_styles else out.name
-    if home == out.name and fragment and with_styles:   # --out took that name: the full copy needs another one
-        home = f"{stem}-{style}-page.html"
-    links = {style: home}
-    if with_styles:   # styles whose content is written; the switcher gives the ask for the rest
-        links.update({s: f"{stem}-{s}.html" for s in names() if s != style and not missing_content(s, data)})
-        for s, file in list(links.items()):   # --out took another style's name: that style's page moves aside, not over the output
-            if s != style and file == out.name:
-                links[s] = f"{stem}-{s}-page.html"
+    links = {style: out.name}
     out.parent.mkdir(parents=True, exist_ok=True)
-
-    def page(s: str, as_fragment_page: bool) -> str:
-        if s == APP:
-            html = build(sdir, menu(sdir, data, "snapshot", links))   # links back to the styles exported with it
-            if title:
-                html = re.sub(r"<title>.*?</title>", f"<title>{_esc(title)}</title>", html, count=1)
-            return as_fragment(html, title) if as_fragment_page else html
-        html = render(s, sdir, mode="snapshot", title=title, data=data, links=links)   # already a fragment
-        return html if as_fragment_page else as_document(html)
-
-    targets = [(s, out.parent / file, False) for s, file in links.items() if not (s == style and file == out.name)]
-    targets.insert(0, (style, out, fragment))
-    for s, dest, as_frag in targets:
-        dest.write_text(page(s, as_frag))
-        if written is not None and dest != out:
-            written.append(dest)
+    if style == APP:
+        html = build(sdir, menu(sdir, data, "snapshot", links))
+        if title:
+            html = re.sub(r"<title>.*?</title>", f"<title>{_esc(title)}</title>", html, count=1)
+        html = as_fragment(html, title) if fragment else html
+    else:
+        html = render(style, sdir, mode="snapshot", title=title, data=data, links=links)   # already a fragment
+        html = html if fragment else as_document(html)
+    out.write_text(html)
     return out
