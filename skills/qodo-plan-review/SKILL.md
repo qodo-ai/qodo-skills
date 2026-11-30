@@ -1,6 +1,6 @@
 ---
 name: qodo-plan-review
-description: Review a plan before implementation with Qodo Plan Review, act on each concern and record a verdict on it. Use when a coding task has a plan worth challenging (a PRD, spec, ticket, design doc, in-repo plan file, or the plan you just wrote), and again when that plan changes. Send the developer's request and the session's decisions and notes with the plan: the reviewer cannot see the conversation. Not for a tiny fix with no plan, and not on every turn. Use qodo-review for a local diff and qodo-review-notes to keep reviewer context.
+description: Review a plan before implementation with Qodo Plan Review, act on each concern and record a verdict on it. Use when a coding task has a plan worth challenging (a PRD, spec, ticket, design doc, in-repo plan file, or the plan you just wrote), and again when that plan changes. Send the developer's own request, when they gave one, and the session's decisions and notes with the plan, since the reviewer cannot see the conversation. Not for a tiny fix with no plan, and not on every turn. Use qodo-review for a local diff and qodo-review-notes to keep reviewer context.
 owner: Qodo
 metadata:
   vendor: qodo
@@ -154,7 +154,8 @@ was built this way. Keep them short and accurate. Send them with every submit wh
 has any:
 
 - `user_intent`: when the developer asked for the work in their own words, send those words,
-  verbatim. Not when the request is only a ticket or a page you already send as `ticket` / `spec`.
+  verbatim, as a document: `--document user_intent:<file>`. Not when the request is only a ticket
+  or a page you already send as `ticket` / `spec`.
 - `decisions`: choices actually made, each saying who made it (the developer, or you) and the
   reason when it is known. A proposal nobody chose yet goes in `notes`.
 - `notes`: one string with what the plan does not say: requirements and non-goals, constraints,
@@ -167,7 +168,8 @@ root, the file `qodo review` also reads, and refresh it before each submit; do n
 one. Keep `.qodo/` out of commits, through the repository's ignore file or `.git/info/exclude`. If the work has a Development Track (`qodo-review-notes`), its current decisions belong here
 too. Never invent a decision, a check or a reason, and leave a field out rather than fill it.
 The context travels with a changed plan: a resubmission with unchanged documents is answered
-`no_changes` and does not store new context.
+`no_changes` and does not store new context. Do not resubmit only to send new context; keep it in
+the file, and it goes with the next version of the plan.
 
 **What is sent.** A submit sends the text of every document, the repository names and the
 session context to the authenticated Qodo deployment. Before you submit:
@@ -375,7 +377,8 @@ confidence. For each concern say what you verified in the code, what you changed
 because of it, the verdict and who decided. Credit Qodo for the concerns it raised and keep your
 own verification and changes identifiable as yours.
 
-Say plainly what was written to Qodo. List every concern that is still open with the decision it
+Say plainly what was written to Qodo, including the session context and the developer's request
+you sent with the plan. List every concern that is still open with the decision it
 is waiting for, and mark the ones that wait for a person. If the answer carries the `repository_not_read`
 warning, say that the review read the plan text only: do not claim the plan was checked against
 the code. Zero open concerns means this version of the plan has no open concern; it is not an
