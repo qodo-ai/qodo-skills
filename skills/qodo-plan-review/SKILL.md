@@ -168,7 +168,7 @@ Before each submit, you keep both files current, from the session itself:
 - `.qodo/session-context.json` at the repository root, the file `qodo review` also reads: update
   its `decisions` and `notes`. Do not write plan changes into its `recent_work`: there it means
   what changed in the code since the last code review, and `qodo review` uses it to judge whether
-  a round is only fixes.
+  a round is only fixes. If it already holds plan changes, remove them.
 - `.qodo/plan-review-context.json`, the file a plan review sends: write it fresh with the same
   `decisions` and `notes` and, on a resubmission, the plan's `recent_work`, and pass it with
   `--context-file`.
