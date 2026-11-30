@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "distribution": "qodo-cli-managed",
   "instructionMode": "embedded",
-  "packageVersion": "2.4.3",
+  "packageVersion": "2.4.4",
   "minimumCliVersion": "2.0.0",
   "source": {
     "repository": "https://github.com/qodo-ai/qodo-skills",
-    "tag": "v2.4.3"
+    "tag": "v2.4.4"
   },
   "aliases": {
     "codebase-wisdom": "qodo-codebase-wisdom",

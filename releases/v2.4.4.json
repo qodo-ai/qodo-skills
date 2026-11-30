@@ -1,0 +1,16 @@
+{
+  "version": "2.4.4",
+  "summary": "Update Qodo skills and marketplace packages.\n- Merge pull request #202 from qodo-ai/plan-review-session-context\n- Merge pull request #204 from qodo-ai/plan-review-own-recent-work",
+  "package": {
+    "change": "patch"
+  },
+  "runtimeProtocolVersion": 2,
+  "minimumCliVersion": "2.0.0",
+  "skills": [
+    {
+      "name": "qodo-plan-review",
+      "version": "1.0.1",
+      "change": "patch"
+    }
+  ]
+}
