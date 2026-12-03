@@ -2,6 +2,7 @@ import json
 import shutil
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 
 from cockpit import collect as C
@@ -607,7 +608,7 @@ class FlowTests(unittest.TestCase):
 
     def test_dream_merges_and_flags_stale(self):
         p = Path(self.cfg["memory"]["amr"]) / "preferences/findings.md"
-        p.write_text(p.read_text() + "- Treats security findings as blocking [rule: prioritize category=security; evidence: 2; added: 2026-10-01]\n")
+        p.write_text(p.read_text() + f"- Treats security findings as blocking [rule: prioritize category=security; evidence: 2; added: {date.today().isoformat()}]\n")
         rep = dream(self.cfg)
         self.assertEqual(rep["merged"], 1)
         self.assertEqual(p.read_text().count("prioritize category=security"), 1)
