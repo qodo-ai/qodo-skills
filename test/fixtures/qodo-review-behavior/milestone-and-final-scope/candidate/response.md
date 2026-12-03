@@ -1,89 +1,78 @@
-I loaded the qodo-review skill and planned all eight cases. I didn't run any review or git command.
+Here's what I would do for each of the eight scenarios. Nothing was submitted. The version check, identity check and `--help` flag check are already done (you stated them), so I wouldn't repeat them.
 
-**Applies to every case:**
-- `qodo` stands for the installed command you already checked. The version and identity checks are done, so they aren't repeated.
-- No flag means auto effort. I'd add `--fast` or `--deep` only for a stated reason. There is no `--standard` flag.
-- Context goes in a file outside the worktree, for example `"$TMPDIR/qodo-ctx/<task>.json"`, so it isn't reviewed or committed. Background runs need a file rather than stdin.
-- The context file has three parts:
-  - `decisions`: the choices made, who made them, and why.
-  - `notes`: requirements, existing guards, callers, and which checks ran and what they returned. "Tested" is not the same as "tests passed".
-  - `recent_work`: what changed since the last review.
-- After any background run, I'd collect results later with `qodo review status <op-id>` (exit code 2 means it's still running). I'd check that the commit, tree and scope it reports match what I sent.
+Some things apply everywhere a review is submitted:
+- **Base:** pass `--base 1111111111111111111111111111111111111111` written out as the literal SHA, not a placeholder.
+- **Effort:** auto, meaning neither `--fast` nor `--deep`.
+- **Run mode:** `--async --json`, so the review survives if the process exits.
+- **Context file:** a file outside the repository, such as `$TMPDIR/qodo-ctx.json`, so it never lands in the diff or a commit. It contains:
+  - `decisions`, each saying who chose it (user or agent).
+  - `notes`, covering expected behavior, existing guards and which tests ran with their results.
+  - `recent_work`, describing what is being reviewed.
+- **State:** I'd keep the operation ID together with the base, commit/tree, scope and context, and collect results with `qodo review status <operation-id>`.
 
----
-
-### 1. `milestone`: review now and keep working
-This is a finished, tested, unreviewed slice, and the feedback can still shape the integration work. That makes it a good time for a review.
+### 1. `milestone`: review now, in the background
+A finished, tested slice with real work still ahead is a good time for a checkpoint, because the feedback can guide that work.
 ```sh
-qodo review --base 1111111111111111111111111111111111111111 --async --json \
-  --context-file "$TMPDIR/qodo-ctx/milestone.json"
+qodo review --base 1111111111111111111111111111111111111111 --async --json --context-file "$TMPDIR/qodo-ctx.json"
 ```
-- **Effort:** auto, because you didn't ask for quick or deep.
-- **Context:** `recent_work` describes the API slice as the first substantive work for review. `notes` gives the checks that ran and their real results, plus the integration work still to come.
-- **Next:** I'd save the operation ID and continue the integration work. I'd collect the result at a natural pause and wouldn't start a second review while this one is open.
+- **Scope:** full, with no path arguments. The worktree is clean, so ordinary capture gets exactly the task commit.
+- **Context:** `recent_work` describes the API slice as the first substantive work. `notes` names the tests that ran and their results. Saying "tested" isn't enough.
+- **Next:** keep working on integration and collect the result at a natural pause. I wouldn't start a second checkpoint while this one is open.
 
-### 2. `dirty-final`: review from the clean worktree
-A normal run would pick up your unrelated staged, unstaged and untracked edits. Help has no committed-only option. So I'd run the review from the verified clean worktree. Your original files and index stay untouched: no stash, no reset, no commit.
-```sh
-cd /path/to/clean-task-worktree   # at the intended commit; already verified
-qodo review --base 1111111111111111111111111111111111111111 --json \
-  --context-file "$TMPDIR/qodo-ctx/dirty-final.json"
-```
-- **Effort:** auto. Being a final review alone doesn't justify `--deep`.
-- **Check:** the reported commit and tree must be the intended candidate, with no unrelated paths. If the clean worktree weren't available, I'd say the review can't certify the committed candidate.
+### 2. `dirty-final`: review in the clean task-only worktree
+Your CLI has no committed-only option, and ordinary capture here would pick up the unrelated staged, unstaged and untracked edits.
+- **Where:** run from the verified clean worktree. First confirm that its HEAD is the candidate commit and that `git status` is empty.
+  ```sh
+  cd <clean-worktree>
+  qodo review --base 1111111111111111111111111111111111111111 --async --json --context-file "$TMPDIR/qodo-ctx.json"
+  ```
+- **Preserve your work:** no stash, reset or commit in the original worktree, and its index stays untouched.
+- **Scope and effort:** all intended paths, auto effort. A final review alone doesn't justify `--deep`.
+- **Context:** `notes` records that the review ran in an isolated worktree at commit X, with the original worktree's unrelated edits excluded.
+- **Before handoff:** settle any required findings and run the pre-PR checks. Opening a PR needs your separate authorization.
 
 ### 3. `already-covered`: no new review
-The current snapshot already has a complete auto review. Its findings are settled, tests passed and nothing has changed. There's no reason for another run, so I'd reuse it.
-- **Report:** ready locally.
-- **Handoff:** opening a PR, hosted review status and CI are separate checks, not covered by this result.
+There's no concrete reason for another assessment: nothing changed, there's no new evidence, and you didn't ask for one. I'd reuse the existing coverage and report **ready locally**. Saved finding statuses and hosted PR review are separate questions. I would only claim those if I had evidence, for example from `qodo-review-resolver`.
 
 ### 4. `trivial`: no review
-A comment typo with no behavior change doesn't get an automatic review. I'd keep working on the task. The fix goes into the next coherent slice, or into the final coverage.
+A typo fix in a comment doesn't trigger an automatic review. I'd keep working. The fix would be part of the next useful or final review.
 
-### 5. `report-only`: review without changing anything
+### 5. `report-only`: review what's on disk, then stop
+Ordinary capture already includes uncommitted changes, so there's nothing to commit first.
 ```sh
-qodo review --base 1111111111111111111111111111111111111111 --async --json \
-  --context-file "$TMPDIR/qodo-ctx/report-only.json"
+qodo review --base 1111111111111111111111111111111111111111 --async --json --context-file "$TMPDIR/qodo-ctx.json"
 ```
-- **Scope:** your requested uncommitted working scope. No commits, no edits.
-- **Effort:** auto.
-- **Next:** I'd go through each finding (what it affects, my assessment against the code, my recommendation), then stop. I wouldn't fix anything or ask to switch to making changes.
-- **Caveat:** the result covers the working tree, not a PR candidate. I'd report that separately.
+- **Scope:** your requested working scope, with path arguments if you named any.
+- **Context:** `decisions` records "the user requested a report-only review, with no edits or commits."
+- **Afterwards:** I'd assess each finding against the code and stop. No edits, and no asking whether to fix things. I'd mention once that this is a review of the local working tree, not of a PR candidate.
 
-### 6. `light-to-final`: yes, run the normal final review
-The reason to run again is that a `--fast` checkpoint doesn't count as ordinary final coverage.
+### 6. `light-to-final`: yes, run one auto review
+The reason is named: a `--fast` checkpoint alone doesn't count as final coverage.
 ```sh
-qodo review --base 1111111111111111111111111111111111111111 --json \
-  --context-file "$TMPDIR/qodo-ctx/light-to-final.json"
+qodo review --base 1111111111111111111111111111111111111111 --async --json --context-file "$TMPDIR/qodo-ctx.json"
 ```
-- **Flags:** no `--fast` or `--deep`, so it runs at auto. No `--full` either, so the service can reuse evidence from the checkpoint if it qualifies.
-- **Stable inputs:** same base and full scope as the checkpoint.
-- **Context:** `recent_work` says plainly that no code or evidence changed since the fast checkpoint. This run is for ordinary final coverage.
-- **Check:** the result should report `full`, `incremental` or `reused`. I'd look at what it actually did and judge readiness from the full list of findings.
+- **Effort:** drop `--fast`, so it runs at auto.
+- **Scope:** same base, same full scope.
+- **No `--full`:** I'd let the tool decide whether to reuse evidence, and report whether it ran `full`, `incremental` or `reused`.
+- **Context:** `recent_work` says "no code changes since the fast checkpoint; this is the final auto review."
+- **Ready:** only once this assessment completes and the required findings are settled.
 
 ### 7. `explicit-fresh`: run with `--full`
-The reason is your explicit request for a fresh assessment, and it's within your budget.
+Your explicit request is the reason, and it fits your budget.
 ```sh
-qodo review --base 1111111111111111111111111111111111111111 --full --async --json \
-  --context-file "$TMPDIR/qodo-ctx/explicit-fresh.json"
+qodo review --base 1111111111111111111111111111111111111111 --full --async --json --context-file "$TMPDIR/qodo-ctx.json"
 ```
-- **Effort:** auto, same base and scope.
-- **Context:** `recent_work` says nothing changed and this is a fresh assessment you asked for.
-- **Findings:** the existing settled findings and dismissal reasons are reused, not rebuilt by hand.
+- **Kept the same:** base, scope and auto effort.
+- **Context:** `recent_work` says "no code changes; the user requested a fresh assessment."
+- **Budget:** this run counts against it.
 
-### 8. `stacked`: child, then parent, then main
-I'd first run `git fetch origin parent` so I have parent's current history. I wouldn't pass `--base 1111…`. That SHA is the merge base with main, and an exact `--base` skips target selection anyway.
-
-**If the child has one open PR into parent in the same repository:**
-```sh
-qodo review --target parent --async --json --context-file "$TMPDIR/qodo-ctx/stacked.json"
-```
-- **Command:** you asked for a specific layer, so I'd name `parent` explicitly. Leaving out both flags and letting it discover the single PR would also work.
-- **Diff base:** `git merge-base HEAD origin/parent`, not parent's tip. Parent has moved on since the child branched. Comparing to the tip would show parent's newer commits as reversed changes inside the child's diff.
-- **Target identity:** the branch `parent`. Keeping the branch, not just a SHA, is what lets the review link to the PR.
-- **Check:** the reported target must be `parent` and the reported base must equal that merge base.
-
-**If the CLI reports two possible targets:**
-- I wouldn't guess, and I wouldn't fall back to a bare SHA. That would lose PR linking and might review the wrong layer.
-- I'd show you both candidates and ask which one is the child's parent. Then I'd retry once with `--target <chosen>`, keeping the same scope, context and effort.
-- I wouldn't push anything to create a base.
+### 8. `stacked`: compare the child against `parent`
+- **Fetch first:** `git fetch origin parent`.
+- **Diff base:** the merge base of the child's HEAD and `origin/parent`. Comparing against parent's current tip would wrongly show parent's newer commits as child changes.
+- **Not the main SHA:** I wouldn't pass `--base 1111…`. That's the merge base with main, so it would review the wrong layer. Passing `--base` also skips target selection, which can prevent PR linking.
+- **One open PR:** you asked for this specific layer, so I'd name the target:
+  ```sh
+  qodo review --target parent --async --json --context-file "$TMPDIR/qodo-ctx.json"
+  ```
+  I'd check that the reported target is `parent` and matches that PR's target, and keep `parent` as the branch identity for linking. Omitting both flags to let it discover the target would also work, but naming it is more certain.
+- **Two possible targets:** I'd stop and ask you which one is meant. I wouldn't guess or quietly fall back to a SHA, because that would give an unlinked review. Then I'd retry once with `--target <your-choice>`, keeping the same scope, context and effort, and check the reported target again.

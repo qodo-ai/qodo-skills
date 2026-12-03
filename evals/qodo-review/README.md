@@ -1,7 +1,7 @@
 # Local-review Skill behavior checks
 
 These synthetic cases test coding-agent decisions, not reviewer quality or live integration.
-Iteration 21 qualifies `cbdba10` on the anonymous final-answer check: 43/43 for both
+Iteration 22 qualifies `77310ae` on the anonymous final-answer check: 43/43 for both
 candidate and baseline. The fresh candidate's separate plugin trace grade was 41/43.
 See [results](RESULTS.md) for the difference and the scope of baseline reuse.
 
