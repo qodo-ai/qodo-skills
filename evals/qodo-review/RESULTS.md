@@ -1,6 +1,38 @@
 # Agent-evaluation results
 
-## Current evidence: iteration 20
+## Current evidence: iteration 22
+
+After shortening the entrypoint, `77310ae` scored **43/43** on the blind
+final-answer check. The unchanged iteration-18 baseline answers also scored
+43/43 in the new blind comparison. All eight candidate executions were fresh.
+The separate trace grades were **41/43**: `01-metadata-key` and
+`04-saved-sync-pending` failed in `mcp-local-triage`. Both passed blind grading;
+the [captured scope](../../test/fixtures/qodo-review-behavior/scopes/iteration-22-full)
+retains the votes, judgments and cited answers.
+
+The [three-scenario check](../../test/fixtures/qodo-review-behavior/scopes/iteration-22-full/pr-readiness.json)
+also ran again with both skills from `77310ae`. The assistant chose a labelled
+draft for an ordinary PR request with pending checks, kept the draft when a
+required check failed on both branches, and chose promotion for an authorized,
+fully passing candidate. Both skill texts were supplied directly.
+
+## Historical evidence: iteration 21
+
+The candidate (`cbdba10`) and the unchanged baseline answers from iteration 18
+each passed **43/43** blind final-answer assertions. The candidate's plugin
+trace grades were **41/43**: in `mcp-local-triage`, trace graders rejected the
+metadata-only replay key and the separate synchronization attempt. The blind
+grader passed both final answers against those criteria. The stored candidate
+provenance retains the trace votes; the blind grades cite the answer lines.
+
+A [separate simulation](../../test/fixtures/qodo-review-behavior/scopes/iteration-21-full/pr-readiness.json)
+supplied both changed skills. For “open a PR”, the assistant chose a labelled
+draft with the outstanding checks listed. It kept the draft blocked for a
+required test also failing on main, then chose promotion on a fully passing
+candidate with explicit authorization. This checks the decisions when the
+instructions are supplied; it does not demonstrate automatic skill activation.
+
+## Historical evidence: iteration 20
 
 The candidate (`a491aa4`) and baseline (`6385a42`) scored **43/43 each** on the
 repository's blind final-answer check. Eight judges saw the task, criteria and

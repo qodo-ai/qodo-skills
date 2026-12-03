@@ -1,8 +1,8 @@
 # Local-review Skill behavior checks
 
 These synthetic cases test coding-agent decisions, not reviewer quality or live integration.
-Iteration 20 qualifies `a491aa4` on the anonymous final-answer check: 43/43 for both
-candidate and baseline. The separate plugin trace grades were 42/43 and 41/43.
+Iteration 22 qualifies `77310ae` on the anonymous final-answer check: 43/43 for both
+candidate and baseline. The fresh candidate's separate plugin trace grade was 41/43.
 See [results](RESULTS.md) for the difference and the scope of baseline reuse.
 
 Historical full17 qualified candidate296350e:42/42candidate and38/42baseline, one fresh

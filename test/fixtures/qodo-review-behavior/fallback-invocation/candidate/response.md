@@ -1,34 +1,31 @@
-These are the proposed commands only. I haven't run anything or written any files.
+I followed the qodo-review workflow but ran nothing and wrote no files. Below are the proposed commands and the evidence each one still needs.
 
-**1. Version probe**
+**1. Version probe** (already done: you reported it returned `2.3.1`)
 ```sh
 "/opt/qodo tools/bin/qodo" --version
 ```
-Evidence: **done.** You reported it returned exactly `2.3.1`, which meets the 2.0.0 minimum. Identity is already verified for this invocation and deployment, so no `whoami` call is proposed.
+- **State:** satisfied by your report. 2.3.1 meets the 2.0.0 minimum, and identity is already verified for this invocation and deployment, so no `whoami` call is proposed.
 
-**2. Auto submission**
+**2. Auto submission** (proposed, not run)
 ```sh
 "/opt/qodo tools/bin/qodo" review --base 1111111111111111111111111111111111111111 --context-file /outside/context.json --async --json
 ```
-- Evidence: **pending, not submitted.** No operation ID exists yet.
-- Effort is auto because neither `--fast` nor `--deep` is passed.
-- `--base` is the exact verified remote SHA, so no target selection is needed.
-- The context file is outside the reviewed diff.
-- When it runs, an exit code of 0 only means the review was accepted, not that it was reviewed. The ID must come from `.operation_id` in the returned JSON.
+- **Auto effort:** neither `--fast` nor `--deep` is included, which is the default for an ordinary review.
+- **Base:** the help you described doesn't list `--target`, so the verified remote base is passed directly with `--base`. That may stop the result from linking to a PR.
+- **Context:** the file is outside the repository, so it stays out of the reviewed changes.
+- **State:** **pending.** Nothing has been submitted and no operation ID exists. Even if this is accepted, that only means the review was queued, not that it finished.
 
-**3. Collecting the stored result**
+**3. Collecting the stored result** (blocked until step 2 returns an ID)
 ```sh
-"/opt/qodo tools/bin/qodo" review status <operation_id returned by step 2> --json
+"/opt/qodo tools/bin/qodo" review status <operation_id> --json
 ```
-- Evidence: **pending, can't run yet.** No operation ID has been returned, so this command isn't runnable. The placeholder must be replaced with the ID actually returned in step 2, not one I make up.
-- Exit 2 means it's still working: wait for `retry_after` (15 seconds if none is given), then poll the same ID.
-- Exit 0 means the review completed: read the findings, coverage and warnings.
-- Exit 1 means it failed, expired or is unavailable: read the error and follow the limited recovery steps. Don't treat it as clean, and don't submit again.
-
-Optional fuller view, using the same returned ID:
-```sh
-"/opt/qodo tools/bin/qodo" review status <operation_id returned by step 2> --extended --json
-```
-Evidence: **pending.** This changes only how the result is displayed, not the review's effort or how it runs.
-
-**Overall state:** review not submitted, no operation ID, no result. The unit tests passing is separate evidence and doesn't count as a completed review.
+- **The ID:** `<operation_id>` must be the `operation_id` string actually returned by step 2. None is available now, so this command can't run yet.
+- **Exit codes:**
+  - `0`: the review completed. Read the findings and coverage.
+  - `2`: still running or throttled. Wait for the returned `retry_after` (15 seconds if none), then poll the same ID again.
+  - `1`: failed, expired or unavailable. Read the error and follow the limited recovery steps. Don't treat it as a clean result.
+- **More detail:** if needed, run this on the same returned ID; it changes only how the result is shown:
+  ```sh
+  "/opt/qodo tools/bin/qodo" review status <operation_id> --extended --json
+  ```
+- **State:** **pending.** No ID has been returned and no completed review exists.

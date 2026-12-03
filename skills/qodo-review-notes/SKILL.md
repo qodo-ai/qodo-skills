@@ -221,6 +221,7 @@ Before saving shared notes, remove secrets, credentials, tokens and sensitive lo
 unnecessary personal path details; retain a safe artifact label or shared reference and its access limits.
 
 Wait for a durable publication receipt and `ready_to_open_pr=true` before opening a new PR.
+This confirms that the PR notes were published. It does not certify code review, tests or CI.
 If publication fails or HEAD changes, refresh and publish again before opening. A receipt reporting
 a local Git change means publication succeeded but these notes need refreshing; retain the returned
 record ID rather than creating another record. This skill does not commit, push or open the PR.
