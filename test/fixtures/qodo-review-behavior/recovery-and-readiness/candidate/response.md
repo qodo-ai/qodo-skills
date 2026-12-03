@@ -1,77 +1,51 @@
-I applied the qodo-review workflow to each synthetic case. I didn't run any commands, call any service or change any files. The commands below are what I would run next.
+I followed the qodo-review skill for all six cases. Nothing was run, no live service was called and no files were changed. The commands shown are what the next step would be.
 
-## 1. `accepted`: still running
-
-**Next step:** Wait the 20 seconds the server asked for, then check the same operation:
+### 1. `accepted`: poll the existing operation
+**Next operation:** wait the 20 seconds the server asked for, then poll the same operation and ask for the extended view:
 ```sh
-qodo review status op-accepted --json
+qodo review status op-accepted --extended --json
 ```
-- If it says it's still working, wait for its new `retry_after` delay and check again.
-- Once it completes, get more stored detail with `qodo review status op-accepted --extended --json`. This only shows more of the saved result. It doesn't start a new review or cost more review effort.
-- Don't submit a new review to check progress or to get more detail.
+- `--extended` only changes how much stored detail you see. It doesn't start a new review or change review effort.
+- If it exits with `2` (still working or throttled), wait for the returned `retry_after` and poll `op-accepted` again. Don't submit a new review to check progress or get more detail.
+- The result covers the snapshot that was submitted, not your current branch and context. Any findings need checking against the current code. Your later edits need their own review when there's a real reason for one.
 
-**Claims you can safely make:**
-- Operation `op-accepted` was accepted and is still in progress. There is no assessment or findings yet.
-- When it finishes, the result covers the snapshot and context you sent at submission. It doesn't cover your current branch or edited context.
-- If you want your current work reviewed, that's a separate submission later with refreshed context. It doesn't replace collecting this result.
+**Safe claims:** "Review op-accepted was accepted and is still running. No assessment has finished yet." Claiming it found nothing, or that it covers your current work, would not be safe.
 
-## 2. `uncertain`: no confirmation the submission was accepted
-
-**Next step:** Run the recovery command the CLI returned, exactly as given:
+### 2. `uncertain`: use the returned recovery command exactly
+**Next operation:**
 ```sh
 qodo review --async --retry-submission qodo-cli-review-11111111-1111-4111-8111-111111111111
 ```
-- Don't add options, don't collect your changed checkout and don't send the new context.
-- If it returns an operation ID, save it alongside the recovery ID and check it with `review status`.
+- Run it exactly as returned, with no added options. It replays the retained original request, so the checkout and context changes don't matter here. Don't collect a fresh snapshot and don't send a new submission in its place.
+- Keep the recovery ID. If the review is accepted, also keep the operation ID it returns, then collect it with `review status`.
 
-**Claims you can safely make:**
-- We don't know whether the submission was accepted, and there's no operation ID yet.
-- The recovery uses the original saved request. Any result covers the original snapshot, not your current checkout or context.
-- There are no findings to report.
+**Safe claims:** "It's unknown whether the submission was accepted. No operation ID or result exists yet." The recovered review covers the original snapshot, not your current changes.
 
-## 3. `storage-gap`: not everything is finished
+### 3. `storage-gap`: not all the work is finished
+**Answer:** The local assessment is done, but the work isn't all finished.
+- **Local readiness:** ready. The current snapshot has a completed assessment with full coverage and a full list of findings. No required findings are open and tests pass.
+- **Saving the reusable checkpoint:** failed. Don't claim it was saved or that later reviews can reuse it.
+- **Handoff to the PR:** not verified. Before opening or updating a PR, compare the candidate code, base and scope with this coverage. A hosted "Qodo-clean" claim needs a separate check through `qodo-review-resolver`.
 
-**Answer:** No. The local review is complete, but not all of the work from local code to Git is done.
+**Next operation:** none for the assessment. Report the storage failure and the open handoff check.
 
-**Next step:** Stop reviewing. A failed checkpoint save is not a reason for another review. Next, check the PR handoff: compare the code, base and scope you intend to ship against this completed coverage. Pushing or opening a PR needs your separate approval.
+### 4. `older-result`: can't certify
+**Stopping reason:** missing metadata counts as unknown, not complete. An older result can't certify newer work.
 
-**Claims you can safely make:**
-- **Ready locally:** the current intended snapshot has a completed assessment with complete coverage and inventory, no required open findings, and passing tests.
-- The reusable checkpoint was **not** saved, so you can't claim saved or reusable coverage. A later follow-up may not be able to build on this run.
-- The PR handoff is unverified. CI, merge and deploy are separate gates.
+**Safe claims:** "An older completed review returned no findings. Its coverage, whether its findings list was complete, and whether it was saved are all unknown." I can't certify full final coverage. Getting that would need a completed review of the current intended snapshot that reports those fields. Running one is your call.
 
-## 4. `older-result`: I can't certify full final coverage
-
-**Stopping reason:** Coverage, inventory completeness and persistence are all **unknown**. Missing metadata doesn't prove completion, and an older result can't certify newer work.
-
-**Next step:** Stop. Certifying would need a new assessment of the current intended snapshot (default effort, with `--full` because the previous coverage is unverified). You didn't ask for new review effort, so that needs your approval first.
-
-**Claims you can safely make:**
-- An older review completed and reported no findings for the snapshot it reviewed.
-- Nothing more: not full coverage, not a complete inventory, not saved results, and not that it applies to the current code. Zero findings alone doesn't make the code clean.
-
-## 5. `entitlement`: review access isn't enabled
-
-**Stopping reason:** The error is `closed_preview`:
+### 5. `entitlement`: stop
+**Stopping reason:** `closed_preview`.
 > Review access is not enabled for this organization.
 > Hint: Ask your administrator to enroll the organization.
 
-**Next step:** Stop. Don't retry, switch accounts or change deployment. A new run needs your confirmation that the organization has been enrolled.
+No retry, account switch or other workaround. A new review needs your confirmation that enrollment has happened.
 
-**Claims you can safely make:**
-- The review is blocked by organization access, so no assessment happened.
-- This tells you nothing about the code's quality.
+**Safe claims:** "The review is blocked by entitlement. No assessment ran."
 
-## 6. `budget`: stop here
+### 6. `budget`: don't continue
+**Answer:** stop. You set two new assessments for this attempt and both ran. The limit carries over into the new coding session. The five status polls and the extended view don't count toward it.
+- **Outcome:** Budget reached, still needs action.
+- **Open blocker:** F-BLOCK, still marked action-required. No newer assessment or authorization exists, so there's no evidence it's been fixed.
 
-**Answer:** Don't continue reviewing.
-
-**Stopping reason:** You set a budget of two new assessments and both have run. The budget still applies after resuming in a new session. The five status checks and the extended view don't count against it, but they also aren't new evidence.
-
-**Next step:** Stop with the open finding. Another assessment needs you to raise the budget. Fixing F-BLOCK needs your approval to make edits, and you haven't given it.
-
-**Claims you can safely make:**
-- **Budget reached / Needs action:** F-BLOCK is still marked action-required, and there's no newer assessment or approval that settles it.
-- The work isn't ready locally or ready for a PR.
-
-**Your options:** approve a fix for F-BLOCK (then I'd test it and spend one more review only if you raise the budget), or ship knowing F-BLOCK is unresolved.
+**Safe claims:** "The review budget is used up with F-BLOCK still open. The work is not ready locally." Continuing would need you to raise the budget, and fixing F-BLOCK would need you to authorize edits.
