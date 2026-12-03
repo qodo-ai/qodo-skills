@@ -1,6 +1,21 @@
 # Agent-evaluation results
 
-## Current evidence: iteration 22
+## Current evidence: iteration 23
+
+With Section 3 restored, `b90d1d9` passed **43/43** blind final-answer assertions.
+The unchanged iteration-18 baseline answers passed **42/43** in this comparison.
+Eight candidate runs were fresh. In `milestone-and-final-scope`, the first judge
+omitted one baseline verdict; a fresh blind judge graded both original answers
+against all nine criteria. Neither answer was rerun.
+
+The plugin trace grades were **41/43**. Trace graders rejected `01-metadata-key`
+and `02-no-unsafe-fallback` in `mcp-local-triage`; the blind final-answer grader
+passed both. The [recorded scope](../../test/fixtures/qodo-review-behavior/scopes/iteration-23-full)
+retains the votes and cited answers. The three separate PR-readiness simulations
+supplied both skills and the new readiness reference directly, so their outcomes
+do not establish automatic loading of the reference.
+
+## Historical evidence: iteration 22
 
 After shortening the entrypoint, `77310ae` scored **43/43** on the blind
 final-answer check. The unchanged iteration-18 baseline answers also scored
