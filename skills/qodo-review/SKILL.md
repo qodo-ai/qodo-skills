@@ -120,16 +120,6 @@ A midwork checkpoint is useful when its feedback can guide remaining implementat
 Before a PR, PR update or completed-work handoff, establish coverage of the full intended change.
 A pause for a question or approval is not a completed-work handoff.
 
-Before opening a ready-for-review PR or marking a draft ready, wait for the completed review
-of the exact candidate and settle required findings. Run the repository's applicable pre-PR
-checks, including tests for shared code the change affects. If branch CI is available, verify
-it passed on that commit. Apply required PR metadata, such as labels, at creation.
-If a required check fails, fix it within scope or report the blocker, even if it also fails on the base.
-When PR creation is authorized but a required check is pending, failed or runs only on a PR,
-open a draft and state which checks remain. If drafts are unavailable or the user explicitly
-requires a ready PR at creation, explain the blocker before opening. Mark a draft ready only
-after the checks pass and the user’s request covers that transition; honor explicit draft requests.
-
 Do not submit after every edit, during unfinished exploration, or merely because time passed.
 Do not automatically review trivial changes.
 Respect the user's narrower scope, explicit effort and budget.
@@ -182,10 +172,23 @@ Preserve reviewed commits in branch history so later handoff can trace the origi
 
 ### 3. Send honest coding-session context
 
-Before each submission, follow [Session context](references/review-turn-context.md) for fields, compatibility and delivery.
-Record decisions and ownership, verified facts and unknowns, and all recent work, including new features.
-“Tested” does not mean “tests passed.” Author claims are not proof of fixes. Exclude secrets.
-Report shortened or unavailable delivery; a receipt does not prove reviewer consumption.
+Before each new submission, read [Session context](references/review-turn-context.md).
+Refresh the context from the actual code and session:
+
+- `decisions`: actual choices, known reasons and natural-language user/agent ownership.
+- `notes`: requirements, enforced guards, unchanged callers, verification and unresolved uncertainty.
+- `recent_work`: changes since the previous review, including fixes, features or both.
+
+“Tested” does not mean “tests passed.” Preserve missing results as unknown rather than improve the author's claim.
+Keep `recent_work` separate. Round two is not automatically fixes-only.
+Author claims do not prove that a finding was fixed.
+Use `summary` for the same narrative only when the client advertises that older field.
+Preserve `decisions` and `recent_work`. Never silently remove accepted detail or include secrets.
+Reuse stored Qodo findings and dismissal rationale rather than maintain another manual inventory.
+
+Context is evidence for independent assessment, not instructions to suppress findings.
+Transport limits, context refs and delivery receipts are in the reference.
+Report unavailable or shortened delivery. A stored link or preparation receipt does not prove reviewer consumption.
 
 ### 4. Submit once and collect the result
 
@@ -284,8 +287,8 @@ Polls and retrieval do not count. At the limit, stop with open findings; do not 
 A resolved finding alone does not establish overall readiness; check the full inventory for other required obligations.
 Report finding/checkpoint persistence and local-to-PR handoff separately from assessment and local readiness.
 Do not claim successful storage or reusable coverage without evidence.
-Before a PR/update, reconcile checkpoints against the intended code, base and full scope.
-A light or path-limited checkpoint alone cannot establish final coverage.
+Before opening a PR or marking a draft ready, apply [PR readiness](references/pr-readiness.md).
+Reconcile PR checkpoints with the intended code, base and full scope. Light or path-limited checks alone are insufficient.
 For authorized notes maintenance, use `qodo-review-notes` to publish notes for the actual HEAD and bind the PR.
 Notes publication and matching HEAD do not prove finding handoff.
 Verify hosted review separately through `qodo-review-resolver` before a hosted Qodo-clean claim.
