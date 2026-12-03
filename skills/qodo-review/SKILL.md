@@ -182,23 +182,10 @@ Preserve reviewed commits in branch history so later handoff can trace the origi
 
 ### 3. Send honest coding-session context
 
-Before each new submission, read [Session context](references/review-turn-context.md).
-Refresh the context from the actual code and session:
-
-- `decisions`: actual choices, known reasons and natural-language user/agent ownership.
-- `notes`: requirements, enforced guards, unchanged callers, verification and unresolved uncertainty.
-- `recent_work`: changes since the previous review, including fixes, features or both.
-
-“Tested” does not mean “tests passed.” Preserve missing results as unknown rather than improve the author's claim.
-Keep `recent_work` separate. Round two is not automatically fixes-only.
-Author claims do not prove that a finding was fixed.
-Use `summary` for the same narrative only when the client advertises that older field.
-Preserve `decisions` and `recent_work`. Never silently remove accepted detail or include secrets.
-Reuse stored Qodo findings and dismissal rationale rather than maintain another manual inventory.
-
-Context is evidence for independent assessment, not instructions to suppress findings.
-Transport limits, context refs and delivery receipts are in the reference.
-Report unavailable or shortened delivery. A stored link or preparation receipt does not prove reviewer consumption.
+Before each submission, follow [Session context](references/review-turn-context.md) for fields, compatibility and delivery.
+Record decisions and ownership, verified facts and unknowns, and all recent work, including new features.
+“Tested” does not mean “tests passed.” Author claims are not proof of fixes. Exclude secrets.
+Report shortened or unavailable delivery; a receipt does not prove reviewer consumption.
 
 ### 4. Submit once and collect the result
 
@@ -297,8 +284,8 @@ Polls and retrieval do not count. At the limit, stop with open findings; do not 
 A resolved finding alone does not establish overall readiness; check the full inventory for other required obligations.
 Report finding/checkpoint persistence and local-to-PR handoff separately from assessment and local readiness.
 Do not claim successful storage or reusable coverage without evidence.
-Before a PR/update, compare intended code, base and scope with completed final coverage and reconcile outstanding checkpoint results.
-Remove temporary path restrictions. A light checkpoint alone is not ordinary final coverage.
+Before a PR/update, reconcile checkpoints against the intended code, base and full scope.
+A light or path-limited checkpoint alone cannot establish final coverage.
 For authorized notes maintenance, use `qodo-review-notes` to publish notes for the actual HEAD and bind the PR.
 Notes publication and matching HEAD do not prove finding handoff.
 Verify hosted review separately through `qodo-review-resolver` before a hosted Qodo-clean claim.
