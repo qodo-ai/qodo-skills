@@ -4,7 +4,7 @@ description: Review local changes with Qodo after coherent substantive work and 
 owner: Qodo
 metadata:
   vendor: qodo
-  version: "1.10.17"
+  version: "1.10.18"
   recommended: "true"
   package: "qodo"
   distribution: "marketplace"
@@ -48,7 +48,7 @@ qodo --version
 If compatible, verify identity unless a successful check still covers this execution context:
 
 ```sh
-qodo read whoami --json --skill qodo-review --skill-version 1.10.17 --distribution marketplace --host antigravity
+qodo read whoami --json --skill qodo-review --skill-version 1.10.18 --distribution marketplace --host antigravity
 ```
 
 An old or unparseable version stops authenticated calls.
@@ -288,10 +288,9 @@ Polls and retrieval do not count. At the limit, stop with open findings; do not 
 A resolved finding alone does not establish overall readiness; check the full inventory for other required obligations.
 Report finding/checkpoint persistence and local-to-PR handoff separately from assessment and local readiness.
 Do not claim successful storage or reusable coverage without evidence.
-Before a PR/update, compare intended code, base and scope with completed final coverage and reconcile outstanding checkpoint results.
-Remove temporary path restrictions. A light checkpoint alone is not ordinary final coverage.
-For authorized notes maintenance, use `qodo-review-notes` to publish notes for the actual HEAD and bind the PR.
-Notes publication and matching HEAD do not prove finding handoff.
+Before opening or promoting a PR, apply [PR readiness](references/pr-readiness.md): if checks are outstanding, use a draft or report the blocker.
+Before opening or updating a PR, reconcile checkpoints against the code, base and full scope. Light or path-limited checks alone are insufficient.
+When authorized, use `qodo-review-notes` to publish notes for HEAD and bind the PR. This does not prove finding handoff.
 Verify hosted review separately through `qodo-review-resolver` before a hosted Qodo-clean claim.
 CI, merge, release, deployment and customer acceptance remain separate gates.
 
