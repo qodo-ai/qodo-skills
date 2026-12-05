@@ -107,6 +107,10 @@ test('default effort and incremental guidance do not prescribe unsupported or un
 });
 
 test('context compatibility and authority boundaries survive the rewrite', () => {
+  const inlineContext = text.split('### 3. Send honest coding-session context\n')[1]?.split('\n### ')[0] ?? '';
+  for (const field of ['decisions', 'notes', 'recent_work']) {
+    assert.ok(inlineContext.includes(`- \`${field}\`:`), `Section 3 must define ${field} inline`);
+  }
   const context = readReference('review-turn-context.md');
   for (const field of ['decisions', 'notes', 'recent_work', 'summary', 'context_refs']) {
     assert.ok(context.includes(field), `Missing accepted context field ${field}`);
