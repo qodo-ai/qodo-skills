@@ -4,7 +4,7 @@ description: Preserve reasoning for independent review of plans and PRs through 
 owner: Qodo
 metadata:
   vendor: qodo
-  version: "1.0.5"
+  version: "1.0.6"
   recommended: "true"
   package: "qodo"
   distribution: "marketplace"
@@ -91,7 +91,7 @@ When using the CLI, check `qodo --version` before discovering its live notes com
 
 ```sh
 qodo --version
-qodo read whoami --json --skill qodo-review-notes --skill-version 1.0.5 --distribution marketplace --host claude-code
+qodo read whoami --json --skill qodo-review-notes --skill-version 1.0.6 --distribution marketplace --host claude-code
 qodo read tools review-notes --json
 qodo tools help review-notes --json
 ```
@@ -222,6 +222,7 @@ Before saving shared notes, remove secrets, credentials, tokens and sensitive lo
 unnecessary personal path details; retain a safe artifact label or shared reference and its access limits.
 
 Wait for a durable publication receipt and `ready_to_open_pr=true` before opening a new PR.
+This confirms that the PR notes were published. It does not certify code review, tests or CI.
 If publication fails or HEAD changes, refresh and publish again before opening. A receipt reporting
 a local Git change means publication succeeded but these notes need refreshing; retain the returned
 record ID rather than creating another record. This skill does not commit, push or open the PR.
@@ -308,8 +309,8 @@ tools may add a server prefix. Do not construct provider URLs, handle API keys o
 Run `qodo --version` without provenance flags, then use:
 
 ```sh
-qodo read whoami --json --skill qodo-review-notes --skill-version 1.0.5 --distribution marketplace --host claude-code
-qodo read tools review-notes --json --skill qodo-review-notes --skill-version 1.0.5 --distribution marketplace --host claude-code
+qodo read whoami --json --skill qodo-review-notes --skill-version 1.0.6 --distribution marketplace --host claude-code
+qodo read tools review-notes --json --skill qodo-review-notes --skill-version 1.0.6 --distribution marketplace --host claude-code
 qodo tools help review-notes --json
 ```
 
