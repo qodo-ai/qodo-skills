@@ -6,7 +6,7 @@ checks, including tests for shared code the change affects. If branch CI is avai
 it passed on that commit. Apply required PR metadata, such as labels, at creation.
 If a required check fails, fix it within scope or report the blocker, even if it also fails on the base.
 
-When PR creation is authorized but a required check is pending, failed or runs only on a PR,
-open a draft and state which checks remain. If drafts are unavailable or the user explicitly
-requires a ready PR at creation, explain the blocker before opening. Mark a draft ready only
-after the checks pass and the user’s request covers that transition; honor explicit draft requests.
+For “open a PR”, wait for pending pre-PR checks. If a required check fails and you cannot
+fix it within scope, or it can run only after a PR exists, report the blocker before opening a PR.
+Open a draft only if the user explicitly requests one; list any outstanding checks.
+Mark an existing draft ready only when the checks pass and the user authorizes promotion.
