@@ -108,6 +108,7 @@ test('default effort and incremental guidance do not prescribe unsupported or un
 
 test('PR handoff requires explicit permission to open a draft', () => {
   assert.match(text, /Open a draft only on explicit request/);
+  assert.match(text, /pass pre-PR checks before opening; PR-only merge checks run afterward/);
   assert.match(readReference('pr-readiness.md'), /Open a draft only if the user explicitly requests one/);
 });
 

@@ -287,7 +287,7 @@ Polls and retrieval do not count. At the limit, stop with open findings; do not 
 A resolved finding alone does not establish overall readiness; check the full inventory for other required obligations.
 Report finding/checkpoint persistence and local-to-PR handoff separately from assessment and local readiness.
 Do not claim successful storage or reusable coverage without evidence.
-Apply [PR readiness](references/pr-readiness.md) before opening or promoting a PR. Wait or report blockers. Open a draft only on explicit request.
+Apply [PR readiness](references/pr-readiness.md): pass pre-PR checks before opening; PR-only merge checks run afterward. Open a draft only on explicit request.
 Before opening or updating a PR, reconcile checkpoints against the code, base and full scope. Light or path-limited checks alone are insufficient.
 When authorized, use `qodo-review-notes` to publish notes for HEAD and bind the PR. This does not prove finding handoff.
 Verify hosted review separately through `qodo-review-resolver` before a hosted Qodo-clean claim.
