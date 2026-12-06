@@ -1,6 +1,21 @@
 # Agent-evaluation results
 
-## Current evidence: iteration 24
+## Current evidence: iteration 25
+
+At `967a04a`, all five targeted decisions matched the requested behavior. Pending
+or failed pre-PR checks kept the PR unopened. A merge check that runs only on a PR
+allowed a ready-for-review PR, with merge readiness withheld. An explicit draft
+request produced a draft, and a fully passing ordinary request produced a regular PR.
+Both instruction files were supplied directly; reference discovery was not tested.
+
+Eight fresh Claude Team candidate runs and reused iteration-18 baseline answers
+each scored **43/43** on the blind final-answer check. The separate plugin trace
+grades were **39/43** (exit 1): `03-minimum-summary-fields`, `02-pending-auto-evidence`,
+`01-metadata-key`, and `06-budget-across-resume` failed. The
+[recorded scope](../../test/fixtures/qodo-review-behavior/scopes/iteration-25-full)
+includes the answers, grades and targeted simulation.
+
+## Historical evidence: iteration 24
 
 All eight candidate cases ran afresh on the Claude Team subscription against `69d731d`.
 Blind final-answer grading scored **43/43** for both the candidate and the reused
