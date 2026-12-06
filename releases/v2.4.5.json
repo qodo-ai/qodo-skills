@@ -1,0 +1,21 @@
+{
+  "version": "2.4.5",
+  "summary": "Update Qodo skills and marketplace packages.\n- Merge pull request #203 from qodo-ai/automation/skills-release\n- Merge pull request #206 from qodo-ai/fix/cockpit-dream-test-date\n- Merge pull request #205 from qodo-ai/fix/review-before-pr-creation\n- Merge pull request #207 from qodo-ai/fix/restore-review-session-context\n- Merge pull request #209 from qodo-ai/fix/require-explicit-draft-request",
+  "package": {
+    "change": "patch"
+  },
+  "runtimeProtocolVersion": 2,
+  "minimumCliVersion": "2.0.0",
+  "skills": [
+    {
+      "name": "qodo-review",
+      "version": "1.10.18",
+      "change": "patch"
+    },
+    {
+      "name": "qodo-review-notes",
+      "version": "1.0.6",
+      "change": "patch"
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "instructionMode": "embedded",
-  "packageVersion": "2.4.4",
+  "packageVersion": "2.4.5",
   "minimumCliVersion": "2.0.0",
   "repository": "https://github.com/qodo-ai/qodo-skills",
   "skills": {
@@ -22,7 +22,7 @@
       "package": "qodo-standards"
     },
     "qodo-review": {
-      "version": "1.10.17",
+      "version": "1.10.18",
       "package": "qodo"
     },
     "qodo-review-resolver": {
@@ -30,7 +30,7 @@
       "package": "qodo"
     },
     "qodo-review-notes": {
-      "version": "1.0.5",
+      "version": "1.0.6",
       "package": "qodo"
     }
   }
