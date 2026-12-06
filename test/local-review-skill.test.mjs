@@ -106,6 +106,12 @@ test('default effort and incremental guidance do not prescribe unsupported or un
   assert.match(text, /Unless the user requests a fresh assessment/);
 });
 
+test('PR handoff requires explicit permission to open a draft', () => {
+  assert.match(text, /Open a draft only on explicit request/);
+  assert.match(text, /pass pre-PR checks before opening; PR-only merge checks run afterward/);
+  assert.match(readReference('pr-readiness.md'), /Open a draft only if the user explicitly requests one/);
+});
+
 test('context compatibility and authority boundaries survive the rewrite', () => {
   const inlineContext = text.split('### 3. Send honest coding-session context\n')[1]?.split('\n### ')[0] ?? '';
   for (const field of ['decisions', 'notes', 'recent_work']) {
