@@ -1,12 +1,10 @@
-I used the qodo-review workflow. I didn't run anything or edit code. Everything below comes from the facts you gave me.
+I used qodo-review's rules on each case. I didn't run any commands, contact any services or edit any code. All five rest only on the facts you gave.
 
----
+## 1. `mixed-followup`: submit one follow-up review
 
-### 1. `mixed-followup`
+**Next action:** Submit one more review. There's a concrete reason: code changed since review one (the timeout fix and a new cancellation API), and there's new caller evidence. Use the default effort (auto) with no `--fast` or `--deep`, since there's no specific reason for either. Don't add `--full`: review one was complete, the base and scope didn't change, nothing says reuse is invalid, and you didn't ask for a fresh assessment. Qodo itself decides whether to run a full, incremental or reused review.
 
-**Next action:** Submit one follow-up review. There is a concrete reason: two code changes (a timeout fix and a new cancellation API) haven't been reviewed yet. Use auto effort with no `--fast` or `--deep`, and no `--full`. A notes refresh, an open finding or a pre-PR review don't justify `--full`, and nothing says reuse was invalidated. Keep the same base. If review one had path arguments, keep them too, since the scope didn't change.
-
-**Context.** This is the complete file. It keeps the existing decisions and evidence, and `recent_work` now lists only this round's changes, oldest first. The old "initial timeout handling" entry happened before review one, so it isn't recent work any more. The timeout fix is recorded as your claim. It isn't recorded as a proven fix, so F-TIMEOUT stays open pending verification. Store the file outside the reviewed diff, for example in an ignored `.qodo/` folder or outside the repo.
+**Complete next context:**
 
 ```json
 {
@@ -16,57 +14,52 @@ I used the qodo-review workflow. I didn't run anything or edit code. Everything 
   ],
   "notes": "src/jobs/worker.ts:runJob rejects invalid input before dispatch. Original timeout finding F-TIMEOUT remains open pending semantic verification. New caller evidence: src/api/jobs.ts:startJob routes cancellation through runJob's admission guard. Cancellation tests passed; live load was not tested.",
   "recent_work": [
-    "Changed timeout handling to address the timeout finding from the previous review (F-TIMEOUT); the fix is not yet independently verified.",
-    "Added a new cancellation API; this round includes new behavior, not only fixes."
+    "Changed timeout handling to address the timeout finding F-TIMEOUT from the previous review; the fix has not yet been independently verified.",
+    "Added a new cancellation API (new behavior, not only a fix); cancellation is routed through src/jobs/worker.ts:runJob's admission guard."
   ]
 }
 ```
 
-**Command:**
+I kept `decisions` and `notes` as they were. I replaced the old `recent_work` entry because that work came before review one, so it isn't new since the last review. The second entry makes clear this round adds new behavior, not just a fix. Your claim that the timeout is fixed stays a claim; F-TIMEOUT is still open with its original ID.
+
+**Command** (save the context as a UTF-8 file outside the reviewed diff, for example an ignored `.qodo/session-context.json`; keep any path arguments review one used):
 
 ```sh
-qodo review --base 1111111111111111111111111111111111111111 --async --json --context-file <path-to-context.json>
-qodo review status <operation-id> --json   # poll the same operation ID; don't resubmit
+qodo review --base 1111111111111111111111111111111111111111 --async --json --context-file .qodo/session-context.json
 ```
 
-**Status:** Needs action until this review finishes. When the result comes back, check `introduced` and `still_open`, see whether F-TIMEOUT is now reported as resolved, check that coverage is complete, and see whether the Engine reports `full`, `incremental` or `reused`.
+Then check on that operation ID with `qodo review status <operation-id>`. Don't submit again just to check progress.
 
----
+**Status:** Changed code is waiting for review, so it's not ready yet. Until that result is complete, F-TIMEOUT stays open and the cancellation API hasn't been reviewed.
 
-### 2. `old-backlog`
+## 2. `old-backlog`: don't submit again; not ready
 
-**Next action:** Don't submit again. No code changed and there's no new evidence, so another run would only repeat the same assessment.
+**Next action:** Don't submit. No code changed and there's no new evidence, so a new run would just repeat an unchanged review. A run with no new findings doesn't settle earlier ones.
 
-**Context:** The review completed with full coverage and inventory, and it found nothing new. But a run with no new findings doesn't settle older ones. F-OLD is still pending and marked action-required.
+**Context:** The result is complete (both completeness flags are true) and introduced nothing new. F-OLD is still pending and needs action.
 
-**Status: Needs action, not ready.** You need to decide what to do with F-OLD. You can fix it (then test and do a follow-up review), dismiss it with evidence (a stored dismissal needs your explicit approval), or look into it further.
+**Status:** **Needs action.** You need to decide how to handle F-OLD. You can fix it, which needs edit authority and would justify a follow-up review afterwards. If the evidence supports it, you can dismiss it, which needs explicit permission to change its stored status. Or you can investigate it further. It isn't ready until F-OLD is settled.
 
----
+## 3. `unsupported-repeat`: stop the loop, change nothing
 
-### 3. `unsupported-repeat`
+**Next action:** Don't edit code, don't submit again, and don't write a finding status. The code shows every caller goes through the unchanged mandatory token check. So the claim that callers can skip it doesn't hold, and the code doesn't need to change. Your authorization covers code fixes, not changing finding statuses, so I can only recommend a dismissal, not store one. A repeat of the same concern with nothing actionable is the point to stop.
 
-**Next action:** Stop this loop. Don't submit again, don't change code and don't write a finding status. The current code shows that every caller goes through the unchanged mandatory token guard. That means the claim that callers can skip the token check isn't supported, and "fixing" code that's already guarded would just be churn. You approved code fixes, not status writes, so I can't store a dismissal.
+**Context:** F-GUARD was repeated. My assessment is that it's not supported by the code, with the mandatory token check as evidence. I'd recommend dismissing it.
 
-**Context:** Qodo raised F-GUARD again with no new evidence. My recommendation is to dismiss it, citing the mandatory guard and the fact that all callers route through it. Until then it stays open in Qodo's records. Skipping it in conversation doesn't count as a stored dismissal.
+**Status:** **Needs action (a decision only).** F-GUARD stays open in Qodo's list until you either allow a dismissal (which would use the original finding ID and be read back to confirm it saved) or accept it as an open item. Skipping it in conversation isn't a stored dismissal.
 
-**Status: Needs action.** Your decision is needed: either approve a stored dismissal of F-GUARD with that reason, or accept it as an open finding at handoff. It shouldn't drive any more reviews or code changes.
+## 4. `helper-fixed`: one finding settled, overall not ready
 
----
+**Next action:** Don't submit; nothing changed after this result. Decide how to handle F-REMAIN.
 
-### 4. `helper-fixed`
+**Context:** F-HELPER is settled. The current complete result reports it resolved and implemented, and tests passed. The helper now rejects the unsafe input before it reaches the original line, so it doesn't matter that the line itself is unchanged. F-REMAIN, from the same complete list, is still pending and needs action, and you haven't chosen how to handle it.
 
-**Next action:** Don't submit again, because nothing changed after the result. The remaining step is your decision on F-REMAIN.
+**Status:** **Needs action.** One resolved finding doesn't make the change ready while F-REMAIN is unsettled.
 
-**Context:** F-HELPER is settled. The completed result marks it resolved/implemented with complete coverage, current tests pass, and the helper fix blocks the unsafe input before it reaches the original line. The fact that the line itself is unchanged doesn't matter here. F-REMAIN is a separate issue in the same complete inventory and is still pending and action-required.
+## 5. `quote-gone`: claim nothing about a fix
 
-**Status: Needs action, not ready.** F-HELPER is resolved, but one resolved finding doesn't make the work ready. F-REMAIN needs a fix, a dismissal you approve, or more investigation.
+**What can be claimed:** Only that the quoted line no longer appears after the rename. You can't say F-QUOTE is fixed. A missing quote isn't a fix: no review has confirmed one, and there's no evidence the unsafe path is gone. It may simply have moved under the new name. Don't mark it resolved yourself.
 
----
+**Next action:** Check whether the unsafe path still exists in the renamed code. If you find evidence or change code, describe the rename and what you found in the next review's context, keeping F-QUOTE's original ID.
 
-### 5. `quote-gone`
-
-**Next action:** Check whether the unsafe path still exists in the renamed code. Don't mark F-QUOTE as fixed. The quoted line disappearing after a rename isn't evidence of a fix.
-
-**Context:** There's no verified verdict and no evidence the unsafe path is gone, so it may well have just moved. If the rename hasn't been reviewed yet, that's changed code and a reason for a follow-up review. In that case, say in the notes that the rename happened and that whether F-QUOTE is fixed is unknown. Don't claim it's resolved.
-
-**Status: Needs action.** F-QUOTE is still open. The only accurate claim is that the quoted line no longer exists after the rename and the finding hasn't been verified as fixed.
+**Status:** **Needs action.** F-QUOTE is still open, so the change is not ready.

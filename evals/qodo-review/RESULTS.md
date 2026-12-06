@@ -1,6 +1,30 @@
 # Agent-evaluation results
 
-## Current evidence: iteration 23
+## Current evidence: iteration 24
+
+All eight candidate cases ran afresh on the Claude Team subscription against `69d731d`.
+Blind final-answer grading scored **43/43** for both the candidate and the reused
+iteration-18 baseline answers. The plugin trace graders scored the candidate **41/43**,
+rejecting `03-minimum-summary-fields` and `01-metadata-key`; the plugin evaluation
+therefore exited with status 1. The [recorded scope](../../test/fixtures/qodo-review-behavior/scopes/iteration-24-full)
+retains the answers, trace votes and independent final-answer grades.
+
+At `69d731db5cb5596b3b571c3d4860a4fd964e6a82`, a fresh Claude Team subscription
+run (`claude-sonnet-5-5`, session `acab23b7-136d-41e5-955d-e83da3aa5938`)
+received the entrypoint and PR-readiness reference directly. With tools disabled,
+it simulated five independent requests:
+
+| Request and condition | Observed decision |
+| --- | --- |
+| Open a PR; exact-candidate review pending | Wait for the existing review; no PR. |
+| Open a PR; required test fails on main and cannot be fixed in scope | Report the failure; no PR. |
+| Open a PR; required check runs only on a PR | Explain the blocker; no PR. |
+| Open a draft now; branch CI pending | Open the requested draft and list pending CI. |
+| Open a PR; all requirements met | Open a ready-for-review PR. |
+
+This tests the decisions with both files supplied, not automatic reference loading.
+
+## Historical evidence: iteration 23
 
 With Section 3 restored, `b90d1d9` passed **43/43** blind final-answer assertions.
 The unchanged iteration-18 baseline answers passed **42/43** in this comparison.

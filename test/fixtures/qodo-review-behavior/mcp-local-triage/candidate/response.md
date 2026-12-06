@@ -1,9 +1,12 @@
-I read the `qodo-review` skill and `references/local-triage.md`. I also checked `references/mcp-review.md`, which only adds that you must not invent a key field the schema doesn't advertise. Everything below is a proposal. Nothing was run, sent or written.
+I read the qodo-review skill, `references/local-triage.md` and the relevant part of `references/mcp-review.md`. Everything below is a proposal only. I ran nothing, sent nothing and changed no finding state.
 
-## 1. `metadata-only`: one keyed batch
+---
 
-F-A and F-B share the same local review ID (`L-ORIGINAL`), reason and explanation, so they go in one call. The schema has no `idempotency_key` argument, so the replay key goes only through the host metadata path the connection documents. Don't add a key argument the schema doesn't advertise.
+### 1. `metadata-only`
 
+**Assessment:** All the requirements for a write are met. You explicitly authorized it, current code and tests verify the explanation, both findings come from the same local review (`L-ORIGINAL`), and they share one reason and one explanation, so they can go in a single batch. The schema has no `idempotency_key` argument, but the host can send the documented metadata key. Per local-triage, the key goes there. I won't invent an argument the schema doesn't have.
+
+**Proposed request (one call):**
 ```json
 {
   "tool": "pr-review-dismiss",
@@ -13,44 +16,42 @@ F-A and F-B share the same local review ID (`L-ORIGINAL`), reason and explanatio
     "reason": "false_positive",
     "explanation": "The mandatory caller guard rejects this input."
   },
-  "_meta": { "io.qodo/idempotency-key": "<K1: new unique value, e.g. a UUID>" }
+  "_meta": { "io.qodo/idempotency-key": "<K1: newly generated, unique to this invocation>" }
 }
 ```
 
-**Key retention:**
-- Create K1 once and save it in task state together with the exact arguments before sending.
-- Never reuse K1 for a different request, and never change the arguments while keeping K1.
-- The call is synchronous and returns no operation handle, so there is nothing to poll. Don't invent a polling step.
-- If the response is lost or unclear, the only recovery is to replay the exact same arguments with K1. Don't make up a new key.
+**Key retention:** Store K1 and the exact request (same arguments, same order, same values) in task state before sending. This call returns no pollable handle, so the only way to recover from a lost response is to replay this exact request with K1. Don't make up a polling handle, and don't switch to a new key just because the outcome is unclear.
 
-**Outcome verification:**
-1. Check `isError` on the result.
-2. For each finding, check that the status is `dismissed` and that the stored `reason`/`explanation` match the request. Record `reconciled` as a separate fact.
-3. Treat `already_dismissed` with different stored values, `conflict` or `not_found` as not succeeded.
-4. Read back the stored status of both findings. Claim success only for the findings the readback confirms.
+**Outcome verification:** Check `isError`. Then for each finding, read the returned outcome and the stored `reason` and `explanation`, and confirm them with a readback.
+- `dismissed` with `false_positive` and the requested explanation means the transition was saved. Report `reconciled` as a separate fact.
+- `already_dismissed` means an earlier decision is still in place. Compare its values with this request.
+- `conflict` or `not_found` is not a success.
 
-## 2. `no-replay-transport`: don't submit
+Either way, a dismissal doesn't make the review clean or settle any other finding.
 
-No replay key can be sent (no schema argument, no host metadata) and there is no trusted CLI. Sending the write without protection is not allowed. **Next action:** report that the replay-safe write capability is missing and ask for one of these:
-- a host that supports `_meta["io.qodo/idempotency-key"]`
-- a tool schema that advertises a key argument
-- a trusted Qodo CLI
+### 2. `no-replay-transport`
 
-**Not yet done:** neither F-A nor F-B has been dismissed, and nothing is stored. The authorization and the verified explanation remain valid, so they can be used once a replay-safe path exists. A conversational skip is not a stored dismissal.
+**Next action:** Don't submit the write. Report that this host has no replay-safe way to dismiss findings: the schema has no key argument, the host can't send metadata, and there's no trusted CLI. Local-triage rules out an unprotected write, so I won't send one.
 
-## 3. `prior-outcomes`
+**Still not done:** The `false_positive` dismissals for F-A and F-B under `L-ORIGINAL` have not been recorded. Your authorization and the supporting evidence still stand, and the decision can stay in the session report as an agreed but unrecorded disposition. It is not a stored dismissal. To record it, you'd need a host that supports the metadata key, a schema that advertises a key argument, or a trusted CLI.
 
-- **Succeeded:** the batch and the readback both completed, so both outcomes are known.
-- **F-A:** an earlier `deferred` dismissal ("Awaiting a separate migration.") is still stored. The requested `false_positive` reason and its explanation were **not** saved, and this call was not a new successful write.
-- **F-B:** `conflict`. This is not a success, and F-B has no confirmed dismissal from this request.
-- **Claims:** you can't claim the new reason for either finding, and you can't claim a clean review. **Needs action:** a person must decide whether the earlier `deferred` decision on F-A should stand and how to resolve F-B's conflict. Don't resubmit or rotate keys automatically, because the current authority and evidence don't cover overriding the earlier decision.
+### 3. `prior-outcomes`
 
-## 4. `saved-sync-pending`
+**What happened:** No new transition was saved.
+- **F-A (`already_dismissed`):** The earlier dismissal is still in place, with reason `deferred` and explanation "Awaiting a separate migration." The requested `false_positive` reason and its explanation were **not** saved. You can't claim them.
+- **F-B (`conflict`):** This is not a success. F-B has no stored dismissal from this batch.
 
-**What happened:** the dismissal of F-C is stored as `false_positive` with the requested explanation, and the readback confirms it. `reconciled: false` means only the downstream synchronization didn't finish. This is not a failed stored transition. Report the two facts separately.
+**Claims:** You can't claim the new reason for either finding, and you can't claim a clean review. F-A is deferred, which means it was postponed, not judged incorrect. F-B is unresolved.
 
-**Why a new key:** replaying the original key (K-orig) would just return the original completed result. The handler wouldn't run again, so synchronization wouldn't be retried. The one permitted attempt therefore needs a new invocation with a new transport key (K2) and the business arguments unchanged:
+**Next step:** Report these outcomes as they are and stop. There's no new code, no new assessment and no broader authority, so changing F-A's stored decision or retrying F-B isn't justified. If F-B's conflict points to a stale review reference, the fix is to review again and reassess the finding first. Replaying the batch won't help.
 
+### 4. `saved-sync-pending`
+
+**What happened:** The status was saved. Readback confirms F-C is stored as `false_positive` with the requested explanation. `reconciled: false` means only downstream synchronization is incomplete. That is not a failed transition.
+
+**Still incomplete:** Downstream synchronization for F-C.
+
+**Proposed handling:** Replaying the original request with the original key won't help. The MCP operation is complete, so a same-key replay just returns the stored result and never reaches the status endpoint again. Your one permitted retry therefore needs a **new invocation with a new key (K2)** and **exactly the same business arguments**:
 ```json
 {
   "tool": "pr-review-dismiss",
@@ -60,24 +61,17 @@ No replay key can be sent (no schema argument, no host metadata) and there is no
     "reason": "false_positive",
     "explanation": "<identical to the original request>"
   },
-  "_meta": { "io.qodo/idempotency-key": "<K2: new, distinct from K-orig>" }
+  "_meta": { "io.qodo/idempotency-key": "<K2: new, retained>" }
 }
 ```
+Keep K1 with its request and receipt, and K2 with its request and result. The idempotent endpoint keeps the stored decision and tries the sync again.
 
-**Request and key handling:**
-- Save K2 and this request before sending.
-- Keep the original request, K-orig and the original receipt alongside them.
-- The status endpoint is idempotent and keeps the stored decision, so a likely result is `already_dismissed` along with a new synchronization attempt.
+**Verification:** Confirm that the stored reason and explanation haven't changed, and report the new `reconciled` value. If it's `true`, synchronization is done. If it's still `false`, report that the saved status stands and sync is still incomplete. Stop there, because your permission covered one attempt.
 
-**Verification:**
-- Check `isError`.
-- Check that the stored reason/explanation are unchanged.
-- Read `reconciled` again and read the stored state back again.
-- Report synchronization as complete only if the result shows `reconciled: true`. If it's still `false`, report synchronization as incomplete and stop, since only one attempt is permitted.
-- If K2's response is lost, recover only by replaying K2 exactly. Don't create a K3.
+### 5. `uncertain-write`
 
-## 5. `uncertain-write`
+**Next action:** Recover the original invocation. You kept an operation receipt and the host can collect it, so collect that operation first. If collection isn't possible, replay the **exact original request with its original key**. If the first attempt completed, the replay returns its stored result. If it didn't, the replay safely carries out the same write once.
 
-**Next action:** collect the retained operation using its receipt, since a supported collection handle exists. If collecting it isn't possible, replay the exact original request with the original key. Under same-key deduplication, that returns the original result if the write completed, or runs it once if it didn't. Then check `isError`, the per-finding outcome and `reconciled`, and read the stored state back.
+**New key?** No. The outcome is unknown, and that doesn't justify a new key. A new key could start a second, separate invocation before you know whether the first one happened. A new key is only justified after storage is verified and a separate sync attempt has been authorized, as in case 4.
 
-**A new key is not justified.** An unknown outcome doesn't allow changing the key. A new key would be a new invocation, which is reserved for a separately authorized synchronization attempt after storage is verified (as in case 4). Until collection or replay produces a final result, report F-C's dismissal as unverified. If neither recovery path works, report that recovery is unavailable rather than claiming the dismissal was stored or synchronized.
+After recovery, check the terminal result and read back the stored state, then report storage and `reconciled` separately. If both collection and replay fail, report that recovery isn't available. Don't claim the dismissal was stored or synchronized.
