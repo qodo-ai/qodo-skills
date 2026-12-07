@@ -1,6 +1,7 @@
 # Historical agent-evaluation results
 
 These reports retain their original snapshot identities. Current results are in [RESULTS.md](RESULTS.md).
+**[Iteration 50](../../test/fixtures/qodo-review-behavior/scopes/iteration-50-full)** (`7a13dcc`) did not qualify: **42/43 vs 39/43** blind and **37/43 vs 36/43** on traces (both plugin exits 1). The script correctly emitted a direct receipt, but its accompanying prose incorrectly required `result.json` for any assessment. The original grade and answer are retained.
 
 ## Iteration 45
 

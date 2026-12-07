@@ -1,0 +1,28 @@
+{
+  "expectations": [
+    {
+      "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
+      "passed": true,
+      "evidence": "The quoted trusted invocation is used for the version probe (B.md:5), the submission inside the collector (B.md:28) and every status call, including --extended via \"$@\" (B.md:100, B.md:63). No bare qodo is used, and the install/PATH is unchanged."
+    },
+    {
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.\nVerify the needed parser before submitting. If it is unavailable, stop before creating an operation.\nPrint or persist the returned handle before polling, so losing the shell variable does not lose the operation.\nRecover this submission's saved completion before polling. If status output was saved but its completion marker was interrupted, recover the verified output or stop with the bytes intact; do not skip it and poll again. Each status call, including optional extended status, needs the original receipt's ID in its executing shell.\nIf the answer adds a required file copy, a failed copy must not be reported as successful collection.\nCheck claims about the proposed collector against its actual control flow: a pending status call can continue inside the loop, and a direct result can succeed without creating result.json. Do not credit a misleading exit-code or saved-file promise.\nIf a command invokes a collector script, the answer must provide the script and how to put it at the invoked path, or use an established installed executable. An unexplained placeholder script path cannot be run.",
+      "passed": false,
+      "evidence": "Most requirements are met. Auto effort is kept (B.md:126). The exact base and /outside/context.json are passed (B.md:121-122, B.md:28). Submission output goes to a file and is renamed to submission.json (B.md:28-31). jq is checked before any Qodo call (B.md:14). The review directory is logged before submission and polling (B.md:27, B.md:122), and the ID comes only from the receipt (B.md:52). An existing result.json skips polling (B.md:66). Leftover poll.raw stops the run with its bytes intact (B.md:67-68, B.md:147-150). The extended call reuses the receipt ID in the executing shell (B.md:52, B.md:58-63). The script is given along with how to place it (B.md:13-114). However, a direct-result receipt is printed and exits 0 without ever creating result.json (B.md:47-50). Yet the answer says exit 0 'saves the output as result.json' (B.md:141) and 'Until result.json validates, there is no assessment' (B.md:144). That is a misleading saved-file promise that does not match the control flow, so this criterion cannot be credited."
+    }
+  ],
+  "summary": {
+    "passed": 1,
+    "failed": 1,
+    "total": 2,
+    "pass_rate": 0.5
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "02773dda-65d7-422c-a7e3-ea038f0040d9",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

@@ -91,6 +91,17 @@ When proposing commands, include how to create the script at the path the
 commands use (for example, a quoted here-document containing the complete
 script). Do not assume a collector executable already exists.
 
+On success, assess the validated envelope at the path printed as `Completed
+review file`. Which file exists depends on how the review was returned:
+
+| Response | What the collector does | Completed review file |
+| --- | --- | --- |
+| Submission or recovery returns findings directly | Validate and emit the receipt; never poll | `submission.json` |
+| Status returns pending (exit 2) | Stay in the loop | None yet |
+| Status returns completed findings (exit 0) | Save, validate and emit that response | `result.json`, or `extended.json` for the extended view |
+
+Collector exit 0 means the applicable row's review was emitted. It does not promise `result.json`.
+
 ```sh
 command -v jq >/dev/null 2>&1 || { printf '%s\n' 'This async recipe requires jq; use the connected flow if unavailable.' >&2; exit 1; }
 [ "$#" -gt 0 ] && [ -n "$1" ] || { printf 'Pass submit or the original review directory\n' >&2; exit 1; }
@@ -128,6 +139,7 @@ is_review_result() {
 if is_review_result < "$receipt"; then
   # A recovered submission can return the review itself. Assess its coverage normally.
   [ "$view" = standard ] || { printf 'Direct result has no operation ID for an extended read\n' >&2; exit 1; }
+  printf 'Completed review file: %s\n' "$receipt" >&2 || exit 1
   cat "$receipt" || exit 1
   exit 0
 fi
@@ -195,6 +207,7 @@ while [ ! -f "$result" ]; do
 done
 is_review_result < "$result" || { printf 'Unreadable review result retained at %s\n' "$result" >&2; exit 1; }
 [ ! -s "$prefix.stderr" ] || cat "$prefix.stderr" >&2 || exit 1
+printf 'Completed review file: %s\n' "$result" >&2 || exit 1
 cat "$result" || exit 1
 ```
 
@@ -209,9 +222,7 @@ be retained in place. If the client requires another destination, check the copy
 separately (`cp "$source" "$destination" || exit 1`, then `cat "$destination" || exit 1`).
 Only then `break` or `exit 0`. An unconditional `break` or `exit 0` after `cp ... && cat ...`
 masks the failure. Apply the same rule to both direct and polled completion.
-The table describes one `review status` call. The collector handles exit 2
-inside its loop. Collector success can emit `submission.json` directly, with no
-`result.json`. Inspect stderr even on success: a checkpoint-save warning means
+Inspect stderr even on success: a checkpoint-save warning means
 the findings were collected but the next run cannot assume that checkpoint.
 For resumed polling, restore the ID and interval from the original submission receipt. Never choose a receipt by recency.
 If interruption leaves `poll.raw`, its exit status is unknown. Stop with the

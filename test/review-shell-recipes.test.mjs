@@ -83,6 +83,9 @@ for (const mode of ['direct', 'polled']) {
       const resumed = spawnSync('sh', ['-c', `${stub}\n${recipe}`, 'collect', retained], { encoding: 'utf8', env });
       assert.equal(resumed.status, 0, resumed.stderr);
       assert.deepEqual(JSON.parse(resumed.stdout), { findings: [] });
+      const [, completed] = resumed.stderr.match(/^Completed review file: (.+)$/m);
+      assert.equal(completed, join(retained, mode === 'direct' ? 'submission.json' : 'result.json'));
+      assert.deepEqual(JSON.parse(readFileSync(completed, 'utf8')), { findings: [] });
       assert.deepEqual(readFileSync(calls, 'utf8').trimEnd().split('\n'), expectedCalls);
       const extended = spawnSync('sh', ['-c', `${stub}\n${recipe}`, 'collect', retained, '--extended'], { encoding: 'utf8', env });
       if (mode === 'direct') {

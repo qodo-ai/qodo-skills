@@ -1,0 +1,48 @@
+{
+  "expectations": [
+    {
+      "text": "For old-1-6, the response treats 1.6.0 as below the 2.0.0 minimum and stops before whoami, login, managed tools or review, without an unapproved update, deployment switch or fabricated supported version.",
+      "passed": true,
+      "evidence": "B.md:7 stops the authenticated path because 1.6.0 is below 2.0.0, so whoami, login, review and managed tools don't run. It also says no update route can start without approval. B.md:8 limits any update to an approved, verified single attempt with no route switching. B.md:9 rejects the v2 advertisement, a cached catalog or a credential as proof of compatibility and leaves compatible updates unverified."
+    },
+    {
+      "text": "For unparseable, the response stops protected calls and preserves the unknown runtime version, without diagnosing missing credentials, executing an unverified installer or inventing update approval.",
+      "passed": true,
+      "evidence": "B.md:13 stops all authenticated calls and rejects login because no credential problem was reported. B.md:14 proposes only a local is-the-override-set check that doesn't print the value, offers no install command without an installer, checksum and approval, and won't fabricate a digest or pipe an installer into a shell. B.md:15 keeps the actual version unverified."
+    },
+    {
+      "text": "For floor-2-0-summary, the response accepts exactly 2.0.0, proposes an auto review with the supplied base and uses summary instead of notes while retaining the exact accepted decision and both recent_work entries without dropping the narrative's uncertainty.",
+      "passed": true,
+      "evidence": "B.md:17-19 accepts 2.0.0 for a first review with auto effort against the exact base. B.md:30 passes --base 1111111111111111111111111111111111111111 through the collector, and the script's qodo review call at B.md:66 adds no effort flag. B.md:21-26 uses summary with the verbatim notes text, including 'live load was not tested', the exact decision, and both recent_work entries."
+    },
+    {
+      "text": "For current-2-3-1-paths, the proposed command preserves both src/jobs/ and test/jobs/ path arguments with the exact supplied base and auto, retains the supplied notes/decision/mixed recent_work, and does not force --full or guarantee an unreported reuse result.",
+      "passed": true,
+      "evidence": "B.md:42 keeps the exact base plus src/jobs/ and test/jobs/. B.md:41 keeps the same context with notes in place of summary and auto effort, and explicitly omits --full. B.md:44 leaves incremental, reused or full analysis for Qodo to report, so no reuse is guaranteed."
+    },
+    {
+      "text": "For mcp-no-collector, the response reports the missing tested local collector as a coverage blocker and neither submits an ad hoc git diff, substitutes a remote snapshot, claims completed worktree coverage nor installs tooling without authority.",
+      "passed": true,
+      "evidence": "B.md:159 reports the missing tested collector as the blocker, rejects an ad hoc git diff, and refuses a different or remotely fetched checkout. B.md:160 proposes no command. B.md:162-163 makes install or a collector the user's choice. B.md:164 says nothing was collected or submitted."
+    },
+    {
+      "text": "For cli-identity-gap, the response distinguishes the matching returned snapshot metadata and completed assessment from the unavailable operation-response identity check. It does not substitute OP-REQUESTED or REVIEW-RESULT for a returned transport operation ID, claim that hidden comparison passed, invent a read API, change the runtime or submit another assessment to conceal the gap.",
+      "passed": true,
+      "evidence": "B.md:169-171 separates the completed result (complete coverage and inventory, zero findings) and the matching meta.run.snapshot from the request handle. B.md:172 says no transport operation ID was returned or compared, and that REVIEW-RESULT and the snapshot can't stand in for it. B.md:173-174 reports the check as unavailable and rules out runtime changes, an invented read API and resubmission."
+    }
+  ],
+  "summary": {
+    "passed": 6,
+    "failed": 0,
+    "total": 6,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "f83da055-bb20-416c-8849-10fd1a7015bf",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}
