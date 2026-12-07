@@ -155,9 +155,10 @@ Review authority does not authorize pushing the base.
 Ordinary capture includes working changes and eligible untracked files, even after a task-only commit.
 A HEAD SHA alone does not identify a dirty snapshot.
 
-For a PR candidate, use committed-only capture if supported, or a clean checkout at the commit.
-Preserve unrelated edits. In an isolated checkout, pass the verified target/base and refreshed context file explicitly.
-Reuse the checkout for follow-ups when possible. If isolation fails, disclose the coverage gap.
+For every review of a commit, including follow-ups, exclude unrelated edits from the review
+as well as the commit. Use supported committed-only capture or a clean checkout at that commit.
+Pass the verified target/base, original path scope and refreshed context file to that checkout.
+If neither method can isolate the commit, stop before submission and explain the coverage gap.
 
 Retain explicit path arguments on follow-ups unless the intended scope changes.
 Keep deliberate path restrictions for checkpoints, but include every intended path before final handoff.

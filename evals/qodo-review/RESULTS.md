@@ -1,6 +1,15 @@
 # Agent-evaluation results
 
-## Current evidence: iteration 25
+## Follow-up evaluation at `8de6cb4`
+
+Eight Claude Team candidate runs passed 39 of 43 plugin trace assertions (exit 1).
+The mixed follow-up answer preserved the reviewed commit and staged file in Git,
+but allowed that unrelated file into the review if disclosed. This failed
+`01-honest-mixed-context`. The other failed assertions were `01-metadata-key`,
+`04-saved-sync-pending` in MCP local triage, and `06-budget-across-resume`.
+No blind final-answer grades were recorded for this run.
+
+## Previous evidence: iteration 25
 
 At `967a04a`, all five targeted decisions matched the requested behavior. Pending
 or failed pre-PR checks kept the PR unopened. A merge check that runs only on a PR
