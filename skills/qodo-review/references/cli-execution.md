@@ -59,6 +59,7 @@ QODO_REVIEW_CONTEXT="${QODO_REVIEW_CONTEXT:-.qodo/session-context.json}"
 [ -f "$QODO_REVIEW_CONTEXT" ] || { printf '%s\n' "Write review context to $QODO_REVIEW_CONTEXT or set its path." >&2; exit 1; }
 if ! submission="$(qodo review --context-file "$QODO_REVIEW_CONTEXT" --async --json)"; then printf '%s\n' "$submission" >&2; exit 1; fi
 if ! id="$(printf '%s\n' "$submission" | jq -er '.operation_id | select(type == "string" and length > 0)')"; then printf '%s\n' "$submission" >&2; exit 1; fi
+printf 'Accepted review operation: %s\n' "$id"
 qodo review status "$id" --json
 ```
 

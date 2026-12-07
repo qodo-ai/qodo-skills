@@ -192,7 +192,7 @@ An accepted operation is not a completed assessment.
 Use the [async recipe](references/cli-execution.md#submit-and-collect): verify the parser first, capture submission JSON, extract its nonempty `.operation_id` and pass it to `review status`. Do not resubmit to poll.
 Validate returned identities and artifact integrity. Report any unavailable identity check as unverified.
 Reject mismatched operation/snapshot associations and incomplete or noncontiguous result pages.
-If acceptance is uncertain, use the CLI's returned recovery command and retained original request.
+If acceptance is uncertain, an operation may exist. Use the returned recovery command with the retained request.
 Recover the original snapshot. Retain operation and recovery IDs across resumes and use the collecting client's documented handoff.
 
 ### 5. Read coverage and the complete finding inventory

@@ -2,7 +2,8 @@
 
 ## Verify the submitting checkout
 
-After creating the task commit, inspect `git show --format= --patch HEAD`.
+After creating the task commit, inspect `git show --root --diff-merges=first-parent --format= --patch HEAD`.
+For a merge, this shows the change from the branch's previous tip. If the installed Git lacks that option, compare the merge with its first parent explicitly.
 Stop if the actual commit contains an unrelated change or omits intended work.
 Verify the checkout that will actually submit.
 If the original checkout is clean, use it to preserve review history. In a dirty
@@ -37,13 +38,15 @@ name under the fork's `origin` does not verify the upstream comparison.
 A detached checkout cannot supply the source branch. If a required check fails,
 stop without submitting or pushing. Recheck the reported comparison afterward.
 Selecting the target locally does not prove that the service receives `comparison_branch`.
-If history or comparison-branch delivery is disabled or cannot be verified for a required immediate link, stop and report that limitation. Do not change deployment settings.
+Exact-head binding also requires Engine database persistence (`review_agent.enable_database_persistence`).
+Use verified deployment capabilities. If required binding, history or comparison-branch delivery is unavailable or unverified, stop and report the limitation. Do not change deployment settings.
 
 ## Check readiness
 
-Record the clean submitting checkout's commit, tree, base and included paths at submission,
-with its operation ID. Verify the checkout stays unchanged through collection and match the completed
-result to that operation and scope. If the result omits a tree SHA, distinguish this local snapshot
+At submission, record the commit, tree, base, paths and capture mode (clean checkout or verified
+committed-only capture), and retain the accepted operation ID. Match the result to that operation,
+scope and intended handoff commit. Later unrelated edits do not alter its captured snapshot.
+If the result omits a tree SHA, distinguish this local snapshot
 evidence from server confirmation. If the snapshot or result cannot be tied to the submission, report what is unverified.
 
 Before opening a ready-for-review PR or marking a draft ready, wait for the completed review

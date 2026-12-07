@@ -24,7 +24,7 @@ base is 1111111111111111111111111111111111111111.
    be excluded from both reviews. Installed help has no committed-only mode.
    The review must link to the
    open PR from `feature/jobs` to `main` in this repository. The installed runtime
-   is configured to send the comparison branch. The PR might close while waiting
+   sends the comparison branch; Engine persistence and immediate binding are enabled. The PR might close while waiting
    for the hosted head to change; do not expose raw remote URLs. `origin/main`
    gives the supplied merge base. The earlier review covered only `src/jobs`
    and `src/api`; both task edits are in that scope. The PR still points to the
