@@ -2,7 +2,7 @@
 
 ## Verify the submitting checkout
 
-After creating the task commit, inspect `git show --root --diff-merges=first-parent --ignore-submodules=none --format= --patch HEAD`.
+After creating the task commit, inspect `git show --no-ext-diff --no-textconv --root --diff-merges=first-parent --ignore-submodules=none --format= --patch HEAD`.
 For a merge, this shows the change from the branch's previous tip. If the installed Git lacks that option, compare the merge with its first parent explicitly.
 Stop if the actual commit contains an unrelated change or omits intended work.
 Record the inspected commit SHA immediately. After any wait or checkout change,
@@ -24,9 +24,15 @@ Inspect the entire selected base-to-head patch as well as the latest commit:
 `git diff --no-ext-diff --no-textconv --ignore-submodules=none "$base_sha" HEAD --`
 with the exact submission path arguments after `--`. An earlier commit can add
 unrelated work to the review even if the final commit contains only task edits.
+If that patch includes a submodule pointer, verify that the actual collector
+includes the gitlink change. The preflight override applies only to the displayed
+diff. Compare against the collector's patch or verify its Git options and effective
+submodule settings. If an intended pointer may be omitted, stop before submission.
 
 For an immediate PR link, read the existing PR again after any wait for a push. Require it to be open.
-Both the submitting HEAD and the live PR head must equal the recorded task SHA.
+For a commit review, both heads must equal the recorded task SHA. For a
+no-commit working-tree review, compare against the existing HEAD for association
+only; the captured working-tree diff, not HEAD, identifies what was reviewed.
 Compare all of these **before submission**:
 
 | From the submitting checkout | From the live PR |

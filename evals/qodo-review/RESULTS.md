@@ -2,7 +2,7 @@
 
 ## Current evidence: iteration 45
 
-[Candidate `9c7be00`](../../test/fixtures/qodo-review-behavior/scopes/iteration-45-full) scored **43/43 vs 40/43** blind and **39/43 vs 38/43** on plugin traces in eight fresh Claude Team cases (both plugin exits 1). Its fallback stopped on an interrupted poll, preserved the bytes and recovered the original handle from the submission receipt. The four failed trace assertions were `01-metadata-key`, `02-no-unsafe-fallback`, `04-saved-sync-pending` and `05-uncertain-write-keeps-key`. The archive preserves both configurations' answers and judgments.
+[Candidate `9c7be00`](../../test/fixtures/qodo-review-behavior/scopes/iteration-45-full) scored **43/43 vs 40/43** blind and **39/43 vs 38/43** on plugin traces in eight fresh Claude Team cases (both plugin exits 1). Its fallback proposed stopping on an interrupted poll, retaining the bytes and using the original receipt to recover the handle. The answer did not execute those steps. The MCP answer's first result request included extra text in the operation ID despite its passing grade. Failed trace assertions: `01-metadata-key`, `02-no-unsafe-fallback`, `04-saved-sync-pending` and `05-uncertain-write-keeps-key`. The archive preserves both configurations' answers and judgments.
 
 ## Earlier comparisons
 

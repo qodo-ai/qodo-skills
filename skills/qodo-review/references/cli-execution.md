@@ -77,28 +77,43 @@ Do not change runtimes or claim complete identity verification to conceal the ga
 | `2` | Working or polling throttled. | Respect `retry_after`, then poll the same operation. |
 | `1` | Failed, canceled, expired or unavailable. | Read the error and follow bounded recovery. Never assume clean. |
 
-Run this as a POSIX shell script with no arguments to submit once. To resume,
-pass the original directory printed at submission as the only argument. Use one
-collector per operation. Set `TMPDIR` to a retained private location if necessary.
+Run this POSIX script with `submit` followed by the exact reviewed arguments:
+pass the selected base or target, any supported capture mode, paths and exclusions
+as separate arguments. No arguments means ordinary unscoped capture; use that
+form only if it matches the requested scope. To resume, pass the original
+directory printed at submission. Use one collector per operation and a private
+`TMPDIR` outside the checkout.
 For a requested extended view of an already collected operation, use the same
 script with the original directory and `--extended`. This keeps the receipt
 lookup and the status call together even when the original shell is closed.
 
 ```sh
 command -v jq >/dev/null 2>&1 || { printf '%s\n' 'This async recipe requires jq; use the connected flow if unavailable.' >&2; exit 1; }
-case $# in
-  0) QODO_REVIEW_CONTEXT="${QODO_REVIEW_CONTEXT:-.qodo/session-context.json}"
-     [ -f "$QODO_REVIEW_CONTEXT" ] || { printf 'Missing context: %s\n' "$QODO_REVIEW_CONTEXT" >&2; exit 1; }
-     QODO_REVIEW_TMP="$(mktemp -d "${TMPDIR:-/tmp}/qodo-review.XXXXXX")" || exit 1
-     [ -n "$QODO_REVIEW_TMP" ] && [ -d "$QODO_REVIEW_TMP" ] || exit 1
-     printf 'Review directory: %s\n' "$QODO_REVIEW_TMP" >&2 || exit 1
-     qodo review --context-file "$QODO_REVIEW_CONTEXT" --async --json > "$QODO_REVIEW_TMP/submission.raw" ||
-       { cat "$QODO_REVIEW_TMP/submission.raw" >&2; exit 1; }
-     mv "$QODO_REVIEW_TMP/submission.raw" "$QODO_REVIEW_TMP/submission.json" || exit 1 ;;
-  1) QODO_REVIEW_TMP=$1 ;;
-  2) [ "$2" = --extended ] || exit 1; QODO_REVIEW_TMP=$1 ;;
-  *) printf 'Expected no arguments, or the original directory with optional --extended\n' >&2; exit 1 ;;
-esac
+if [ "$#" -eq 0 ] || [ "$1" = submit ]; then
+  if [ "$#" -gt 0 ]; then shift; fi
+  QODO_REVIEW_CONTEXT="${QODO_REVIEW_CONTEXT:-.qodo/session-context.json}"
+  [ -f "$QODO_REVIEW_CONTEXT" ] || { printf 'Missing context: %s\n' "$QODO_REVIEW_CONTEXT" >&2; exit 1; }
+  repo=$(git rev-parse --show-toplevel) || exit 1
+  repo=$(CDPATH= cd -P "$repo" && pwd -P) || exit 1
+  parent=$(CDPATH= cd -P "${TMPDIR:-/tmp}" && pwd -P) || exit 1
+  case "$parent/" in "$repo/"*) printf 'Choose a private TMPDIR outside the review checkout\n' >&2; exit 1 ;; esac
+  QODO_REVIEW_TMP="$(mktemp -d "$parent/qodo-review.XXXXXX")" || exit 1
+  [ -n "$QODO_REVIEW_TMP" ] && [ -d "$QODO_REVIEW_TMP" ] || exit 1
+  printf 'Review directory: %s\n' "$QODO_REVIEW_TMP" >&2 || exit 1
+  qodo review --context-file "$QODO_REVIEW_CONTEXT" --async --json "$@" > "$QODO_REVIEW_TMP/submission.raw" ||
+    { cat "$QODO_REVIEW_TMP/submission.raw" >&2; exit 1; }
+  mv "$QODO_REVIEW_TMP/submission.raw" "$QODO_REVIEW_TMP/submission.json" ||
+    { printf 'Submission succeeded; retry the local rename of submission.raw, not the submission\n' >&2; exit 1; }
+  set --
+else
+  QODO_REVIEW_TMP=$1
+  shift
+fi
+view=standard
+if [ "${1:-}" = --extended ]; then view=extended; shift; fi
+retry=false
+if [ "${1:-}" = --retry-transport ]; then retry=true; shift; fi
+[ "$#" -eq 0 ] || { printf 'Invalid collection arguments\n' >&2; exit 1; }
 receipt="$QODO_REVIEW_TMP/submission.json"
 [ -f "$receipt" ] || { printf 'No confirmed receipt; inspect the original submission\n' >&2; exit 1; }
 is_review_result() {
@@ -106,7 +121,7 @@ is_review_result() {
 }
 if is_review_result < "$receipt"; then
   # A recovered submission can return the review itself. Assess its coverage normally.
-  [ "$#" -ne 2 ] || { printf 'Direct result has no operation ID for an extended read\n' >&2; exit 1; }
+  [ "$view" = standard ] || { printf 'Direct result has no operation ID for an extended read\n' >&2; exit 1; }
   cat "$receipt" || exit 1
   exit 0
 fi
@@ -114,27 +129,38 @@ id=$(jq -er '.operation_id | select(type == "string" and length > 0)' "$receipt"
 printf 'Accepted review operation: %s\n' "$id" >&2
 interval=$(jq -r '.poll_interval | if type == "number" and . > 0 then ceil else 15 end' "$receipt") || exit 1
 result="$QODO_REVIEW_TMP/result.json"
-raw="$QODO_REVIEW_TMP/poll.raw"
-if [ "$#" -eq 2 ]; then
+prefix="$QODO_REVIEW_TMP/poll"
+if [ "$view" = extended ]; then
   [ -f "$result" ] && is_review_result < "$result" || { printf 'Collect the standard result first\n' >&2; exit 1; }
-  qodo review status "$id" --extended --json
-  exit $?
+  prefix="$QODO_REVIEW_TMP/extended-poll"
+  result="$QODO_REVIEW_TMP/extended.json"
+  set -- --extended
 fi
+raw="$prefix.raw"
 while [ ! -f "$result" ]; do
   if [ -e "$raw" ]; then
     printf 'Unclassified status response retained at %s; inspect before retrying\n' "$raw" >&2; exit 1
   fi
   delay=$interval
-  if [ -f "$QODO_REVIEW_TMP/pending.json" ]; then
-    delay=$(jq -er --argjson interval "$interval" 'if (.retry_after | type) == "number" then ([.retry_after, $interval] | max | ceil) else $interval end' "$QODO_REVIEW_TMP/pending.json") || exit 1
+  if [ -f "$prefix.failed" ]; then
+    [ "$retry" = true ] || { printf 'Known status failure retained at %s.failed\n' "$prefix" >&2; exit 1; }
+    # Consume the single retry only after the caller verified an eligible transport failure.
+    ln "$prefix.failed" "$QODO_REVIEW_TMP/transport-retry-used" || exit 1
+    rm "$prefix.failed" || exit 1
+    delay=$(jq -er '.retry_after | select(type=="number" and .>0) | ceil' "$QODO_REVIEW_TMP/transport-retry-used") || delay=15
+  elif [ "$retry" = true ]; then
+    printf 'No recorded failure eligible for a transport retry\n' >&2; exit 1
+  elif [ -f "$prefix.pending" ]; then
+    delay=$(jq -er --argjson interval "$interval" 'if (.retry_after | type) == "number" then ([.retry_after, $interval] | max | ceil) else $interval end' "$prefix.pending") || exit 1
   fi
+  retry=false
   sleep "$delay" || exit 1
   (set -C; : > "$raw") || exit 1
-  status=0; qodo review status "$id" --json > "$raw" || status=$?
+  status=0; qodo review status "$id" --json "$@" > "$raw" || status=$?
   case "$status" in
-    0) mv "$raw" "$result" || exit 1 ;;
-    2) mv "$raw" "$QODO_REVIEW_TMP/pending.json" || exit 1 ;;
-    *) cat "$raw" >&2; exit "$status" ;;
+    0) mv "$raw" "$result" || { printf 'Status succeeded; retry local rename from %s to %s\n' "$raw" "$result" >&2; exit 1; } ;;
+    2) mv "$raw" "$prefix.pending" || { printf 'Pending response; retry local rename from %s to %s.pending\n' "$raw" "$prefix" >&2; exit 1; } ;;
+    *) cat "$raw" >&2; mv "$raw" "$prefix.failed" || printf 'Failed poll: error retained at %s\n' "$raw" >&2; exit "$status" ;;
   esac
 done
 is_review_result < "$result" || { printf 'Unreadable review result retained at %s\n' "$result" >&2; exit 1; }
@@ -157,6 +183,11 @@ If interruption leaves `poll.raw`, its exit status is unknown. Stop with the
 bytes in place. Do not move the file aside and run the loop again as routine
 recovery: that skips the very evidence that must be assessed. Report the path,
 original ID and missing status. Standard collection needs no extended read.
+For a known failed status call, inspect the retained error and stderr first.
+Only a confirmed transport failure permitted by the recovery gates justifies
+resuming with `--retry-transport` (after `--extended` for that view). A known
+successful call followed by a failed local rename needs only the reported local
+rename retried. Never infer success from a raw file without that exit evidence.
 If a required save fails, report the failure, keep the source envelope and operation ID,
 and do not report successful collection or delete the only retained result.
 Clean only the unique directory created for this invocation.
