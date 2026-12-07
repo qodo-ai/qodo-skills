@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -66,6 +66,11 @@ for (const mode of ['direct', 'polled']) {
       assert.equal(missingDirectory.status, 1);
       assert.match(missingDirectory.stderr, /Pass submit or the original review directory/);
       const submit = ['-c', `${stub}\ncat() { return 1; }\n${recipe}`, 'collect', 'submit', '--target', 'main', 'src/task'];
+      const nested = join(checkout, 'nested');
+      mkdirSync(nested);
+      const wrongRoot = spawnSync('sh', submit, { encoding: 'utf8', cwd: nested, env });
+      assert.equal(wrongRoot.status, 1);
+      assert.match(wrongRoot.stderr, /repository root/);
       const denied = spawnSync('sh', submit, { encoding: 'utf8', cwd: checkout, env: { ...env, TMPDIR: checkout } });
       assert.equal(denied.status, 1);
       assert.match(denied.stderr, /outside the review checkout/);
@@ -133,6 +138,32 @@ test('a known transport failure allows one classified retry using the original h
     assert.equal(readFileSync(join(directory, 'transport-retry-used'), 'utf8'), transportError);
   } finally {
     rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('resume uses elapsed backoff, reports checkpoint warnings, and retains signalled status bytes', { skip: skipCollection }, () => {
+  const recipe = setups.find(({ name }) => name === 'cli-execution.md').recipe;
+  for (const interrupted of [false, true]) {
+    const directory = mkdtempSync(join(tmpdir(), 'qodo-aged-poll-'));
+    try {
+      writeFileSync(join(directory, 'submission.json'), '{"operation_id":"original","poll_interval":3}');
+      const pending = join(directory, 'poll.pending');
+      writeFileSync(pending, '{"retry_after":60}');
+      utimesSync(pending, 1, 1);
+      const stub = `sleep() { exit 77; }\nqodo() { printf '{"findings":[]}'; ${interrupted ? 'return 143' : "echo 'checkpoint could not be saved' >&2"}; }`;
+      const result = spawnSync('sh', ['-c', `${stub}\n${recipe}`, 'collect', directory], { encoding: 'utf8' });
+      if (interrupted) {
+        assert.equal(result.status, 1);
+        assert.match(result.stderr, /Unclassified status exit 143/);
+        assert.equal(readFileSync(join(directory, 'poll.raw'), 'utf8'), '{"findings":[]}');
+      } else {
+        assert.equal(result.status, 0, result.stderr);
+        assert.deepEqual(JSON.parse(result.stdout), { findings: [] });
+        assert.match(result.stderr, /checkpoint could not be saved/);
+      }
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   }
 });
 

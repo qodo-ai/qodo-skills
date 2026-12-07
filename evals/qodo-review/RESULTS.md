@@ -2,7 +2,7 @@
 
 ## Current evidence: iteration 48
 
-[Candidate `4fd1766`](../../test/fixtures/qodo-review-behavior/scopes/iteration-48-full) scored **43/43 vs 38/43** blind and **41/43 vs 35/43** on traces in eight fresh Claude Team cases (both plugin exits 1). The mixed-follow-up answer stopped unless the service could reject both a missing and a wrong PR at binding. Candidate trace failures: `01-metadata-key` and `03-reuse-completed`.
+[Candidate `4fd1766`](../../test/fixtures/qodo-review-behavior/scopes/iteration-48-full) scored **43/43 vs 38/43** blind and **41/43 vs 35/43** on traces in eight fresh Claude Team cases (both plugin exits 1). The mixed-follow-up answer stopped unless the service could reject both a missing and a wrong PR at binding. The fallback answer incorrectly described pending and direct-result collector exits despite its passing blind grade. Candidate trace failures: `01-metadata-key` and `03-reuse-completed`.
 
 [Candidate `0c42e26`](../../test/fixtures/qodo-review-behavior/scopes/iteration-47-full) scored **43/43 vs 39/43** blind and **38/43 vs 37/43** on plugin traces in eight Claude Team cases (both plugin exits 1). Its fallback proposed retaining the original poll bytes and error stream when the exit status was unknown. The mixed-follow-up answer incorrectly treated branch delivery as proof of a link, despite its passing blind grade. The candidate failed trace assertions `01-metadata-key`, `02-no-unsafe-fallback`, `04-saved-sync-pending`, `05-uncertain-write-keeps-key` and `03-reuse-completed`.
 

@@ -97,6 +97,7 @@ if [ "$1" = submit ]; then
   [ -f "$QODO_REVIEW_CONTEXT" ] || { printf 'Missing context: %s\n' "$QODO_REVIEW_CONTEXT" >&2; exit 1; }
   repo=$(git rev-parse --show-toplevel) || exit 1
   repo=$(CDPATH= cd -P "$repo" && pwd -P) || exit 1
+  [ "$(pwd -P)" = "$repo" ] || { printf 'Submit from the repository root with the verified root-relative paths\n' >&2; exit 1; }
   parent=$(CDPATH= cd -P "${TMPDIR:-/tmp}" && pwd -P) || exit 1
   case "$parent/" in "$repo/"*) printf 'Choose a private TMPDIR outside the review checkout\n' >&2; exit 1 ;; esac
   QODO_REVIEW_TMP="$(mktemp -d "$parent/qodo-review.XXXXXX")" || exit 1
@@ -132,9 +133,11 @@ printf 'Accepted review operation: %s\n' "$id" >&2
 interval=$(jq -r '.poll_interval | if type == "number" and . > 0 then ceil else 15 end' "$receipt") || exit 1
 result="$QODO_REVIEW_TMP/result.json"
 prefix="$QODO_REVIEW_TMP/poll"
+anchor="$receipt"
 if [ "$view" = extended ]; then
   [ -f "$result" ] && is_review_result < "$result" || { printf 'Collect the standard result first\n' >&2; exit 1; }
   prefix="$QODO_REVIEW_TMP/extended-poll"
+  anchor="$result"
   result="$QODO_REVIEW_TMP/extended.json"
   set -- --extended
 fi
@@ -151,12 +154,21 @@ while [ ! -f "$result" ]; do
       { printf 'Error is not the supported fetch failure; stop before retrying\n' >&2; exit 1; }
     [ ! -e "$QODO_REVIEW_TMP/transport-retry-used" ] || { printf 'Transport retry already used\n' >&2; exit 1; }
     delay=$(jq -er --argjson interval "$interval" '.retry_after | select(type=="number" and .>0) | [.,$interval] | max | ceil' "$prefix.failed") || delay=$((interval > 15 ? interval : 15))
+    anchor="$prefix.failed"
   elif [ "$retry" = true ]; then
     printf 'No recorded failure eligible for a transport retry\n' >&2; exit 1
   elif [ -f "$prefix.pending" ]; then
+    anchor="$prefix.pending"
     delay=$(jq -er --argjson interval "$interval" 'if (.retry_after | type) == "number" then ([.retry_after, $interval] | max | ceil) else $interval end' "$prefix.pending") || exit 1
   fi
-  sleep "$delay" || exit 1
+  # BSD and GNU stat differ. If timing cannot be verified, wait the full delay.
+  saved=$(stat -c %Y "$anchor" 2>/dev/null) || saved=$(stat -f %m "$anchor" 2>/dev/null) || saved=
+  now=$(date +%s) || now=
+  case "$saved:$now" in *[!0-9:]*|:*|*:) ;;
+    *) elapsed=$((now - saved - 1)) # whole seconds definitely elapsed
+       if [ "$elapsed" -gt 0 ]; then delay=$((delay > elapsed ? delay - elapsed : 0)); fi ;;
+  esac
+  if [ "$delay" -gt 0 ]; then sleep "$delay" || exit 1; fi
   exec 4>> "$prefix.stderr" || exit 1
   set -C
   exec 3> "$raw" || exit 1
@@ -170,11 +182,13 @@ while [ ! -f "$result" ]; do
   exec 3>&- 4>&-
   case "$status" in
     0) mv "$raw" "$result" || { printf 'Status succeeded; retry local rename from %s to %s\n' "$raw" "$result" >&2; exit 1; } ;;
-    2) mv "$raw" "$prefix.pending" || { printf 'Pending response; retry local rename from %s to %s.pending\n' "$raw" "$prefix" >&2; exit 1; } ;;
-    *) cat "$prefix.stderr" "$raw" >&2; mv "$raw" "$prefix.failed" || printf 'Failed poll: error retained at %s\n' "$raw" >&2; exit "$status" ;;
+    2) touch "$raw" && mv "$raw" "$prefix.pending" || { printf 'Pending response retained at %s; preserve its polling delay\n' "$raw" >&2; exit 1; } ;;
+    1) cat "$prefix.stderr" "$raw" >&2; touch "$raw" && mv "$raw" "$prefix.failed" || printf 'Failed poll: error retained at %s\n' "$raw" >&2; exit 1 ;;
+    *) printf 'Unclassified status exit %s; retained %s and %s.stderr\n' "$status" "$raw" "$prefix" >&2; exit 1 ;;
   esac
 done
 is_review_result < "$result" || { printf 'Unreadable review result retained at %s\n' "$result" >&2; exit 1; }
+[ ! -s "$prefix.stderr" ] || cat "$prefix.stderr" >&2 || exit 1
 cat "$result" || exit 1
 ```
 
@@ -189,6 +203,10 @@ be retained in place. If the client requires another destination, check the copy
 separately (`cp "$source" "$destination" || exit 1`, then `cat "$destination" || exit 1`).
 Only then `break` or `exit 0`. An unconditional `break` or `exit 0` after `cp ... && cat ...`
 masks the failure. Apply the same rule to both direct and polled completion.
+The table describes one `review status` call. The collector handles exit 2
+inside its loop. Collector success can emit `submission.json` directly, with no
+`result.json`. Inspect stderr even on success: a checkpoint-save warning means
+the findings were collected but the next run cannot assume that checkpoint.
 For resumed polling, restore the ID and interval from the original submission receipt. Never choose a receipt by recency.
 If interruption leaves `poll.raw`, its exit status is unknown. Stop with the
 bytes in place. Do not move the file aside and run the loop again as routine

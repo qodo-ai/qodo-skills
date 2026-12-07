@@ -145,8 +145,7 @@ Check the reported target; on ambiguity ask the user before retrying.
 MCP: send the diff base as `base_sha` and HEAD as `commit_sha`. Send `comparison_branch`
 only for a verified target when the live input schema advertises it.
 
-On older CLIs without `--target`, resolve the actual target first, compute
-`git merge-base HEAD <target-ref>` and pass that SHA as `--base` on every submission.
+Without `--target`, compute `git merge-base HEAD <target-ref>` after the task commit, in the submitting checkout. Use that SHA as `--base`.
 This may prevent PR linking. Disclose offline or pinned history.
 Use a known base SHA literally or explicitly bind its shell variable to that SHA; do not leave an unresolved placeholder.
 If the common ancestor or remote base is unavailable, stop instead of substituting the target tip.
