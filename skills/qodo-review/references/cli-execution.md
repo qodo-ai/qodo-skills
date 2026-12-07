@@ -123,7 +123,13 @@ while :; do
 done
 ```
 
-Retain the result in existing task state before removing any host-owned run artifacts.
+When the result must survive a closed shell, write the original submission and poll output
+to the specific run's retained directory. A completed submission receipt is itself the result;
+use it in place instead of copying it or polling it. A completed status envelope can likewise
+be retained in place. If the client requires another destination, check the copy and output
+separately (`cp "$source" "$destination" || exit 1`, then `cat "$destination" || exit 1`).
+Only then `break` or `exit 0`. An unconditional `break` or `exit 0` after `cp ... && cat ...`
+masks the failure. Apply the same rule to both direct and polled completion.
 For resumed polling, restore the ID and interval from the original submission receipt. Never choose a receipt by recency.
 If a required save fails, report the failure, keep the source envelope and operation ID,
 and do not report successful collection or delete the only retained result.
