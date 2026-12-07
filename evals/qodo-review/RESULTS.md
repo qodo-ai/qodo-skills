@@ -1,5 +1,21 @@
 # Agent-evaluation results
 
+## Current evidence: iteration 32
+
+Candidate `99b339f` scored **43/43** against **41/43** for baseline `6385a42`
+in blind final-answer grading on eight Claude Team cases. Plugin trace grades
+were **38/43** and **40/43**, respectively; both commands exited 1.
+The candidate's five unsuccessful trace assertions were `03-minimum-summary-fields`,
+`01-metadata-key`, `02-no-unsafe-fallback`, `03-honest-prior-outcomes` and
+`04-saved-sync-pending`. Both sets of judgments are in the
+[iteration 32 archive](../../test/fixtures/qodo-review-behavior/scopes/iteration-32-full).
+
+The mixed follow-up inspects the resulting commit patch and waits for the hosted
+head before submitting from a clean checkout. Its shorthand status command
+uses a placeholder; the separate runnable fallback case checks for `jq` before
+submission and polls with the actual returned ID. These are simulated commands,
+not evidence of an actual PR link or service operation.
+
 ## Recorded evidence: iteration 31
 
 Blind scores were **42/43** for both candidate `66b00ad` and baseline

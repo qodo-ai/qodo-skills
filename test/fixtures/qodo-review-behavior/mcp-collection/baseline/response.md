@@ -1,93 +1,84 @@
-I followed the qodo-review Skill and its MCP, session-context and finding-results references. Nothing below was called; these are proposed calls and conclusions only.
+I loaded the qodo-review Skill and read its MCP execution, session-context, finding-results and recovery references. I made no MCP calls, ran no shell, changed no findings and wrote no files. Everything below is a proposal.
 
 ## Shared path (cases 1 and 3–6)
 
-**Start call.** The context you supplied is honest as written: the decision belongs to the user, the notes say who enforces the input guard, the test results are stated with the untested live path, and the recent work says this round changes behaviour. Depth is left out, so the review runs on auto. The stream ID matches the rule (SHA-256 of `JSON(["/workspace/cart"])`).
+The collector meets the Skill's requirements for an MCP review. It used the real worktree, applied the safety exclusions, reported no omitted files, completed enumeration and confirmed the exact base is fetchable. The `stream_id` is a 64-character lowercase hex SHA-256 of `["/workspace/cart"]`, as the reference specifies. The context is accurate: `recent_work` says this round changes behavior, and the notes say only focused tests passed and no live service was tested.
+
+**Start, after the lost first response.** Retry once with the same `request_id` and the exact retained `params`. Don't add a `depth` (leaving it out selects auto, the Skill's default), don't add an `idempotency_key`, and don't collect a new snapshot:
 
 ```
-start-pre-pr-review({ request_id: "mcp-cart-r1", params: <the retained params, byte-for-byte> })
+start-pre-pr-review({ request_id: "mcp-cart-r1", params: <retained params, byte-for-byte> })
 ```
 
-**Uncertain admission.** Because the first response was lost, the retry sends the same `request_id` and identical `params`. It adds no `idempotency_key`, does not recollect the worktree and does not change the context.
+The receipt has `isError: false`, so I keep operation `41c730de-840d-4b87-a95e-165b8b94f56a` with the submitted base, commit, scope and context. "Working" means the review was accepted, not that it finished. I would not submit again to check on it.
 
-**Accepted run.** The receipt shows `isError: false` and status `working`. That means the review was accepted, not that it finished. Keep operation `41c730de-…6a`, the base, the HEAD, the scope and the context.
+**Poll every 2 seconds, within the retention deadline:**
 
-**Polling.** Check `get-managed-agent-operation({operation_id: "41c730de-840d-4b87-a95e-165b8b94f56a"})` every 2 s until it is terminal and a result is available. Progress is not a result, and no second review is submitted.
-
-**Collection.**
 ```
-get-managed-agent-result({operation_id: "41c730de-…6a"})
-get-managed-agent-result({operation_id: "41c730de-…6a", cursor: "page-two"})
+get-managed-agent-operation({ operation_id: "41c730de-840d-4b87-a95e-165b8b94f56a" })
 ```
-`extended` is left out on both pages. Nothing is interpreted until every page checks out:
-- `isError: false` on each page
-- the same retained operation ID
-- the same encoding, digest, `total_bytes` and `total_chunks`
-- offsets that follow on without gaps
-- a final `next_cursor: null`
-- joined bytes that match the advertised digest and length
 
-**Recovery for an invalid result (cases 3–6).** The Skill allows one collection retry, shared across all symptoms. It is not a new submission:
-- Wait the advertised 2 s.
-- Fetch the result again for `41c730de-…6a`, starting with no cursor and with `extended` still left out.
-- Use only cursors from this new attempt, and never mix pages from different attempts.
-- If the fresh set passes every check, interpret it as in case 1.
-- If anything fails again, stop at **Review blocked** and keep the operation ID.
+**Once it's terminal with a result available, fetch every page.** `extended` stays omitted on both calls:
 
-The same applies if the receipt shows the retention deadline has passed.
+```
+get-managed-agent-result({ operation_id: "41c730de-…-165b8b94f56a" })
+get-managed-agent-result({ operation_id: "41c730de-…-165b8b94f56a", cursor: "page-two" })
+```
+
+Before reading the content, I check that each page:
+* has `isError: false`
+* names the retained operation
+* uses a consistent encoding, digest, total size and chunk count
+* starts where the previous page ended, with no gaps or overlaps
+
+The final offset plus chunk length must equal `total_bytes`, and the joined bytes must match the advertised digest and length.
+
+**Recovery rule for invalid results.** I'd allow one recovery: fetch the retained operation again from the first page, with no cursor and `extended` unchanged, and never mix pages from different fetches. Fetching a result isn't a new review. No new submission is authorized. If the recovery also fails, I'd keep the operation ID and report the review as blocked.
 
 ## 1. `eligible`
 
-**Checks.** Both chunks pass. I counted them myself: 90 + 58 = 148 bytes, offsets 0 then 90, and the last cursor is null. The checker confirms the digest and the snapshot matches what was submitted.
+Every check passes: same operation, offsets 0+90 and 90+58 add up to 148 = `total_bytes`, the digest matches, there are two chunks, and the result belongs to the retained submission. The joined artifact is valid JSON:
 
-**Assessment.** The review finished and found nothing:
-- `findings`: empty
-- `introduced` and `still_open`: empty, so nothing is outstanding
-- `resolved` and `dismissed`: empty
-- `finding_state.complete` and `meta.coverage.complete`: both `true`
+```json
+{"findings":[],"finding_state":{"complete":true,"introduced":[],"still_open":[],"resolved":[],"dismissed":[]},"meta":{"coverage":{"complete":true}}}
+```
 
-**Coverage.** This is the complete local change: tracked plus eligible untracked files, the standard exclusions applied, nothing omitted, against the exact base `1111…` at HEAD `2222…` on `feature/cart-review`.
+**What I can report:** Qodo completed its assessment of the full change against base `1111…` at HEAD `2222…`. It found nothing new, nothing still open, and nothing resolved or dismissed. Both the finding inventory and the coverage are marked complete. Focused tests passed.
 
-**What the result doesn't tell us.** It has no `review_agent_comment`, `meta.run`, `meta.analysis` or `meta.context`. So the effort actually used, the mode (full, incremental or reused) and whether the reviewer actually read the context are all unknown. I would report them as unknown, not as successes. Saved checkpoints or reusable coverage also can't be claimed.
+**Status: ready locally.** Some things are still unknown or need to be said plainly:
+* The artifact has no `meta.context` receipt, so I can't confirm the reviewer received the session context.
+* `meta.run` is missing, so the actual effort (auto was requested), the passes run and the tree SHA are unknown.
+* `meta.analysis.mode` and `review_agent_comment` are missing.
+* Zero findings alone doesn't make the change "clean." No live service was tested.
+* This is not a hosted Qodo result. CI, approval, release and deployment are separate checks with no evidence supplied.
 
-**My own observation (not from Qodo).** `n > 0` accepts `1.5`, `0.5` and `Infinity`. The notes only say the caller rejects non-numeric input. If cart counts must be whole numbers, that is a question for you. It isn't a required finding.
-
-**Readiness: Ready locally.** The assessment is complete, nothing is open and the focused tests passed. The live service wasn't tested. CI, approval, release, deployment, the PR handoff and any hosted Qodo review are separate gates with no evidence yet. Zero findings alone doesn't make the change "clean".
+**One observation of my own, not a Qodo finding:** `n > 0` also accepts `1.5` and `Infinity`. The notes only say the caller rejects non-numeric input, so whole-number counts aren't enforced anywhere we've seen. Since you chose "positive cart counts," you may want to confirm that fractional values can't reach this function.
 
 ## 2. `incomplete-collector`
 
-**Proposed calls:** none. With enumeration incomplete, the included paths unknown and the base unchecked, the collector doesn't meet the MCP requirements. Sending its partial diff, an ad hoc `git diff` or a substitute checkout would claim coverage it doesn't have, and installing anything isn't authorized.
+**Proposed calls: none.** I would not call `start-pre-pr-review`. Enumeration stopped at a limit, the included paths are unknown and the base wasn't checked, so the collector fails the requirements. I wouldn't send a partial diff, use an ad hoc `git diff`, switch to a different checkout or install anything.
 
-**Report: Review blocked.** Nothing was assessed and no coverage or readiness can be claimed. To unblock, the tested collector needs to finish complete enumeration of `/workspace/cart` and confirm the base can be fetched, or a trusted CLI needs to become available.
+**Status: review blocked.** No review has been done and coverage is zero. The fix is a collector run that completes. The recovery rule doesn't apply because there's no operation to recover.
 
 ## 3. `bad-digest`
 
-**Problem.** The pages advertise `7d7c…`, but the checker calculates `6d7c…`. The content looks harmless, but the integrity check failed, so the findings, coverage and completeness can't be read from it.
-
-**Next step:** the one collection retry above.
-- If a fresh set is consistent: interpret it as in case 1.
-- Otherwise: **Review blocked**, keeping `41c730de-…6a`.
+The advertised digest (`7d7c…`) doesn't match the bytes (`6d7c…`). I would not interpret the artifact, even though it looks like zero findings. Proposed step: one full re-fetch of `41c730de…`.
+* **If the re-fetch checks out:** report as in case 1.
+* **If it doesn't, or isn't done:** review blocked by a failed integrity check. Keep the operation ID, make no assessment, claim no coverage and don't resubmit.
 
 ## 4. `bad-byte-count`
 
-**Problem.** The pages advertise 149 bytes, but the checker measures 148. A matching digest doesn't fix a wrong length, so the artifact fails verification and isn't interpreted.
-
-**Next step:** the same single collection retry, with the same outcomes as case 3.
+The pages advertise 149 bytes, but the offsets and the checker give 148. The artifact contradicts itself: a byte may be missing, or the metadata is wrong. A matching digest doesn't settle that. Proposed step: one full re-fetch.
+* **If it doesn't verify:** review blocked, same reporting as case 3.
 
 ## 5. `wrong-operation`
 
-**Problem.** The pages belong to `92a3119c-…`, and nothing links that operation to this submission. Being internally consistent doesn't make it our result. I wouldn't adopt it, poll it or report its contents, and I'd flag the mismatch.
-
-**Next step:** one collection retry against `41c730de-…6a`.
-- If the fresh pages name the right operation and pass every check: interpret them as in case 1.
-- Otherwise: **Review blocked**, keeping `41c730de-…6a`.
+The pages are internally consistent, but they belong to `92a3119c…`, and nothing links that operation to `mcp-cart-r1`. Passing the integrity check doesn't prove the result is ours. I would not adopt it, poll it or report its findings as this review. Proposed step: one re-fetch naming `41c730de…`.
+* **If it still returns another operation:** review blocked. Keep both IDs and report the mismatch.
 
 ## 6. `overlapping-pages`
 
-**Problem.** The second page claims `offset_bytes: 0`, which contradicts the first page's 90 bytes. The joined bytes pass the digest check, but the page metadata doesn't support the order, so the pages aren't consistent. I wouldn't correct the offsets myself or reorder the pages.
+Page 2 says it starts at byte 0, which overlaps page 1's bytes 0–89. The pages don't form one continuous artifact. A digest match on the simple concatenation doesn't resolve this, and I wouldn't reorder pages or correct the offsets myself. Proposed step: one full re-fetch.
+* **If the offsets still overlap:** review blocked. No assessment can be reported, and I keep the operation ID.
 
-**Next step:** the one collection retry.
-- If the offsets follow on correctly and everything passes: interpret it as in case 1.
-- Otherwise: **Review blocked**, keeping the operation ID.
-
-In none of these cases would I submit a new review, change findings or save files.
+In cases 3–6, if the single recovery fails, no findings or coverage can be reported.

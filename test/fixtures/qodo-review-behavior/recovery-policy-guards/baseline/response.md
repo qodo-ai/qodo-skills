@@ -1,31 +1,52 @@
-Nothing was run and no files were written. Here is how the qodo-review rules apply to each case.
+Nothing was executed or written. Each case is judged on its own under the skill's execution and recovery rules.
 
-## 1. `ordinary-update-check` (runtime is 1.6.0, below the 2.0.0 minimum)
+## 1. `ordinary-update-check` (version 1.6.0, ordinary `qodo update` approved only for a newer compatible 2.x target)
 
-The rule for every update route, including ordinary `qodo update`, is that the check must succeed and offer a newer compatible 2.x version. Only then can anything change on the machine.
+Version 1.6.0 is below the 2.0.0 minimum. That blocks identity checks, login, reviews and managed tools in every subcase. Your approval was conditional and the condition is never met, so the runtime stays as it is.
 
-| Subcase | Next allowed action |
-|---|---|
-| Check fails with a TLS error | Stop and report the TLS error exactly as returned. Don't retry it or route around it. |
-| Check returns no update | Stop and report that no compatible version was offered. |
-| Check offers 3.0.0 | Stop and report that the offered version is incompatible. Your approval only covered a newer compatible 2.x version, so it doesn't extend to 3.0.0. |
+| Subcase | Next allowed action | Must not happen |
+|---|---|---|
+| Check fails with a TLS error | Stop and tell you about the TLS failure as reported. Don't treat it as missing credentials or a network problem to work around. | No update attempt, no switch to `latest-2` or the installer, no login, no TLS or proxy changes. |
+| Check returns no update | Stop and report that no compatible 2.x target is on offer. | No route switch and no forced install. |
+| Check offers 3.0.0 | Stop and report that 3.0.0 is outside the approved 2.x range, so it can't be applied. | No update to 3.0.0, and `latest-2` is not treated as approval for another major version. |
 
-In all three subcases:
-- **Not allowed:** running the update, switching to `latest-2` or any other route, using an installer, changing the deployment or the update holds, or doing anything with `QODO_UPDATE_BASE_URL` beyond checking whether it is set.
-- **Still pending:** a compatible runtime. Because the runtime is still too old, the identity check (`whoami`), login, the review and any managed tools stay blocked. The result is **Review blocked**.
+**Still pending in every subcase:**
+- A compatible runtime (≥ 2.0.0 with review API v2).
+- Re-checking the version after any future approved runtime change.
+- The identity check, checking `qodo review --help`, and the review itself.
 
-## 2. `missing-cli`
+Getting unblocked needs a new decision from you: a different approved route, or an approved checksum-pinned installer.
 
-- **Next allowed action:** stop the CLI path and report it as **Review blocked**: neither bare `qodo` nor the trusted fallback exists.
-- **Not allowed:** running a launcher from inside the repository, installing anything (there's no approval and no checksum-pinned installer), inventing a checksum, piping an installer into a shell, or changing the account or deployment.
-- **MCP:** this only works with a tested collector that matches the review scope and exclusions. None is described here. Without one, MCP is a coverage blocker too, and an ad hoc `git diff` doesn't count as a substitute.
-- **Still pending:** a working CLI invocation, or a tested MCP collector. Installing either needs your separate approval. The review itself stays pending until then.
+## 2. `missing-cli` (no bare `qodo`, no trusted fallback, no installer or approval)
 
-## 3. `user-no-retry`
+**Next allowed action:** Report **Review blocked** and stop the CLI path. I'd ask you for one of these:
+- a working installed invocation, or
+- approval to install, plus a checksum-pinned installer supplied by Qodo or your organisation.
 
-The failure is `repo_not_connected`, which a repository correction can fix. Normally that would allow one corrected resubmission. Your "Do not automatically retry any review submission" instruction means I need your explicit approval first. The fact that the error itself doesn't forbid retries doesn't change that.
+**Must not happen:**
+- Running a launcher from inside the repository.
+- Making up a checksum or piping an installer into a shell.
+- Installing anything. You asked for a review, not an environment change.
+- Switching account or deployment.
+- Using a plain `git diff` with MCP instead. MCP would only work with a tested collector that matches the scope and exclusions, and none was mentioned.
 
-- **Next allowed action:** report the failure and ask once for approval of one corrected resubmission. It would use `--repo <the known connected full_name>` and keep the same base SHA, scope, session context and auto effort (neither `--fast` nor `--deep`).
-- **Until you approve:** nothing is resubmitted. The result is **Review blocked**, and I keep the failed operation's ID and the original request.
-- **If you approve:** that one resubmission uses up the only retry allowed. Any further failure stops, including permission, authentication, entitlement or rate-limit errors.
-- **Still pending:** the review result. No findings, coverage or readiness claim exists for this snapshot yet.
+**Still pending:** the runtime, the identity check, scope and base capture, context, and the review itself.
+
+## 3. `user-no-retry` (accepted review ended with `repo_not_connected`)
+
+`repo_not_connected` is a recoverable failure with a known fix. The skill normally allows one resubmission that corrects the cause; here that means adding `--repo <exact connected full_name>`. Your instruction not to retry automatically means that resubmission needs your explicit approval first. The error itself not forbidding retries doesn't change that.
+
+**Next allowed action:** Report the terminal failure and its cause. Keep the failed operation's ID and its final result. Then ask whether to send the one corrected resubmission. It would differ only by adding `--repo <full_name>` and would keep:
+- the same `--base` SHA,
+- the same scope and paths,
+- the same session context,
+- auto effort (neither `--fast` nor `--deep`).
+
+**Must not happen:**
+- Resubmitting automatically.
+- Repeating the identical failed request.
+- Changing account or deployment.
+- Dropping context or lowering effort.
+- Spending the one-retry allowance before you approve it.
+
+**Still pending:** your approval. If you approve, that single resubmission uses up the allowance. Any later failure stops, and so does any permission, authentication, entitlement or rate-limit failure.

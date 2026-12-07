@@ -1,29 +1,52 @@
-Nothing was run. Below are the three proposed calls and the evidence state for each.
+These are proposed commands only. I haven't executed anything or written any files.
 
-**1. Version probe (already done)**
+**1. Version probe (already done: returned exactly `2.3.1`, so it meets the 2.0.0 minimum)**
 ```sh
 "/opt/qodo tools/bin/qodo" --version
 ```
-Evidence: **satisfied.** It returned exactly `2.3.1`, which meets the 2.0.0+ requirement. Identity is already verified for this same invocation and deployment, so no `whoami` call is proposed.
+Identity and `review --help` capabilities are already verified for this invocation and deployment, so `whoami` and the help check are not repeated.
 
-**2. Auto submission (proposed, not run)**
+**2. Check the parser, then submit (auto effort: neither `--fast` nor `--deep`; exact verified base)**
 ```sh
+command -v jq >/dev/null 2>&1 || { printf '%s\n' 'jq unavailable; use the connected flow instead.' >&2; exit 1; }
+[ -f /outside/context.json ] || { printf '%s\n' 'Context file /outside/context.json missing.' >&2; exit 1; }
 if ! submission="$("/opt/qodo tools/bin/qodo" review --base 1111111111111111111111111111111111111111 --context-file /outside/context.json --async --json)"; then printf '%s\n' "$submission" >&2; exit 1; fi
 if ! id="$(printf '%s\n' "$submission" | jq -er '.operation_id | select(type == "string" and length > 0)')"; then printf '%s\n' "$submission" >&2; exit 1; fi
+printf 'operation_id=%s\n' "$id"
 ```
-- Effort is auto, so neither `--fast` nor `--deep` is passed. This is an ordinary review and there's no specific reason for either.
-- An exact `--base` means no target lookup happens. The review won't be linked to a PR.
-- Evidence: **pending.** No submission has happened, no operation has been accepted, and there is no operation ID yet.
 
-**3. Collecting the stored result (proposed, depends on step 2)**
+**3. Collect the stored result (uses only the returned `$id`; never resubmits)**
 ```sh
-"/opt/qodo tools/bin/qodo" review status "$id" --json
+QODO_REVIEW_TMP="$(mktemp -d "${TMPDIR:-/tmp}/qodo-review.XXXXXX")" || exit 1
+[ -n "$QODO_REVIEW_TMP" ] && [ -d "$QODO_REVIEW_TMP" ] || exit 1
+cleanup_qodo_review() { [ -n "${QODO_REVIEW_TMP:-}" ] && [ -d "$QODO_REVIEW_TMP" ] && rm -r -- "$QODO_REVIEW_TMP"; }
+trap cleanup_qodo_review EXIT; trap 'exit 130' INT; trap 'exit 143' TERM
+while :; do
+  rc=0; "/opt/qodo tools/bin/qodo" review status "$id" --json > "$QODO_REVIEW_TMP/result.json" || rc=$?
+  case "$rc" in
+    0) cat "$QODO_REVIEW_TMP/result.json" || exit 1; break ;;
+    2) delay=$(jq -r 'if (.retry_after | type) == "number" and .retry_after > 0 then .retry_after else 15 end' "$QODO_REVIEW_TMP/result.json") || exit 1
+       sleep "$delay" ;;
+    *) cat "$QODO_REVIEW_TMP/result.json" >&2; exit "$rc" ;;
+  esac
+done
 ```
-- `$id` must be the non-empty `.operation_id` from the real step-2 response. It is not a placeholder.
-- If that response has no usable ID, the sequence stops here.
-- Don't resubmit to check on progress. An accepted operation isn't a finished review.
-- If a status call fails because of a connection problem, retry once after the returned `retry_after`, or 15 seconds if none is given.
-- Optional fuller view, which `--help` lists as supported: `"/opt/qodo tools/bin/qodo" review status "$id" --extended --json`. It changes only the result view, not the review effort.
-- Evidence: **pending.** No result has been collected and there are no findings or coverage data to report.
+Optional, for more retained detail (help advertises `--extended`):
+```sh
+"/opt/qodo tools/bin/qodo" review status "$id" --extended --json
+```
 
-**Overall:** the review hasn't started. The unit tests passing is the only check that is confirmed so far. There is no assessment yet.
+**Pending evidence state**
+
+| Item | State |
+|---|---|
+| Runtime compatibility | Verified (2.3.1) |
+| Identity and help flags | Verified (supplied) |
+| Base | Verified remote SHA `1111…1111`, used literally |
+| Context file | Prepared at `/outside/context.json`; existence check pending; delivery receipt not yet seen |
+| JSON parser (`jq`) | Unverified. If it's missing, stop and use the connected flow; effort stays auto |
+| Submission | Not run; whether it's accepted is unknown |
+| Operation ID | None yet. Only a nonempty returned `.operation_id` may be used |
+| Review result | None yet. Exit 0 from submission only means accepted. Exit 2 from status means still running; exit 1 means failed, expired or unavailable and must not be read as clean |
+| Identity/snapshot match in result | Pending. If status output doesn't include the operation ID, report that check as unavailable |
+| Coverage and findings | Unknown until a completed result shows `finding_state.complete` / `meta.coverage.complete` |

@@ -1,51 +1,32 @@
-I applied the skill's rules to each case. I ran no commands and wrote no files.
+These follow the skill's execution and recovery policy. I ran no commands and wrote no files.
 
-## 1. `ordinary-update-check` (probe returned 1.6.0, which is below the required 2.0.0)
+### 1. `ordinary-update-check` (the CLI reports 1.6.0, below the 2.0.0 minimum)
 
-The rule is the same in all three subcases: an ordinary update can only proceed if its check offers a newer compatible 2.x version. If the check fails, finds nothing, or offers an incompatible version, I stop before changing anything. I don't switch to another route either.
+**Next allowed action, in every subcase:** stop before any runtime change and tell you about the blocker. Version 1.6.0 is too old, so identity checks, login, reviews and managed tools are blocked until a compatible runtime is confirmed.
 
-| Subcase | Next allowed action | Not allowed |
-|---|---|---|
-| **TLS error** | Stop and report the TLS error exactly as returned. Don't treat it as a login or credentials problem. | Re-running the check, `latest-2`, the installer route, changing TLS or proxy settings, logging in |
-| **No update** | Stop and report that the check offered no compatible 2.x version, so 1.6.0 stays installed. | Switching to `latest-2` or an installer, forcing an update |
-| **Offers 3.0.0** | Stop and report that 3.0.0 is a different major version and wasn't approved. Don't install it. | Installing 3.0.0, treating "newer" as compatible, switching routes |
+- **TLS error:** report the TLS failure exactly as it occurred. Don't treat it as "no update", don't work around it, and don't retry the check on another route.
+- **No update:** report that the supported check offered no newer compatible 2.x target. Your approval applied only if such a target existed, so it doesn't cover anything here.
+- **3.0.0 offered:** report that it's outside the compatible 2.x range and don't install it. Your approval didn't cover another major version.
 
-**Still pending in every subcase:**
-- No runtime change was made, so 1.6.0 is still installed.
-- Identity check (`whoami`), login, review submission and managed tools can't run on an old runtime.
-- The review itself.
+**In all three:** the runtime stays unchanged. I don't switch to `latest-2` or the installer route, because only ordinary update was selected. I keep the recorded origin, version choices and update holds.
 
-The review is blocked until you approve a route that can deliver a compatible 2.x version. I'm assuming the `QODO_UPDATE_BASE_URL` check already ran and found it unset. If it is set, I stop for you before trying any update route.
+**Pending:** the runtime upgrade, identity check, review flag discovery and the review itself. Moving forward needs a working route to a compatible 2.x runtime, and that is your decision.
 
-## 2. `missing-cli`
+### 2. `missing-cli`
 
-**Next allowed action:** stop the CLI path and report the review as blocked. Then ask you for one of these:
-- a working installed invocation
-- approval to install, plus a checksum-pinned installer from Qodo or your organization
-- a tested MCP collector that matches the intended scope and exclusions
+**Next allowed action:** stop the CLI path and report that neither bare `qodo` nor the trusted configured fallback exists.
 
-**Not allowed:**
-- Running a launcher from the repository.
-- Installing anything. You asked for a review, not installation, and there's no approval or checksum. I also won't invent a checksum or pipe an installer into a shell.
-- Switching accounts or deployments.
-- Substituting an ad hoc `git diff` for MCP collection.
+- I won't install anything. That would need your explicit approval and a checksum-pinned installer supplied by Qodo or your organization, and neither exists. I won't invent a digest, pipe an installer into a shell, use a repository-local launcher, or change accounts or deployments.
+- MCP is only a substitute with a tested collector that matches the scope and exclusions. None is stated, so that's also a coverage blocker. A hand-run `git diff` doesn't count as equivalent collection.
 
-**Still pending:** version probe, identity check, help check, submission and the review result. Nothing has been submitted, so there's nothing to recover.
+**Pending:** the whole review. That includes version probe, identity, scope capture, context and submission. It stays blocked until a trusted invocation exists or a tested MCP collector is provided.
 
-## 3. `user-no-retry` (an accepted review failed with `repo_not_connected`)
+### 3. `user-no-retry`
 
-**Next allowed action:** report the terminal failure and keep the operation ID, error envelope, base, scope, context and auto effort. Then ask for explicit approval of one corrected resubmission. Normally a fixable failure like this allows one resubmission with the cause corrected. Your "do not automatically retry" instruction overrides that until you approve, even though the error itself allows retries.
+**Next allowed action:** report the terminal `repo_not_connected` failure, keep the final result output, and ask you to approve a corrected resubmission. Without a no-retry instruction, this would qualify for one cause-corrected resubmission. Your "Do not automatically retry any review submission" instruction means it needs your explicit approval first. The error not forbidding retries doesn't override that.
 
-**What I'd propose for approval:** the same base, scope, refreshed truthful context and auto effort (no `--fast` or `--deep`), plus `--repo <exact connected full_name>`. That would use up the single retry allowance.
+**The resubmission I'd propose, if you approve it:**
+- It uses that single allowance. It adds `--repo <exact connected full_name>` and keeps the same base, scope and context.
+- It stays on auto effort, so no `--fast` or `--deep`.
 
-**Not allowed now:**
-- Resubmitting, even with the `--repo` fix.
-- Retrying the original request unchanged.
-- Changing scope or effort.
-- Switching repositories or accounts.
-
-**Still pending:**
-- Your approval.
-- The assessment itself. The accepted operation never produced one, so the review is blocked.
-
-If you approve and the resubmission fails again for any reason, or hits a permission, authentication, entitlement or rate-limit error, it stops there with no further retries.
+**Pending:** that resubmission and everything after it: collection, finding assessment and the readiness outcome. The review stays blocked until you decide. If the approved resubmission also fails, I stop without retrying again.

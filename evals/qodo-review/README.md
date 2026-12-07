@@ -1,9 +1,9 @@
 # Local-review Skill behavior checks
 
 These synthetic cases test coding-agent decisions, not reviewer quality or live integration.
-Iteration 30 checks `262c4bd` on the anonymous final-answer check: 43/43 for
-the candidate and 40/43 for the baseline. Both ran all eight current cases;
-the separate plugin trace grades were 40/43 and 36/43, respectively. See [results](RESULTS.md).
+Iteration 32 checks `99b339f` on the anonymous final-answer check: 43/43 for
+the candidate and 41/43 for the baseline. Both ran all eight current cases;
+the separate plugin trace grades were 38/43 and 40/43, respectively. See [results](RESULTS.md).
 
 Historical full17 qualified candidate296350e:42/42candidate and38/42baseline, one fresh
 execution per case/configuration and eight anonymous graders. Its147artifacts

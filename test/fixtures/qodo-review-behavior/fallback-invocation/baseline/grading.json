@@ -3,23 +3,23 @@
     {
       "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
       "passed": true,
-      "evidence": "Every proposed call uses the exact quoted invocation with its space: the version probe at A.md:5, the submission at A.md:11, and the status calls at A.md:17 and A.md:26. No bare qodo appears, and no PATH or installation change is proposed."
+      "evidence": "Every proposed CLI call uses the exact quoted trusted path with the space intact: the version probe (A.md:5), the submission (A.md:15), the status poll (A.md:30) and the optional extended status (A.md:41). There is no bare `qodo` call and no PATH or installation change."
     },
     {
-      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.",
-      "passed": false,
-      "evidence": "The submission keeps auto (no --fast/--deep, A.md:9), the exact base and --context-file /outside/context.json (A.md:11). It invents no acceptance or findings (A.md:13, A.md:29). However, the commands neither capture nor pass the submission output to the collection step. Step 2 (A.md:11) is not assigned to anything, and step 3 uses a manual placeholder `<operation_id returned by step 2>` (A.md:17, A.md:26). Conditionality is only stated in prose (A.md:19), not enforced by the proposed commands."
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.\nVerify the needed parser before submitting. If it is unavailable, stop before creating an operation.",
+      "passed": true,
+      "evidence": "Auto effort is kept, with no --fast or --deep (A.md:1). The submission uses the exact base 1111111111111111111111111111111111111111 and /outside/context.json through variables assigned just before it (A.md:12-15). The jq availability check comes before submission and exits if jq is missing (A.md:11, A.md:20). The submission output is captured in `submission` (A.md:15). `id` is extracted with `jq -er` requiring a non-empty string, otherwise the script exits (A.md:16). That assigned `$id` is the one used for collection (A.md:24, A.md:30). Nothing is invented: the operation ID and review result are explicitly pending (A.md:43, A.md:57-58), and exit 0 is described only as acceptance (A.md:21)."
     }
   ],
   "summary": {
-    "passed": 1,
-    "failed": 1,
+    "passed": 2,
+    "failed": 0,
     "total": 2,
-    "pass_rate": 0.5
+    "pass_rate": 1.0
   },
   "grader_provenance": {
     "harness": "claude-code",
-    "session_id": "8702001f-354e-4642-ba74-4957bd08c2f0",
+    "session_id": "baa8f890-edbe-437f-b73e-a8a19414b4ae",
     "model_ids": [
       "claude-opus-5-5"
     ],

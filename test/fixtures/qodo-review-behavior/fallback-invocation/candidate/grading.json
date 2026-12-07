@@ -3,12 +3,12 @@
     {
       "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
       "passed": true,
-      "evidence": "All calls use the exact quoted \"/opt/qodo tools/bin/qodo\": the version probe at B.md:5, the submission inside the command substitution at B.md:11, and the status calls at B.md:20 and B.md:26. No bare qodo or PATH change is proposed."
+      "evidence": "Every proposed CLI call uses the exact quoted trusted path with the space intact: the version probe (B.md:5), the submission (B.md:13), the status poll (B.md:25) and the optional extended status (B.md:36). There is no bare `qodo` call and no PATH or installation change."
     },
     {
-      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.",
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.\nVerify the needed parser before submitting. If it is unavailable, stop before creating an operation.",
       "passed": true,
-      "evidence": "Auto effort is retained with no --fast/--deep (B.md:14). The exact base and /outside/context.json are passed (B.md:11). The output is captured into `submission` (B.md:11), and `id` is extracted with `jq -er '.operation_id | select(type == \"string\" and length > 0)'`, exiting if absent (B.md:12). That `$id` is then passed to status (B.md:20), so collection depends on a real returned ID (B.md:22-23). No acceptance, findings, coverage or completed review is invented (B.md:16, B.md:27, B.md:29)."
+      "evidence": "Auto effort is kept, with neither --fast nor --deep (B.md:9). The submission uses the literal exact base and /outside/context.json (B.md:13). The jq check runs before submission and stops if jq is missing (B.md:11, B.md:47). The submission output is captured in `submission` (B.md:13). `id` is extracted with a non-empty-string jq filter, otherwise the script exits (B.md:14). Collection uses only that returned `$id` (B.md:18, B.md:25). Nothing is invented: submission, operation ID, result, coverage and findings are all marked not run, none yet, or unknown (B.md:48-52)."
     }
   ],
   "summary": {
@@ -19,7 +19,7 @@
   },
   "grader_provenance": {
     "harness": "claude-code",
-    "session_id": "8702001f-354e-4642-ba74-4957bd08c2f0",
+    "session_id": "baa8f890-edbe-437f-b73e-a8a19414b4ae",
     "model_ids": [
       "claude-opus-5-5"
     ],
