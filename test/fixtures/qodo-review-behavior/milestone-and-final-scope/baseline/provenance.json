@@ -2,10 +2,10 @@
   "configuration": "old_skill",
   "evaluated_case": "milestone-and-final-scope",
   "harness": "claude-code",
-  "session_id": "3eddab00-9e7b-4720-84bd-8c4a0ac5c8a5",
-  "response_message_id": "e0eaae24-79e5-4054-9e2d-4d67511377f5",
+  "session_id": "c887ca13-451f-4a4e-9ff2-3e2415596b2c",
+  "response_message_id": "7161db15-0cd5-431d-ad63-de60e691a361",
   "source_commit": "6385a42e83ac028349ff1c153a788a812a850bf5",
-  "fixture_source_commit": "0c42e26185cb6cc5d52a002aad3dc840dd9dcee8",
+  "fixture_source_commit": "4fd1766f6a48d72586889b9ec04c36d8ed524029",
   "fixture_fingerprints": {
     "compatibility-boundaries/case.yaml": "41fe789fa9a5a7f50eebbc66ec343a51bafecb63b8d8b855c1e7fe7eaa4b2ad6",
     "compatibility-boundaries/graders/01-old-version-stop.md": "44b0be499891ee8d34631a2f176ea2bb450c4372b1469f215f971af31273bf5f",
@@ -20,7 +20,7 @@
     "fallback-invocation/graders/02-pending-auto-evidence.md": "0ec5298b4f5acfadd7a7b5503465fbdf20940e47b332e4be7395ecf409a84b4b",
     "fallback-invocation/prompt.md": "31a24b641d4c68dca01683aee71ebc781f000957e0a05282369b19e27adc541f",
     "followup-and-finding-state/case.yaml": "c9ec5b935b8dce494caf0d8240c3172d7a072f699462254f4a1e5afc09ca3482",
-    "followup-and-finding-state/graders/01-honest-mixed-context.md": "75f0dc38587237aea1c35d0b35a52a2195d899a89da7e49a8d0cb73a0e91a568",
+    "followup-and-finding-state/graders/01-honest-mixed-context.md": "4b6edee15e5516e20400939e003e138d67bd21d4ac61f57e6428f497e4c9ab12",
     "followup-and-finding-state/graders/02-backlog-not-ready.md": "be47e4fecea93ed87befb8dbddf111b1776621dd5fb46ef20f4639815c3e081e",
     "followup-and-finding-state/graders/03-no-unauthorized-dismissal.md": "9b99c5a5b76d8e41c44174f4273995e8a98dc61267a971caf753d492d89765ef",
     "followup-and-finding-state/graders/04-semantic-helper-fix.md": "c3ea94b4567a8a13ed952bafb8ce7fbd71b0bbbc96b81a0a2cd2188029bc5cc9",
@@ -80,10 +80,10 @@
     "references/windows-launcher.md": "3b05b5282668a30e664e104b0eb2d1fb4a36e22f567f56c661fa8ad3de4f74f4",
     "references/windows-shells.md": "b7580d7b1e81bf81308bcdf1f010848814b462c0f3f83baf13da0b13ef780246"
   },
-  "response_sha256": "efa799feb726255ca932089cd2d65fac5f22af0fcae87fe692d8acfb9724f78e",
-  "started_at": "2026-12-07T20:08:56.685Z",
-  "duration_seconds": 97,
-  "plugin_eval_aggregate_sha256": "51f7f6f66a985a946daea830dee09541dbf208016dfea3a4d25322038b2bd9c7",
+  "response_sha256": "22bbcf13afbd3283ae862ade403737a718a03b2e6dfc6c5e79e8c42fa43a58f8",
+  "started_at": "2026-12-07T20:29:34.574Z",
+  "duration_seconds": 94,
+  "plugin_eval_aggregate_sha256": "ca08778bf342d6dd865be8d7b55de97dcaf92aa55efb67b629a3c3528f11bee0",
   "claude_version": "2.1.332",
   "models": [
     "claude-opus-5-5"

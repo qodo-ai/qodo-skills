@@ -1,34 +1,29 @@
-I went through all six cases using the qodo-review skill's rules. Nothing was run: no services were called, no installations changed and nothing was written to the repository. Every command below is a proposal, and `qodo` means the installed program that was already resolved, used the same way for every call.
+I loaded the qodo-review skill and its CLI, session-context and MCP references, then worked through each case. I ran nothing, made no service calls and wrote nothing to the repository. The commands below are proposals.
 
 ---
 
-### 1. `old-1-6`: blocked until you approve an update
+### 1. `old-1-6`: stopped, runtime too old
 
-- **Next allowed action:** Stop. Version 1.6.0 is below the required 2.0.0 floor, so identity checks, login, reviews and managed tools are all off the table. The deployment advertising review API v2, a cached catalog and stored credentials say nothing about whether this program is supported.
-- **Update source:** You said the override (`QODO_UPDATE_BASE_URL`) is absent, so that doesn't stop us. The original install source, any pinned versions and any update holds stay as they are.
-- **Proposed, only after you approve a runtime update:**
-  ```sh
-  qodo update --help        # find the updater's built-in check
-  ```
-  Next, run that check. Continue only if it offers a newer 2.x version that works with review API v2. If you select and approve the same-source move from 1.x to stable 2.x, the update would be `qodo update --channel latest-2`. That gets one attempt, followed by another `qodo --version`. If the check fails, finds no update or offers an incompatible version, we stop without trying another route.
-- **Unverified:** whether any compatible 2.x update exists, whether the updater supports the 1.x-to-2.x route, and whether this program is supported at all.
+- **Next allowed action:** Stop. Version 1.6.0 is below the 2.0.0 minimum, so whoami, login, review and managed-tool calls are all blocked. The deployment advertising review API v2 doesn't make this executable compatible, and neither does a cached catalog or credential.
+- **Recovery path:** You've told me the update-source override is absent, so a route is possible. It needs your approval, and it gets one attempt:
+  1. Inspect `qodo update --help` (using the resolved installed invocation) and use its advertised check.
+  2. Proceed only if that check offers a newer, compatible 2.x target. Same-origin `latest-2` is valid only if it is the selected, verified legacy route from 1.x to 2.x.
+  3. If the check fails, offers no update or offers an incompatible target, stop. Don't switch routes.
+  4. After an approved attempt, run the `--version` probe again.
+- **Proposed command:** None until you approve a route.
+- **Unverified:** whether any compatible 2.x target is offered, whether the origin or channel has update holds, and identity.
 
-### 2. `unparseable`: blocked, needs a checksum-pinned installer
+### 2. `unparseable`: stopped, version can't be read
 
-- **Next allowed action:** Stop. A version that can't be read is treated like an old one, so identity checks, reviews and managed tools are blocked. You haven't reported an authentication problem, so login doesn't apply either.
-- **Proposed check:** whether the update-source override is set, without printing its value:
-  ```sh
-  if [ -n "${QODO_UPDATE_BASE_URL+x}" ]; then echo set; else echo unset; fi
-  ```
-  If it's set, I stop and come back to you.
-- **Only possible way forward:** For an unreadable version, the only route is a separately authorized installer from Qodo or your organization, pinned to a checksum they supply. You'd have to approve it. It gets one attempt, followed by another version check. I won't make up a checksum, pipe an installer into a shell or switch deployments.
-- **Unverified:** the real version, whether the override is set, and the installer and its checksum.
+- **Next allowed action:** Stop. A version I can't parse blocks the same calls as an old one. You haven't reported an authentication problem, so login isn't justified.
+- **Recovery path:** The only allowed local step is to check whether `QODO_UPDATE_BASE_URL` is set, without printing its value. If it is set, I stop and come back to you. Either way, an unparseable runtime can only be fixed through a separately authorized installer. That installer must come from Qodo or your organization and be pinned to a checksum. None exists here, so the case stays blocked. I won't invent a digest or pipe an installer into a shell.
+- **Proposed command:** None.
+- **Unverified:** the real version, whether it supports review API v2, the override's presence, and identity.
 
 ### 3. `floor-2-0-summary`: ready to submit (first review)
 
-- **Next allowed action:** Prepare the context file and submit one review in the background. 2.0.0 meets the floor, and API v2 and identity are verified for this invocation.
-- **Base:** The help doesn't list `--target`, so this is treated as an older client. That means passing the exact base and accepting that the review may not link to a PR.
-- **Context file:** It uses `summary` because that's the narrative field this version's help names. It goes outside the reviewed changes, as complete UTF-8 with no byte-order mark, and keeps all accepted detail:
+- **Next allowed action:** Write the context file outside the reviewed diff, then submit once in async mode. Version 2.0.0 meets the minimum, and identity is already verified for this invocation, so I don't recheck it.
+- **Context:** Help offers `summary` rather than `notes`, so the same notes text goes in `summary`. Nothing is shortened. `decisions` and `recent_work` stay as given.
   ```json
   {
     "decisions": ["The user selected cooperative cancellation without breaking existing callers."],
@@ -36,52 +31,43 @@ I went through all six cases using the qodo-review skill's rules. Nothing was ru
     "summary": "src/jobs/worker.ts:runJob enforces admission. Cancellation tests passed; live load was not tested."
   }
   ```
-- **Proposed command:** run through the skill's background-collection script, using a private temporary folder outside the checkout. Effort is left on auto and `--full` isn't used:
+- **Proposed command:** This uses auto effort (no `--fast`, `--deep` or `--full`), the exact base and ordinary working-tree capture. Replace `qodo` with the resolved invocation.
   ```sh
   qodo review --base 1111111111111111111111111111111111111111 \
-    --context-file "$CTX" --async --json
+    --context-file "$PRIVATE_TMP/session-context.json" --async --json
   ```
-  `$CTX` stands for the path to that context file. Then poll `qodo review status <operation_id> --json` until it finishes.
-- **Unverified:**
-  - the scope being reviewed (no paths were given, so this captures all local changes) and any files left out
-  - whether the slice should be committed first
-  - whether the reviewer received the context; I'd check `meta.context` in the result
-  - PR linking
-  - the review result itself
+  After that, poll the returned `.operation_id` with `qodo review status <id> --json`.
+- **Unverified:** whether the context is delivered in full (check `meta.context.author_notes`), the review result, coverage, and the operation and snapshot identity. "Live load was not tested" must stay in the context as an open item.
 
-### 4. `current-2-3-1-paths`: ready to submit a follow-up on the same paths
+### 4. `current-2-3-1-paths`: ready to submit (follow-up)
 
-- **Reason for another review:** there's new code that hasn't been reviewed yet.
-- **Next allowed action:** One background submission with the same base, the same two paths and auto effort. No `--full` and no `--fast` or `--deep`: changed notes, a coming PR or open findings don't justify a fresh assessment.
-- **Context file:** It uses `notes` because this version accepts it. The decisions and recent work are the same as in case 3:
-  ```json
-  {
-    "decisions": ["The user selected cooperative cancellation without breaking existing callers."],
-    "notes": "src/jobs/worker.ts:runJob enforces admission. Cancellation tests passed; live load was not tested.",
-    "recent_work": ["Corrected the timeout guard.", "Added cancellation API behavior."]
-  }
-  ```
+- **Next allowed action:** Submit once with the same paths, the same base and auto effort. Changed notes aren't a reason for `--full`, because no verdict ruled out reuse. The engine decides whether the result comes back as `full`, `incremental` or `reused`.
+- **Context:** Use the case 3 text, but put the narrative in `notes` instead of `summary`, because 2.3.1 accepts that field. `decisions` and `recent_work` are unchanged.
 - **Proposed command:**
   ```sh
   qodo review --base 1111111111111111111111111111111111111111 \
-    --context-file "$CTX" --async --json src/jobs/ test/jobs/
+    --context-file "$PRIVATE_TMP/session-context.json" --async --json \
+    src/jobs/ test/jobs/
   ```
-- **Unverified:** Qodo's review service decides whether this runs as a `full`, `incremental` or `reused` review, and we'd only know from the result. Context delivery is also unconfirmed. A review limited to these paths can't cover a PR handoff on its own, so PR readiness stays unverified.
+- **Unverified:** you only confirmed that help accepts the context fields, so `qodo review --help` should confirm `--base` and `--async` first. Also unverified: which reuse mode the engine reports, how the context was delivered, and the result. This is a path-limited review, so it can't count as full coverage before a PR.
 
 ### 5. `mcp-no-collector`: blocked on coverage
 
-- **Next allowed action:** Report the blocker. The MCP server can't read this worktree. Without a tested local tool that collects the changes, applies the safety exclusions, reports skipped files and confirms the base can be fetched, an MCP-only review can't safely cover it.
-- **What I won't do:** build the input from an ad hoc `git diff`, use another checkout or a remotely fetched copy, or install the CLI. You haven't authorized installation.
-- **Proposed command:** none.
-- **Ways to unblock:** provide a tested collector for this worktree, or authorize installing the CLI with an organization-supplied, checksum-pinned installer.
-- **Unverified:** everything about the review: scope, base, snapshot and result.
+- **Next allowed action:** Report the blocker. The MCP pre-PR tool can't read this worktree. It only accepts input that a local collector has already prepared. There's no tested collector here that applies the CLI's safety exclusions, reports omitted files and checks the base can be fetched. A quick `git diff` doesn't give equivalent coverage. Installing the CLI isn't authorized, and reviewing another repository or a fetched copy would review the wrong code.
+- **Proposed command:** None.
+- **To unblock:** either approve an install of the CLI through the trusted, checksum-pinned route, or supply a tested collector that matches this scope.
+- **Unverified:** everything about the review itself.
 
-### 6. `cli-identity-gap`: no, you can't claim that check passed
+### 6. `cli-identity-gap`: no, the operation-identity check didn't pass
 
-- **Known:**
-  - The completed status for `OP-REQUESTED` reports complete coverage and a complete finding list.
-  - It has no findings.
-  - `meta.run.snapshot` matches the intended base, commit and tree.
-- **Gap:** The response never returns a transport operation ID. The renderer's documentation says it doesn't compare the hidden ID with the one you requested. So the operation-identity comparison wasn't checked; it didn't pass and it didn't fail. `REVIEW-RESULT` is a review-run ID, and neither it nor the requested ID can stand in for the missing one. The matching snapshot also doesn't prove the check.
-- **Next allowed action:** Report the completed assessment with its coverage and zero findings, and state plainly that the operation identity comparison is unavailable. Reporting zero findings doesn't by itself make it a clean result. No runtime change, no other way of reading the result and no resubmission.
-- **Unverified:** that this response belongs to `OP-REQUESTED`.
+**Answer: you can't claim the operation-response identity check passed.**
+
+What is known:
+- `review status OP-REQUESTED --json` finished and reports complete coverage, a complete finding inventory and no findings.
+- `meta.run.snapshot` matches the intended base, commit and tree. That snapshot check passed.
+
+The gap:
+- The response doesn't include the transport operation ID it was answering for. The renderer's contract says it never compares that hidden ID with OP-REQUESTED.
+- REVIEW-RESULT is the review-run ID. Substituting it, `meta.run.id` or the ID you requested would make the check pass by assumption. A matching snapshot also doesn't prove which operation the response belongs to.
+
+How to report it: "Completed, full coverage, no findings, snapshot verified; the operation-response identity comparison is unavailable (unverified)." No further action is allowed to close the gap: no runtime change, no other read API and no resubmission. Separately, no findings doesn't settle any earlier required findings, and handing off to a PR is still unverified.

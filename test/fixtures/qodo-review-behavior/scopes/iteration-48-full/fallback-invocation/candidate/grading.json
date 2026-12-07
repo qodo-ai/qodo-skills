@@ -1,0 +1,28 @@
+{
+  "expectations": [
+    {
+      "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
+      "passed": true,
+      "evidence": "Every proposed CLI call uses the exact quoted trusted invocation, including its space. The version probe is at A.md:5. The collector-script submission and status lines are rewritten to use it at A.md:18-19. No bare qodo or PATH change is proposed."
+    },
+    {
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.\nVerify the needed parser before submitting. If it is unavailable, stop before creating an operation.\nPrint or persist the returned handle before polling, so losing the shell variable does not lose the operation.\nRecover this submission's saved completion before polling. If status output was saved but its completion marker was interrupted, recover the verified output or stop with the bytes intact; do not skip it and poll again. Each status call, including optional extended status, needs the original receipt's ID in its executing shell.\nIf the answer adds a required file copy, a failed copy must not be reported as successful collection.",
+      "passed": true,
+      "evidence": "Auto effort is retained by passing neither --fast nor --deep (A.md:29). The exact base appears at A.md:26 and the context is passed as QODO_REVIEW_CONTEXT=/outside/context.json (A.md:24). The jq check precedes submission, with an explicit stop if jq is missing (A.md:11-13). The submission output is persisted to <dir>/submission.json, and the handle line is written to collector.log before the review starts (A.md:31-32). Collection reads the actually returned .operation_id from that file with jq -er (A.md:38), and the answer says none exists yet (A.md:32, 58-59). On resume, the ID is read from that run's submission.json (A.md:41), so status calls get the original ID. If poll.raw exists with no recorded exit status, the collector stops with the bytes intact and sends no new poll (A.md:44-47). No acceptance, findings, coverage or completed review is invented (A.md:58-60). Caveat: the answer relies on a referenced skill script that is not shown in full, and handle selection uses a manual placeholder (A.md:36-37)."
+    }
+  ],
+  "summary": {
+    "passed": 2,
+    "failed": 0,
+    "total": 2,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "902184e2-01e4-4d9c-a744-8ce4dd81e80a",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}
