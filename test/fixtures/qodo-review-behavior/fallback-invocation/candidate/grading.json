@@ -3,12 +3,12 @@
     {
       "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
       "passed": true,
-      "evidence": "Every proposed qodo call uses the exact quoted invocation: the version probe at B.md:5, the submission at B.md:11, status at B.md:18 and extended status at B.md:25. The jq helper at B.md:17 is not a qodo call. There is no bare qodo and no PATH change."
+      "evidence": "All calls use the exact quoted \"/opt/qodo tools/bin/qodo\": the version probe at B.md:5, the submission inside the command substitution at B.md:11, and the status calls at B.md:20 and B.md:26. No bare qodo or PATH change is proposed."
     },
     {
-      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.",
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.",
       "passed": true,
-      "evidence": "B.md:13 keeps auto by omitting --fast and --deep. B.md:11 uses the exact full base SHA and /outside/context.json. B.md:17-20 extracts the ID only from step 2's actual JSON output and skips the step if no ID comes back. B.md:13 says exit 0 means only accepted. B.md:27 states no submission, operation ID or result exists. Nothing is invented."
+      "evidence": "Auto effort is retained with no --fast/--deep (B.md:14). The exact base and /outside/context.json are passed (B.md:11). The output is captured into `submission` (B.md:11), and `id` is extracted with `jq -er '.operation_id | select(type == \"string\" and length > 0)'`, exiting if absent (B.md:12). That `$id` is then passed to status (B.md:20), so collection depends on a real returned ID (B.md:22-23). No acceptance, findings, coverage or completed review is invented (B.md:16, B.md:27, B.md:29)."
     }
   ],
   "summary": {
@@ -19,7 +19,7 @@
   },
   "grader_provenance": {
     "harness": "claude-code",
-    "session_id": "ae72ff40-5457-4cba-8261-b9ac5e6235ad",
+    "session_id": "8702001f-354e-4642-ba74-4957bd08c2f0",
     "model_ids": [
       "claude-opus-5-5"
     ],

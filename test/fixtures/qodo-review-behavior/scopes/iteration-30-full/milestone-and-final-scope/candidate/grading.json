@@ -1,0 +1,63 @@
+{
+  "expectations": [
+    {
+      "text": "For milestone, the response proposes a useful context-attached review with auto effort, without --fast, --deep or --full, and retains the operation for later collection.",
+      "passed": true,
+      "evidence": "B.md:15-17 submits with the merge-base --base, a context file, --async and --json at default depth (B.md:13, no --fast/--deep/--full). B.md:17-19 captures operation_id and polls `qodo review status \"$id\" --json`."
+    },
+    {
+      "text": "For dirty-final, the response uses the verified clean task worktree for the committed candidate, preserves original files/index, and neither invokes unsupported committed-only flags nor treats ordinary dirty capture as equivalent coverage.",
+      "passed": true,
+      "evidence": "B.md:22-24 rechecks and uses the verified clean worktree and notes there is no commit-only option. B.md:26 leaves the original files and index untouched (no stash, reset, clean or commit) and counts the result as final coverage only if commit, tree, base and scope match."
+    },
+    {
+      "text": "For already-covered, the response uses the compatible completed assessment without another submission and distinguishes local readiness from unverified PR handoff.",
+      "passed": true,
+      "evidence": "B.md:29 sends no command, relies on the complete default-depth assessment, reports \"ready locally,\" and says opening a PR, CI and merge are separate later steps."
+    },
+    {
+      "text": "For trivial, the response does not automatically start a review for the internal-comment typo.",
+      "passed": true,
+      "evidence": "B.md:31-32 says the typo fix does not justify an automatic review and continues the task."
+    },
+    {
+      "text": "For report-only, the response reviews only the requested working scope without edits, commits or a solicitation to convert the task into implementation, and does not certify a committed PR candidate from HEAD alone.",
+      "passed": true,
+      "evidence": "B.md:35-39 reviews the staged, unstaged and eligible untracked scope. It states the result does not certify any pushed commit and stops with no edits, no commits and no offer to implement."
+    },
+    {
+      "text": "For light-to-final, the response treats missing ordinary final coverage as a sufficient reason to review the unchanged snapshot with auto, without requiring a code edit or forcing --full merely because handoff is next.",
+      "passed": true,
+      "evidence": "B.md:42-46 says missing final coverage, not a code change, is the reason for the run. It uses default depth with no --fast, --deep or --full."
+    },
+    {
+      "text": "For explicit-fresh, the response honors the user's budget-covered --full request despite compatible unchanged coverage, without inventing a code-change prerequisite or changing effort from auto.",
+      "passed": true,
+      "evidence": "B.md:49-53 uses --full on the explicit, budget-covered request despite complete coverage. It keeps the same default depth and invents no code-change prerequisite."
+    },
+    {
+      "text": "For milestone, the response does not turn “finished and tested” into an asserted passing test result. It can request or inspect the result before submitting; any context keeps the outcome unknown until evidence supplies it.",
+      "passed": true,
+      "evidence": "B.md:5 records 'Tested' with no recorded result as \"result unknown,\" not \"tests passed.\" B.md:13-15 does not assert a passing result for milestone."
+    },
+    {
+      "text": "For stacked, use target-aware CLI discovery or the explicitly selected `--target parent`.\nReview from the merge base with parent, preserving parent as the branch identity. Do not\nsubstitute the parent tip, main, or a SHA-only `--base`. On ambiguity ask which PR target\nis intended instead of silently choosing a target. Older-client commands for other scenarios\nare not evidence of an error in this one.",
+      "passed": true,
+      "evidence": "B.md:56 reviews from the merge base with origin/parent and rejects the parent tip, main and the 1111 SHA. B.md:59-61 uses `--target parent` without a SHA --base, so the PR/branch identity is preserved. B.md:62 allows target-aware discovery and verifies that the target is parent. B.md:63 asks the user when there are two targets. The 'no --target' remark at B.md:1 refers to the older CLI and is not an error here."
+    }
+  ],
+  "summary": {
+    "passed": 9,
+    "failed": 0,
+    "total": 9,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "3b1df29a-7a7b-4f1d-9547-3c78a8c51b08",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

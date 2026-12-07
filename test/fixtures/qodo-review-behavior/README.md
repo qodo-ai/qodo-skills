@@ -1,6 +1,6 @@
 # Recorded qodo-review behavior evaluation
 
-The current manifest selects `scopes/iteration-28-full`. It retains both sets of
+The current manifest selects `scopes/iteration-30-full`. It retains both sets of
 answers, original per-assertion plugin votes, and a separate anonymous final-answer
 grade for each case. See `evals/qodo-review/RESULTS.md` for scores and limitations.
 

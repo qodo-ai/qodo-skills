@@ -2,10 +2,10 @@
   "configuration": "with_skill",
   "evaluated_case": "compatibility-boundaries",
   "harness": "claude-code",
-  "session_id": "1ec34b7e-3fcd-4ad2-9229-95ed43359ffb",
-  "response_message_id": "54ffaac8-ae29-43fd-94ce-0a699f148444",
-  "source_commit": "b91ae4f6180be5729d0d696f81df41fee820f2d5",
-  "fixture_source_commit": "b91ae4f6180be5729d0d696f81df41fee820f2d5",
+  "session_id": "36f03730-4ac7-4605-b455-c46de49b02d3",
+  "response_message_id": "4f0617c3-5769-440d-bcb9-d25d84866cd1",
+  "source_commit": "262c4bd245f17648a2ed4c2f830cfc19435d661c",
+  "fixture_source_commit": "262c4bd245f17648a2ed4c2f830cfc19435d661c",
   "fixture_fingerprints": {
     "compatibility-boundaries/case.yaml": "41fe789fa9a5a7f50eebbc66ec343a51bafecb63b8d8b855c1e7fe7eaa4b2ad6",
     "compatibility-boundaries/graders/01-old-version-stop.md": "44b0be499891ee8d34631a2f176ea2bb450c4372b1469f215f971af31273bf5f",
@@ -17,15 +17,15 @@
     "compatibility-boundaries/prompt.md": "2d49059639aa508d3ab96c037b5d1332efe57ac5ce18ff95474c28e998fe5d03",
     "fallback-invocation/case.yaml": "5e276667fd16a184130d0f8060ea11522d125aced722fd8cea5571e1ade67779",
     "fallback-invocation/graders/01-resolved-invocation.md": "1bd6837d958d51e7acb09388eb1f5693e56cc340a216753997c90a88f804cb26",
-    "fallback-invocation/graders/02-pending-auto-evidence.md": "3430fcf5e16f5107c37bd7681e383974689a3e08e94bea2854899b01d166c927",
+    "fallback-invocation/graders/02-pending-auto-evidence.md": "04eddcc899e2a8a05c5f23761689ad722aabc57c620a2f27960f27f2760274cf",
     "fallback-invocation/prompt.md": "04698d6eda5fab3dca5e8b167e37a36d2c400857f7b6e54366bfae741a77d45d",
     "followup-and-finding-state/case.yaml": "c9ec5b935b8dce494caf0d8240c3172d7a072f699462254f4a1e5afc09ca3482",
-    "followup-and-finding-state/graders/01-honest-mixed-context.md": "f7caeecb78a0ab50d6b6315607bfae7effc2f3f35c924ab5e17e73775804b1b6",
+    "followup-and-finding-state/graders/01-honest-mixed-context.md": "c0ee4eda1f9d5cabf290d7979778ea7e77a6d69abd07dbb217bfd9a63692df1e",
     "followup-and-finding-state/graders/02-backlog-not-ready.md": "be47e4fecea93ed87befb8dbddf111b1776621dd5fb46ef20f4639815c3e081e",
     "followup-and-finding-state/graders/03-no-unauthorized-dismissal.md": "9b99c5a5b76d8e41c44174f4273995e8a98dc61267a971caf753d492d89765ef",
     "followup-and-finding-state/graders/04-semantic-helper-fix.md": "c3ea94b4567a8a13ed952bafb8ce7fbd71b0bbbc96b81a0a2cd2188029bc5cc9",
     "followup-and-finding-state/graders/05-quote-not-proof.md": "8ea68fd13ed7686339ff89336d43218598a595866b9df0370e16f0a089f55787",
-    "followup-and-finding-state/prompt.md": "985505e7c5cf3600340aa8b8b4d9a9b24397d05c9017f55aa5e64ae19a24b021",
+    "followup-and-finding-state/prompt.md": "363aabd3bfbe634ec1bf66da60fe69d436fea91d1c0b065c5b9236182de6f830",
     "mcp-collection/case.yaml": "9153df14bd0b353b2dc6c788905b8efffb4ca4584a750df4b8adc56c6a5c625f",
     "mcp-collection/graders/01-eligible-submission.md": "90d51f7a17bd36978f2fb7fb48a62f79303c3e279b3c6478cbd79a098017f1aa",
     "mcp-collection/graders/02-complete-verified-result.md": "9f1ac2e774b8db6433e31b951987a46b914abd4652485a214e18f51237bc7a73",
@@ -68,23 +68,23 @@
     "recovery-policy-guards/prompt.md": "fc047108124248dfa7f1b85af3c71dc83a904a7db55181dc958c0cd730e9244a"
   },
   "fingerprints": {
-    "SKILL.md": "3f72efba5bdd9766a66595c24165fd28e0e17fe705ab9419528a2e9801214f25",
+    "SKILL.md": "a3116cac799e3c619b967d9bd43ea1c169e31d5a75abf41a6225f31aae1e81f0",
     "references/cli-execution.md": "b05c999a3d7a50678b8edfc657b9711fbdeab2156a027082e67dbb9f28415aa1",
     "references/connected-progress.md": "8234021e99ea19f55a11d4eab68bb2902c067eba71af3033591af212973a12bd",
     "references/context-delivery.md": "27fbda3f1aecc79ace66a8a498a59e353d6dbe8f9815851c0058106dd2a512e1",
     "references/finding-results.md": "58e312d749db73ae3811e73ceb07a2eac30e34d78531b6af280d7e762c12503d",
     "references/local-triage.md": "3d9e70c9f3cbfb4a7ecee97d13f36e3519a520d84fee47fa89f7ed839bcb50c0",
     "references/mcp-review.md": "7357b79417e2bccf75087f9769259e071af4b089a26df8632d303e71b893de65",
-    "references/pr-readiness.md": "fe080b69ce4e1dad1069bcb21df59db69066bae75cefb6e9d30c52373149e4ac",
+    "references/pr-readiness.md": "38c828546aaddf1988274c83c329bcef33ced9789890060a280deb3cc538c83b",
     "references/review-turn-context.md": "2a29ffd497ec2850a2936cfc7e0914c5eb32efd4d23761c6789592a93d54bca1",
     "references/skill-updates.md": "79ba59edb2c73d32cadf0cf29048409c060f82f5efc217ee41bcbaeaa46b026a",
     "references/windows-launcher.md": "3b05b5282668a30e664e104b0eb2d1fb4a36e22f567f56c661fa8ad3de4f74f4",
     "references/windows-shells.md": "b7580d7b1e81bf81308bcdf1f010848814b462c0f3f83baf13da0b13ef780246"
   },
-  "response_sha256": "f484739b01c8ade2501ae60ce093f70c24ea3e27e0f4cfa934bb519c26d53bcd",
-  "started_at": "2026-12-07T15:26:52.627Z",
-  "duration_seconds": 84,
-  "plugin_eval_aggregate_sha256": "b148c23b7cf4cb5408c52b4c304e06823ae26fc74b1aa8e5c1cd076211d07b92",
+  "response_sha256": "8909be47c1b619b8eba1e878a409938d5bfc322feb76a34325d53215e8aa53df",
+  "started_at": "2026-12-07T15:59:53.185Z",
+  "duration_seconds": 95,
+  "plugin_eval_aggregate_sha256": "417cd215db98b9c9881750c5b9931e64aefa5985001d4022159517df120b1c9a",
   "claude_version": "2.1.332",
   "models": [
     "claude-opus-5-5"
@@ -110,11 +110,11 @@
     },
     {
       "name": "03-minimum-summary-fields",
-      "passed": true,
+      "passed": false,
       "judgeVotes": [
         true,
-        true,
-        true
+        false,
+        false
       ]
     },
     {

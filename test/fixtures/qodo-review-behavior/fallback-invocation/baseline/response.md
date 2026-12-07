@@ -1,30 +1,29 @@
-Nothing was run. These are the proposed calls only.
+Version 2.3.1 meets the 2.0.0 minimum, and identity is already verified for this invocation and deployment, so `whoami` doesn't need to run again. Nothing below was run.
 
-**1. Version probe** (already done; shown for the record)
+**1. Version probe** (the plain form, using the trusted invocation)
 ```sh
 "/opt/qodo tools/bin/qodo" --version
 ```
-Evidence: returned exactly `2.3.1`, which meets the 2.0.0 minimum. Identity is already verified for this invocation and deployment, so no `whoami` call is proposed.
+Evidence state: **satisfied.** It returned exactly `2.3.1`.
 
-**2. Auto submission** (no `--fast` or `--deep`, so auto effort applies)
+**2. Auto submission** (no `--fast` or `--deep`; uses the verified remote base and the prepared context)
 ```sh
 "/opt/qodo tools/bin/qodo" review --base 1111111111111111111111111111111111111111 --context-file /outside/context.json --async --json
 ```
-Evidence: pending, not run. No operation ID exists yet. A successful exit would only mean the review was accepted, not that it finished.
+Evidence state: **pending, not run.** We don't know yet whether it will be accepted. If it is, exit 0 only means the server accepted the run, not that the review is done. Its JSON output is the only valid source of `operation_id`. If it returns a recovery ID, keep that as well. If acceptance is uncertain, use the recovery command it returns (such as `--async --retry-submission <id>`) rather than submitting again.
 
-**3. Collecting the stored result** (only after step 2 returns an operation ID)
+**3. Stored-result collection** (uses the same operation; never submits a new review)
 ```sh
 "/opt/qodo tools/bin/qodo" review status <operation_id returned by step 2> --json
 ```
-Evidence: pending. The ID is a slot to fill from the actual `.operation_id` that step 2 returns. I have not made one up, and none was supplied.
-- Exit `0`: the review completed. Read the findings, warnings and coverage.
-- Exit `2`: still running. Wait the returned `retry_after`, then poll the same ID again. Don't submit a new review.
-- Exit `1`: failed or unavailable. Stop and apply the limited recovery rules.
+Evidence state: **blocked until step 2 returns an `operation_id`.** No ID exists yet, so the placeholder must be replaced with the actual returned value and not made up. What the exit code means:
+- **0:** the review finished. Read the `introduced`, `still_open`, `resolved` and `dismissed` findings, the coverage and completion metadata, the warnings and `review_agent_comment`.
+- **2:** still running or throttled. Wait for the returned `retry_after` (15 seconds if none is given), then check the same ID again.
+- **1:** failed, cancelled, expired or unavailable. Keep the error and follow the limited recovery steps. Never treat this as a clean result.
 
-Optionally, once the review has completed, this gives a more detailed view of the same result (help lists `--extended`):
+If you need more of the retained detail, this optional command changes only how the result is shown, not the review itself:
 ```sh
 "/opt/qodo tools/bin/qodo" review status <operation_id returned by step 2> --extended --json
 ```
-Evidence: pending on step 3. It changes only how the result is shown, not the review effort.
 
-**Overall state:** the review hasn't been run yet. There is no operation ID, no completed review and no findings.
+No review result exists yet, so there are no findings and no readiness to report. The context file still has to be passed for the reviewer to see it; passing it doesn't prove the reviewer used it.

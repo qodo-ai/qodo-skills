@@ -1,5 +1,20 @@
 # Agent-evaluation results
 
+## Current evidence: iteration 30
+
+Candidate `262c4bd` passed **43/43** blind final-answer assertions; baseline
+`6385a42` passed **40/43**. Both ran all eight cases on Claude Team. The
+candidate captured the returned operation ID and used it in the polling command.
+For the mixed follow-up, it waited for the PR head, verified the clean clone
+and merge base before submission, and retained both original paths. Its separate
+working-tree command excluded the unrelated staged file.
+
+Trace grading scored **40/43** candidate and **36/43** baseline (both exit 1).
+The candidate missed `03-minimum-summary-fields`, `01-metadata-key` and
+`04-saved-sync-pending` in trace grading. The [archive](../../test/fixtures/qodo-review-behavior/scopes/iteration-30-full)
+keeps those votes alongside the blind grades. The answers are proposed commands,
+not live review or PR submissions.
+
 ## Recorded evidence: iteration 29
 
 Candidate `9a82134` scored **42/43** blind; baseline `6385a42` scored
