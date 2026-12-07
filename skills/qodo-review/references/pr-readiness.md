@@ -46,6 +46,11 @@ requires the same repository; stop if that link is required. A target branch
 name under the fork's `origin` does not verify the upstream comparison.
 A detached checkout cannot supply the source branch. If a required check fails,
 stop without submitting or pushing. Recheck the reported comparison afterward.
+In an isolated checkout, verify `git branch --show-current` there. Adding a
+worktree at the task SHA normally detaches HEAD; it does not preserve the PR
+source branch. Use a clean checkout attached to the verified source branch.
+The `--target` argument names the **target** branch. Verify the literal base
+with `git merge-base` before submission; do not combine `--base` and `--target`.
 Selecting the target locally does not prove that the service receives `comparison_branch`.
 Exact-head binding also requires Engine database persistence (`review_agent.enable_database_persistence`).
 Use verified deployment capabilities. If required binding, history or comparison-branch delivery is unavailable or unverified, stop and report the limitation. Do not change deployment settings.

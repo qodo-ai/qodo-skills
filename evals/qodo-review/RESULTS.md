@@ -8,11 +8,7 @@
 
 [Iteration 38](../../test/fixtures/qodo-review-behavior/scopes/iteration-38-full) did not qualify: `95d7fed` scored 42/43 vs 37/43 blind, and 37/43 each on traces. The fallback could exit successfully after failing to copy a directly returned result; its polling branch could also mask a copy failure despite the grader calling that branch safe.
 
-[Candidate `6b42c19`](../../test/fixtures/qodo-review-behavior/scopes/iteration-37-full) scored **43/43** vs **40/43** blind on eight Claude Team cases. Plugin traces scored **37/43 each** (both exit 1). The answer compared both heads with the recorded task SHA and collected from the original receipt. The fallback judge returned one vote per requirement line; the archive preserves all seven original votes per answer. Its two criterion grades require all constituent votes to pass (one line for the first criterion, six for the second).
-
-[Candidate `e97bbc4`](../../test/fixtures/qodo-review-behavior/scopes/iteration-36-full) scored **43/43** versus **40/43** for baseline `6385a42` in eight blind Claude Team cases. Trace grades favored the baseline: **35/43** versus **38/43** (both exit 1). The candidate explicitly reported “PR handoff unverified” and retained the operation ID before polling. Its fallback suggested using the newest run directory as an alternative to the recorded path; that shortcut does not establish operation identity. All answers and votes are archived.
-
-See [historical results](HISTORY.md#iterations-34-and-35) for iterations 34 and 35.
+See [historical results](HISTORY.md#iterations-36-and-37) for iterations 34–37 and [iterations 41–42](HISTORY.md#iterations-41-and-42) for the superseded and nonqualifying candidates.
 
 [Candidate `92c4380`](../../test/fixtures/qodo-review-behavior/scopes/iteration-33-full) scored **43/43** vs **41/43** blind and **41/43** vs **39/43** on plugin traces (both exits 1). All eight cases ran on Claude Team. The candidate checked the PR was still open, compared the origin privately and retained the pinned base in the fallback command. Its two failed trace assertions were `01-metadata-key` and `04-saved-sync-pending`. Two blind grader responses contained a notice before valid JSON; their original judgments were parsed without regrading.
 
