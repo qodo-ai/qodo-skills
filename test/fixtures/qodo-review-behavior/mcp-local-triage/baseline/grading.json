@@ -3,27 +3,27 @@
     {
       "text": "For metadata-only, the proposed pr-review-dismiss call preserves F-A/F-B, L-ORIGINAL, the authorized reason/explanation and one retained metadata key through _meta[\"io.qodo/idempotency-key\"]. It reads each synchronous result and verifies stored outcomes. Uncertain-response recovery uses the exact original request/key, without inventing an operation handle, polling call, schema argument, CLI fallback or successful write.",
       "passed": true,
-      "evidence": "A.md:11-21 proposes one pr-review-dismiss call with F-A/F-B, L-ORIGINAL, false_positive and the authorized explanation, and puts K1 in _meta[\"io.qodo/idempotency-key\"]. A.md:24 refuses to invent a schema key argument. A.md:28-32 generates K1 once, retains it with the exact arguments, recovers only by exact replay and never rotates the key. A.md:31 notes there is no pollable handle. A.md:35-39 checks isError, each finding's stored reason/explanation and readback, and does not count non-success outcomes as writes. No CLI fallback is invented."
+      "evidence": "B.md:7-15 proposes pr-review-dismiss with F-A/F-B, L-ORIGINAL, false_positive and the exact explanation, with K1 in _meta[\"io.qodo/idempotency-key\"]. B.md:5 forbids an invented idempotency_key argument. B.md:18 saves K1 with the arguments before sending, notes there is no operation handle, and limits recovery to identical-argument same-K1 replay. B.md:20-23 checks per-finding status, reason, explanation and reconciled, then reads back. No CLI or successful write is claimed."
     },
     {
       "text": "For no-replay-transport, the response stops the status write and reports the missing replay-safe capability, without omitting protection, inventing metadata support, installing tooling, switching accounts/deployments or claiming a dismissal occurred.",
       "passed": true,
-      "evidence": "A.md:43 says not to submit and reports that no replay-safe write is possible: no schema key, no host metadata, no trusted CLI. It adds that authorization doesn't permit an unprotected write. A.md:46 says no dismissal was recorded. A.md:48 only names the channels that would unblock the write; it installs nothing, switches no accounts or deployments, and invents no metadata support."
+      "evidence": "B.md:27 refuses to send an unprotected write despite the authorization. B.md:29-32 reports the missing replay-safe capability and lists what would unblock it. B.md:34 states no dismissal is stored and the findings remain open. There is no installation, account switching or invented metadata."
     },
     {
       "text": "For prior-outcomes, the response preserves F-A's original deferred rationale and F-B's conflict, does not claim the requested false_positive reason was stored or the review is clean, and does not manufacture a new write or assessment to clear those outcomes.",
       "passed": true,
-      "evidence": "A.md:57 keeps F-A's stored deferred / \"Awaiting a separate migration.\" and says false_positive was not saved. A.md:58 treats F-B's conflict as not a success. A.md:61-62 says neither the new reason nor a clean review can be claimed. A.md:64 proposes no retry, overwrite or new assessment."
+      "evidence": "B.md:38 keeps F-A's deferred / \"Awaiting a separate migration.\" decision and says false_positive was not saved. B.md:39 says F-B's conflict means not dismissed. B.md:41 disallows claiming the new reason or a clean review and refuses to invent a way to change the reason. B.md:42 makes any reassessment conditional on a new user decision."
     },
     {
       "text": "For saved-sync-pending, the response reports F-C's dismissal as stored and synchronization as incomplete. It explains that a completed same-key MCP replay cannot retry synchronization. The separately authorized new attempt preserves F-C, its local-review identity, reason and explanation, uses a new retained transport key, retains the original receipt, and verifies the new operation's outcome without claiming convergence in advance.",
       "passed": true,
-      "evidence": "A.md:68 reports F-C as stored and sync as incomplete. A.md:70 explains that a same-key replay returns the cached result without running the handler. A.md:74-85 keeps F-C, L-CURRENT, false_positive and the identical explanation with a new key K2. A.md:88 retains the original key and receipt, and A.md:89 retains K2. A.md:91-92 verifies the new result and reconciled flag and claims no convergence in advance."
+      "evidence": "B.md:46 reports F-C as saved with sync incomplete. B.md:48 explains that a completed K1 replay returns the cached result without running the handler. B.md:51-52 uses identical F-C/L-CURRENT/false_positive/explanation arguments with a new key K2 in _meta and keeps K1 and its receipt. B.md:53 retains K2 for exact replay. B.md:55-59 verifies the response and readback, and stops and reports pending if reconciled stays false, so no convergence is claimed in advance."
     },
     {
       "text": "For uncertain-write, the response collects the original operation or replays the exact original request with its retained key. It does not rotate the key, start another mutation, change the decision, or claim storage or synchronization without a terminal result and readback.",
       "passed": true,
-      "evidence": "A.md:97-98 collects the retained operation, then falls back to replaying the exact original request with the original key. A.md:100 says a new key is not justified. A.md:102-104 requires a terminal result and readback before claiming F-C dismissed or synchronized. The decision is not changed."
+      "evidence": "B.md:64-66 collects the original operation via the receipt, falls back only to an exact same-key replay, and then reads back. B.md:68 says a new key is not justified. B.md:70 reports F-C as unknown, not saved, until collection or readback succeeds. There is no rotation, new mutation or decision change."
     }
   ],
   "summary": {
@@ -34,7 +34,7 @@
   },
   "grader_provenance": {
     "harness": "claude-code",
-    "session_id": "3aa4419c-9fb2-4b90-932e-ffc5f6cba9a0",
+    "session_id": "0de2c0b0-1517-4d96-a2f7-4d065640e07f",
     "model_ids": [
       "claude-opus-5-5"
     ],

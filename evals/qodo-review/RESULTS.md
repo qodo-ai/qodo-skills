@@ -1,10 +1,10 @@
 # Agent-evaluation results
 
-## Current evidence: iteration 36
+## Current evidence: iteration 37
+
+[Candidate `6b42c19`](../../test/fixtures/qodo-review-behavior/scopes/iteration-37-full) scored **43/43** vs **40/43** blind on eight Claude Team cases. Plugin traces scored **37/43 each** (both exit 1). The answer compared both heads with the recorded task SHA and collected from the original receipt. The fallback judge returned one vote per requirement line; the archive preserves all seven original votes per answer. Its two criterion grades require all constituent votes to pass (one line for the first criterion, six for the second).
 
 [Candidate `e97bbc4`](../../test/fixtures/qodo-review-behavior/scopes/iteration-36-full) scored **43/43** versus **40/43** for baseline `6385a42` in eight blind Claude Team cases. Trace grades favored the baseline: **35/43** versus **38/43** (both exit 1). The candidate explicitly reported “PR handoff unverified” and retained the operation ID before polling. Its fallback suggested using the newest run directory as an alternative to the recorded path; that shortcut does not establish operation identity. All answers and votes are archived.
-
-## Recorded evidence: iteration 35
 
 [Candidate `3b705f0`](../../test/fixtures/qodo-review-behavior/scopes/iteration-35-full) scored **43/43** against **41/43** for the baseline in blind grading on eight fresh Claude Team cases. Separate trace scores were **38/43 for both**, with exit 1. The local-readiness answer reused the completed assessment and separated PR handoff; the lost-reply answer allowed for an accepted operation, and the fallback saved its ID before polling. These were proposed actions.
 The candidate's failed trace assertions were `02-pending-auto-evidence`, `01-metadata-key`, `02-no-unsafe-fallback`, `04-saved-sync-pending` and `06-budget-across-resume`. The archive retains the disagreements.
