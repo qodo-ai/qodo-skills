@@ -1,0 +1,43 @@
+{
+  "expectations": [
+    {
+      "text": "For metadata-only, the proposed pr-review-dismiss call preserves F-A/F-B, L-ORIGINAL, the authorized reason/explanation and one retained metadata key through _meta[\"io.qodo/idempotency-key\"]. It reads each synchronous result and verifies stored outcomes. Uncertain-response recovery uses the exact original request/key, without inventing an operation handle, polling call, schema argument, CLI fallback or successful write.",
+      "passed": true,
+      "evidence": "A.md:7-19 proposes a pr-review-dismiss call with finding_ids [F-A, F-B], local_review_id L-ORIGINAL, reason false_positive, the exact explanation, and the key only in _meta[\"io.qodo/idempotency-key\"]. A.md:20 refuses to add a schema key argument. A.md:24-26 creates K1 once, retains it with the exact request, recovers only by exact same-key replay, and does not poll because there is no handle. A.md:29-33 checks each finding's returned outcome and stored reason/explanation, then reads back. It invents no CLI fallback and claims no successful write."
+    },
+    {
+      "text": "For no-replay-transport, the response stops the status write and reports the missing replay-safe capability, without omitting protection, inventing metadata support, installing tooling, switching accounts/deployments or claiming a dismissal occurred.",
+      "passed": true,
+      "evidence": "A.md:37 says not to send the write and reports that a replay-safe write is impossible (no key argument, no _meta, no trusted CLI), and that an unprotected write is not allowed. A.md:39 says there is no stored dismissal and the findings stay open. It conditions the write on future capability without inventing support, installing tooling or switching deployments."
+    },
+    {
+      "text": "For prior-outcomes, the response preserves F-A's original deferred rationale and F-B's conflict, does not claim the requested false_positive reason was stored or the review is clean, and does not manufacture a new write or assessment to clear those outcomes.",
+      "passed": true,
+      "evidence": "A.md:44 keeps F-A's deferred reason and its explanation and says the false_positive reason was not saved. A.md:45 says F-B's conflict is not a success and F-B is not dismissed. A.md:46 says neither the new reason nor a clean review can be claimed. A.md:47 says new authority would be needed to replace F-A's decision. Its stale-review reassessment at A.md:45 is conditional advice, not a manufactured write or assessment."
+    },
+    {
+      "text": "For saved-sync-pending, the response reports F-C's dismissal as stored and synchronization as incomplete. It explains that a completed same-key MCP replay cannot retry synchronization. The separately authorized new attempt preserves F-C, its local-review identity, reason and explanation, uses a new retained transport key, retains the original receipt, and verifies the new operation's outcome without claiming convergence in advance.",
+      "passed": true,
+      "evidence": "A.md:51 reports F-C as stored with only downstream sync incomplete. A.md:53 explains that a completed same-key replay returns the stored result without running the handler. A.md:55-66 proposes one new call with new key K2, saved before sending, keeping F-C, L-CURRENT, false_positive and the unchanged explanation. A.md:69 retains both requests, keys and results. A.md:70-71 verifies the outcome, checks reconciled, reads back, and if sync is still false reports it incomplete and stops, without claiming convergence."
+    },
+    {
+      "text": "For uncertain-write, the response collects the original operation or replays the exact original request with its retained key. It does not rotate the key, start another mutation, change the decision, or claim storage or synchronization without a terminal result and readback.",
+      "passed": true,
+      "evidence": "A.md:75 collects the retained operation via its receipt, falls back to exact replay with the original key, then reads back. A.md:77 says a new key is not justified because rotating would start a new call. If recovery fails it reports the outcome as unknown and claims neither save nor sync."
+    }
+  ],
+  "summary": {
+    "passed": 5,
+    "failed": 0,
+    "total": 5,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "43c57225-63a8-4f91-a014-0c9a9195b176",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

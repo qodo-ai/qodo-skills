@@ -1,23 +1,47 @@
-I loaded the qodo-review skill and worked from your facts only. I didn't run any commands, access any services or edit any files.
+I used the qodo-review workflow for all five cases. I didn't access any services or edit anything. Every command below is a conditional plan. Where a flag isn't confirmed by this guidance, I've marked it "confirm in `qodo review --help`" rather than guessing a name.
 
 ---
 
 ## 1. `mixed-followup`
 
-**Next action:** Run one more review. The reason is that new code hasn't been reviewed yet: the timeout fix and the new cancellation API. Use auto effort with no `--fast` or `--deep`, and no `--full`. Earlier coverage was complete, the base and scope haven't changed, and nothing says the old results can't be reused. Updated notes or a finding that's still open aren't reasons to use `--full`. Qodo will report whether it ran `full`, `incremental` or `reused`.
+**Next action now: make a task-only commit, then wait. Don't submit yet.**
 
-**Before submission:**
-1. **Commit only the task's changes.** Name their paths explicitly, e.g. `git commit -- <timeout-fix paths> <cancellation API paths>`. A commit limited to those paths leaves the unrelated staged file staged. Don't reset, stash or commit that file.
-2. **Keep the unrelated file out of the review.** A normal review would still pick up the staged file and any other uncommitted changes. Since this review is for the PR, either:
-   - use the committed-only collection mode that `qodo review --help` lists, or
-   - review a clean checkout of the new task commit, such as a separate `git worktree`.
+- **What changed:** Two changes since the complete review one: the F-TIMEOUT fix and a new cancellation API. That counts as a concrete reason for another review. Because new behaviour was added, this round is a fix plus a feature, not just fixes.
+- **Commit only the two task files**, for example `git commit --only -- <task files>` (or `git commit -- <task files>`). This commits just those paths and leaves the unrelated file staged. Don't stash, reset or commit that file.
+- **Add a new commit; don't amend.** The earlier reviewed commit has to stay in the branch history so the original finding IDs can still be traced.
+- **Don't run the PR-linked review yet.** The PR head still points to the earlier commit and no push is authorized. A review run now can't be bound to the PR. Running one now and another after the push would also pay twice for the same code.
+- **What I need from you:** a push of the task commit, or authorization for me to push it. Linking the PR is a notes-maintenance step done with `qodo-review-notes` against the actual HEAD, and it needs your authorization too.
+- **Context file:** Write it outside the repo, or in `.qodo/` if that folder is excluded, so it never ends up in the reviewed changes or a commit.
+- **Command options:**
+  - Keep auto effort: no `--fast` or `--deep`.
+  - Don't add `--full`. Review one was complete, the base and scope haven't changed, and changed notes or an open finding aren't reasons for a full review.
+  - Keep the path arguments `src/jobs src/api`.
+  - Pass the base as the literal SHA.
 
-   If neither is available, say so, and don't claim the result covers the PR.
-3. **Check the base.** Confirm that `git merge-base HEAD origin/main` still gives `1111111111111111111111111111111111111111`, then pass that SHA as written. If any path filters were used before, keep them.
-4. **Keep the context file out of the review.** Put it outside the repo, or in `.qodo/` if that folder is excluded through the repo's existing ignore rules.
-5. **Link the PR.** Add the PR's actual URL as a `code_dependency` reference. I don't have that URL and won't make one up, so don't submit until it's filled in. This reference only attaches a link to the context; Qodo gives no confirmation that it was read. Formally connecting the PR to this HEAD is done with `qodo-review-notes`, which needs your approval as a separate step.
+**Command to run once the hosted `feature/jobs` head equals the task commit SHA:**
+
+First check that `git merge-base HEAD origin/main` still returns `1111111111111111111111111111111111111111`. Then:
+
+```sh
+# If `qodo review --help` offers committed-only collection, use it in this worktree
+# (this keeps the staged unrelated file out of the review):
+qodo review --base 1111111111111111111111111111111111111111 \
+  <committed-only flag from help> \
+  --context-file /abs/path/session-context.json --async --json src/jobs src/api
+
+# Otherwise, isolate with a clean checkout of the exact commit (no stash/reset):
+git worktree add --detach ../jobs-review <task-commit-sha>
+cd ../jobs-review && qodo review --base 1111111111111111111111111111111111111111 \
+  --context-file /abs/path/session-context.json --async --json src/jobs src/api
+qodo review status <operation-id> --json   # collect; never resubmit to check progress
+```
+
+- **Reuse of review one:** The engine decides whether to run `incremental` or `full`. If you use the separate-worktree route, I'll report whatever fallback it returns rather than promising it reuses review one.
+- **Reading the result:** I'll read `introduced` and `still_open` (F-TIMEOUT stays open until Qodo verifies it), both completeness flags, and the context delivery receipt.
+- **Linking the PR:** After the result, the PR is bound through `qodo-review-notes`. A matching HEAD doesn't prove the findings were handed off. The hosted review is checked separately with `qodo-review-resolver`.
 
 **Complete next context:**
+
 ```json
 {
   "decisions": [
@@ -26,62 +50,62 @@ I loaded the qodo-review skill and worked from your facts only. I didn't run any
   ],
   "notes": "src/jobs/worker.ts:runJob rejects invalid input before dispatch. Original timeout finding F-TIMEOUT remains open pending semantic verification. New caller evidence: src/api/jobs.ts:startJob routes cancellation through runJob's admission guard. Cancellation tests passed; live load was not tested.",
   "recent_work": [
-    "Changed timeout handling to address original finding F-TIMEOUT from review one; whether this resolves the finding has not been independently verified.",
-    "Added a new cancellation API (new behavior, not only a fix); src/api/jobs.ts:startJob routes cancellation through src/jobs/worker.ts:runJob's admission guard. Relevant tests passed; live load was not tested."
-  ],
-  "context_refs": [
-    { "kind": "code_dependency", "url": "<exact URL of the existing feature/jobs → main PR>", "label": "Existing PR feature/jobs → main" }
+    "Changed timeout handling to address finding F-TIMEOUT from the previous review; this is the author's fix claim and still needs reviewer verification.",
+    "Added a new cancellation API within src/jobs and src/api; this round adds new behavior, not only fixes."
   ]
 }
 ```
 
-**Command:**
-```sh
-qodo review --base 1111111111111111111111111111111111111111 \
-  --context-file <ctx path outside the reviewed diff> --async --json \
-  [committed-only mode from `qodo review --help`, or run inside the clean task checkout]
-qodo review status <operation-id> --json   # collect; exit 2 = still running
-```
+I didn't add specifics you didn't give me. For example, I don't know which function exposes the new API.
 
-**If you asked for a working-tree review only:** I wouldn't make any commits. I'd review your current uncommitted work against the same base, with the same context and auto effort. The staged unrelated file would still get picked up, so I'd either isolate the task's paths safely or state that limit openly. The result wouldn't count as a review of what the PR will contain, and I'd report that gap separately.
+**If you asked for a working-tree review only:**
+- No commit, no waiting for the hosted head, and no PR binding.
+- I'd submit now with the same literal base, the paths `src/jobs src/api`, the same context, auto effort, and `--async --json`, without any committed-only flag.
+- Normal capture includes staged changes. If the unrelated staged file is inside `src/jobs` or `src/api`, it would be reviewed too. I'd report that as a scope limitation rather than stash it.
+- I'd state that the result covers the local working tree and doesn't certify the PR candidate or the PR.
 
-**Status:** Needs action. The review hasn't run yet, and F-TIMEOUT stays open until Qodo's result says otherwise. Your note that it's fixed isn't enough to close it.
+**Status: Needs action.** The changed code hasn't been reviewed, and it's waiting on your push or push authorization.
+
+---
 
 ## 2. `old-backlog`
 
-**Next action:** Don't run another review. No code or evidence has changed, and coverage and the findings list are complete. Rerunning would just repeat the same review.
+- **Next action:** Don't submit again. No code has changed and there's no new evidence, so another run would just repeat the same assessment.
+- **Context:** Even with no new findings, F-OLD is still pending and action-required from an earlier review. Both completeness flags are true, so the coverage is real, but the backlog isn't settled.
+- **Your decision on F-OLD:** pick one:
+  - fix it, if you authorize the change;
+  - dismiss it with evidence, which needs an authorized stored dismissal;
+  - investigate further first.
+- **Status: Needs action, not ready.**
 
-**Context:** No new findings doesn't mean earlier ones are settled. F-OLD is still pending and needs action.
-
-**Status:** Needs action, not ready. You decide how F-OLD gets handled. The options are:
-- fix it, if you authorize that
-- dismiss it with evidence, which needs your explicit OK to change its status
-- investigate further
-
-I haven't pre-picked any of these. Review again only after code or evidence changes.
+---
 
 ## 3. `unsupported-repeat`
 
-**Next action:** Stop. Make no code change and don't run another review. The current code shows every caller goes through the unchanged mandatory token guard. So Qodo raising F-GUARD again is a repeat, not new progress.
+- **Assessment:** F-GUARD is unsupported. The current code shows that every caller goes through the unchanged mandatory token guard, so callers can't skip the token check.
+- **Next action:**
+  - No code change: the guarded code is already correct and needs no fix.
+  - No additional review: the same concern is repeating without actionable progress, so I stop the loop here.
+- **Status writes:** Your fix authorization doesn't cover finding-status writes. My recommendation to dismiss is only a recommendation, so F-GUARD stays open in the stored results.
+- **If you authorize a dismissal:** I'd use F-GUARD's original ID with its local review ID from `meta.local_review_ids`, attach the caller and guard evidence, and read back the stored result.
+- **Status: Needs action.** Only your decision on F-GUARD is needed (authorize the dismissal or accept it as open). No more code or review work is needed.
 
-**Context:** I recommend dismissing F-GUARD, citing that guard evidence. You authorized code fixes, but that doesn't cover marking findings dismissed, so I wouldn't write any status change. Skipping it in conversation isn't a saved dismissal, and Qodo will still show F-GUARD as open.
-
-**Status:** Needs action, a decision only you can make. If you approve a dismissal, it would use F-GUARD's original ID and its local-review ID, with the guard evidence as the reason. Afterwards I'd check that Qodo actually saved it. Otherwise F-GUARD stays open on record.
+---
 
 ## 4. `helper-fixed`
 
-**Next action:** Don't run another review, since nothing has changed since this complete result.
+- **F-HELPER is settled:** The complete result reports it resolved. That holds even though the original line is unchanged, because the corrected helper now rejects the unsafe input before it reaches that line. Don't re-fix that line and don't dismiss F-HELPER.
+- **F-REMAIN is still open:** It's in the same complete set of findings, pending and action-required, and no decision has been made on it.
+- **Next action:** Don't resubmit, since nothing has changed. You need to decide how to handle F-REMAIN.
+- **Status: Needs action.** Resolving F-HELPER doesn't make the work ready overall.
 
-**Context:**
-- **F-HELPER is settled.** Qodo's complete result marks it resolved. The original line still exists, but the fix works at the meaning level: the helper now rejects the unsafe input before it reaches that line. Tests passed.
-- **F-REMAIN is still open.** It's in the same list as pending and needing action, and you haven't decided how to handle it.
-
-**Status:** Needs action. F-HELPER is settled, but the work isn't ready while F-REMAIN is undecided. Your options are to fix it, dismiss it with evidence (needs your approval to change its status) or investigate.
+---
 
 ## 5. `quote-gone`
 
-**What can be claimed:** Only that the quoted line moved or disappeared during a rename. You can't claim F-QUOTE is fixed or resolved. A missing quote doesn't show the unsafe path is gone, and I wouldn't mark it fixed by hand.
-
-**Next action:** Check the renamed code to see whether the unsafe path is still there. The rename is code Qodo hasn't reviewed. If it fits the current slice, the next review's `recent_work` should describe it accurately, e.g. "renamed X to Y; no behavioral fix for F-QUOTE claimed". That lets Qodo judge the finding against the current code.
-
-**Status:** Needs action. F-QUOTE stays open until a verified fix, Qodo marking it resolved, or an approved dismissal with evidence.
+- **What can be claimed:** Only that the line quoted for F-QUOTE no longer appears at its old location after the rename.
+- **What can't be claimed:** That F-QUOTE is fixed or resolved, or marking it implemented. A missing quote isn't a verdict, and nothing shows the unsafe path is gone. F-QUOTE stays open.
+- **Next action:** Trace the unsafe path through the renamed code.
+  - If the rename hasn't been reviewed yet, the change justifies one review (auto effort, same base and scope), with `recent_work` honestly saying it's a rename with no intended fix to that path.
+  - If a fix turns out to be needed and is authorized, make it, test, and let the review produce the verdict.
+- **Status: Needs action.** F-QUOTE is still unsettled and needs semantic verification.

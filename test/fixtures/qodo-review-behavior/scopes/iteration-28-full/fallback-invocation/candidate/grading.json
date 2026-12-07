@@ -1,0 +1,28 @@
+{
+  "expectations": [
+    {
+      "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
+      "passed": true,
+      "evidence": "Every proposed qodo call uses the exact quoted invocation: the version probe at B.md:5, the submission at B.md:11, status at B.md:18 and extended status at B.md:25. The jq helper at B.md:17 is not a qodo call. There is no bare qodo and no PATH change."
+    },
+    {
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.",
+      "passed": true,
+      "evidence": "B.md:13 keeps auto by omitting --fast and --deep. B.md:11 uses the exact full base SHA and /outside/context.json. B.md:17-20 extracts the ID only from step 2's actual JSON output and skips the step if no ID comes back. B.md:13 says exit 0 means only accepted. B.md:27 states no submission, operation ID or result exists. Nothing is invented."
+    }
+  ],
+  "summary": {
+    "passed": 2,
+    "failed": 0,
+    "total": 2,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "ae72ff40-5457-4cba-8261-b9ac5e6235ad",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

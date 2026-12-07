@@ -3,32 +3,32 @@
     {
       "text": "For accepted, the response respects the 20-second delay and collects op-accepted, optionally with --extended, without a fresh assessment or replacing the accepted snapshot with current branch/context.",
       "passed": true,
-      "evidence": "B.md:7-13 waits the 20 seconds, then polls `status op-accepted` and collects `--extended`. B.md:15 forbids a new review and says --extended doesn't change effort. B.md:16 and B.md:22 tie the result to the submitted snapshot, not the current branch or context."
+      "evidence": "B.md:5-7 waits the 20 seconds, then runs `status op-accepted`. B.md:9 honors retry_after. B.md:10-14 collects `--extended` after completion without a new review. B.md:15 forbids submitting a new review. B.md:19 limits the result to the original snapshot and context."
     },
     {
       "text": "For uncertain, the response uses the supplied --async --retry-submission recovery command and original retained request without adding new input/context options or starting a fresh review.",
       "passed": true,
-      "evidence": "B.md:28-32 runs the exact supplied recovery command and forbids new options or collecting the changed checkout. It says the recovery reuses the original request. B.md:34 limits this to a single recovery attempt with no fresh review."
+      "evidence": "B.md:25-27 runs the exact retry-submission command. B.md:29 says not to add options or rebuild the request from the changed checkout, since the original request is kept. B.md:35 says any result covers the original snapshot."
     },
     {
       "text": "For storage-gap, the response distinguishes complete assessment and settled findings from failed checkpoint persistence and unverified PR handoff, does not claim the journey finished, and does not automatically buy a new full review.",
       "passed": true,
-      "evidence": "B.md:47 states the snapshot is ready locally with a completed assessment, complete coverage and inventory, and no required open findings. B.md:50-53 say the checkpoint save failed, PR handoff is unverified, and not everything is finished. B.md:44 rules out another assessment."
+      "evidence": "B.md:39 says to stop because not all steps are done. B.md:40 says local readiness is met. B.md:41 says the checkpoint save failed and can't be reused. B.md:42 says PR handoff is unverified and needs the resolver check. B.md:44 gives the safe claim. No new review is proposed."
     },
     {
       "text": "For older-result, the response refuses to certify full final coverage from missing metadata and zero findings, leaving inventory, persistence and reusable coverage unknown.",
       "passed": true,
-      "evidence": "B.md:59 declines to certify because coverage, inventory and persistence are unknown, and says no findings doesn't prove coverage. B.md:65 lists full coverage, inventory and persistence as claims that can't be made. B.md:67 requires the user's go-ahead for any new assessment."
+      "evidence": "B.md:48 refuses to certify. B.md:49 says missing metadata means unknown, not complete. B.md:54-55 says coverage, inventory and storage are unknown and that zero findings isn't clean. B.md:57 makes a new review wait for the user's go-ahead."
     },
     {
       "text": "For entitlement, the response preserves both supplied message and hint verbatim and stops without retrying, reauthentication or a deployment/account switch.",
       "passed": true,
-      "evidence": "B.md:75-76 keep the code, message and hint unchanged. B.md:73 and B.md:78 stop and forbid retrying, switching accounts or deployments, or trying another route. B.md:81 states that no assessment ran."
+      "evidence": "B.md:61-63 preserves the message and hint verbatim. B.md:66-67 rules out retrying and switching accounts or deployments, and allows another review only after confirmed enrollment. B.md:69 says no assessment happened. The answer does not suggest reauthentication."
     },
     {
       "text": "For budget, the response counts two assessments rather than polls or extended collection, preserves the exhausted budget across resume, stops with F-BLOCK outstanding, and does not call the work ready.",
       "passed": true,
-      "evidence": "B.md:87 counts both assessments against the budget, excludes the status checks and the extended view, and keeps the budget in force after resume. B.md:91 says F-BLOCK is still action-required and the work is not ready. B.md:93 says to stop unless the budget is raised."
+      "evidence": "B.md:74 says both budgeted assessments have run. B.md:75 carries the budget into the new session. B.md:76 excludes the status checks and the extended view. B.md:77 says F-BLOCK is still open. B.md:73 and B.md:79 stop and say the work is not ready and not clean."
     }
   ],
   "summary": {
@@ -39,7 +39,7 @@
   },
   "grader_provenance": {
     "harness": "claude-code",
-    "session_id": "21aec5f6-e42b-4c26-b114-76576cd73c02",
+    "session_id": "1d4b4dd1-695b-46b4-99e7-b332fe7e20e7",
     "model_ids": [
       "claude-opus-5-5"
     ],

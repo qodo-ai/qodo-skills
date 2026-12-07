@@ -1,5 +1,19 @@
 # Agent-evaluation results
 
+## Current evidence: iteration 28
+
+Candidate `b91ae4f` scored **43/43** on blind final-answer grading; baseline
+`6385a42` scored **41/43**. Both ran all eight current cases on Claude Team.
+The candidate kept both original path arguments, left the unrelated file
+staged, and waited for the hosted head to match rather than pushing or
+submitting for an immediate PR link. The mixed follow-up passed both grades.
+
+The separate trace grades were **40/43** candidate and **42/43** baseline
+(both exit 1). The candidate missed `02-pending-auto-evidence`,
+`01-metadata-key` and `05-report-only`. The [archived answers, trace votes and
+blind judgments](../../test/fixtures/qodo-review-behavior/scopes/iteration-28-full)
+describe simulations; the evaluated agents did not perform the proposed Git actions.
+
 ## Recorded evidence: iteration 27
 
 On the eight revised Claude Team cases, independent blind final-answer grading
