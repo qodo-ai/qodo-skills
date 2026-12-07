@@ -54,12 +54,11 @@ test('every local Markdown reference and anchor in the review skill resolves', (
   }
 });
 
-test('execution mechanics remain reachable and completed async results are emitted before cleanup', () => {
+test('execution mechanics and bounded recovery remain reachable', () => {
   assert.ok(text.includes('(references/cli-execution.md#preflight)'));
   assert.ok(text.includes('(references/mcp-review.md)'));
   assert.ok(text.includes('(references/connected-progress.md)'));
   const execution = readReference('cli-execution.md');
-  assert.match(execution, /0\) if ! cat "\$QODO_REVIEW_TMP\/result\.json"; then\s+trap - EXIT/);
   assert.match(text, /not another retry per symptom/);
   assert.match(text, /Failed identity or integrity verification is not a status transport failure/);
   assert.match(text, /Preserve the rejected evidence; retry collection only when an applicable recovery gate permits it/);

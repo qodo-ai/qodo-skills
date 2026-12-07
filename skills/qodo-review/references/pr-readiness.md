@@ -20,6 +20,10 @@ clone of that repository on that branch can submit without touching the dirty
 checkout. For a working-tree review, use supported pathspec exclusions to omit
 unrelated paths and verify the selected diff and eligible untracked files first.
 If required changes and excluded changes cannot be separated, stop.
+Inspect the entire selected base-to-head patch as well as the latest commit:
+`git diff --no-ext-diff --no-textconv --ignore-submodules=none "$base_sha" HEAD --`
+with the exact submission path arguments after `--`. An earlier commit can add
+unrelated work to the review even if the final commit contains only task edits.
 
 For an immediate PR link, read the existing PR again after any wait for a push. Require it to be open.
 Both the submitting HEAD and the live PR head must equal the recorded task SHA.
@@ -32,9 +36,10 @@ Compare all of these **before submission**:
 | `git rev-parse HEAD` | Hosted head SHA |
 | The selected target branch | Target branch |
 
-Refresh the verified target ref and compare `git merge-base HEAD <target-ref>`
+Pass verified refs and URLs as separate arguments, never as shell source.
+Refresh the verified target ref and compare `git merge-base HEAD "$target_ref"`
 with the intended base. On GitHub, the PR URL identifies the target repository;
-`gh pr view <PR-URL> --json state,headRepositoryOwner,headRepository,headRefName,headRefOid,baseRefName,isCrossRepository`
+`gh pr view "$pr_url" --json state,headRepositoryOwner,headRepository,headRefName,headRefOid,baseRefName,isCrossRepository`
 supplies the other hosted values. Do not substitute local branch names for that read.
 A fork PR has different source and target repositories. Immediate binding
 requires the same repository; stop if that link is required. A target branch

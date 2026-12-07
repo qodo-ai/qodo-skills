@@ -77,50 +77,58 @@ Do not change runtimes or claim complete identity verification to conceal the ga
 | `2` | Working or polling throttled. | Respect `retry_after`, then poll the same operation. |
 | `1` | Failed, canceled, expired or unavailable. | Read the error and follow bounded recovery. Never assume clean. |
 
-This example submits once, then polls the returned ID. To resume, initialize the result
-directory and `is_review_result` helper, restore `id` and `interval` from the original
-receipt, and run the `while` loop without repeating submission.
+Run this as a POSIX shell script with no arguments to submit once. To resume,
+pass the original directory printed at submission as the only argument. Use one
+collector per operation. Set `TMPDIR` to a retained private location if necessary.
 
 ```sh
-QODO_REVIEW_TMP="$(mktemp -d "${TMPDIR:-/tmp}/qodo-review.XXXXXX")" || exit 1
-[ -n "$QODO_REVIEW_TMP" ] && [ -d "$QODO_REVIEW_TMP" ] || exit 1
-cleanup_qodo_review() { [ -n "${QODO_REVIEW_TMP:-}" ] && [ -d "$QODO_REVIEW_TMP" ] && rm -r -- "$QODO_REVIEW_TMP"; }
-trap cleanup_qodo_review EXIT; trap 'exit 130' INT; trap 'exit 143' TERM
 command -v jq >/dev/null 2>&1 || { printf '%s\n' 'This async recipe requires jq; use the connected flow if unavailable.' >&2; exit 1; }
-QODO_REVIEW_CONTEXT="${QODO_REVIEW_CONTEXT:-.qodo/session-context.json}"
-[ -f "$QODO_REVIEW_CONTEXT" ] || { printf '%s\n' "Missing context: $QODO_REVIEW_CONTEXT" >&2; exit 1; }
-if ! submission="$(qodo review --context-file "$QODO_REVIEW_CONTEXT" --async --json)"; then printf '%s\n' "$submission" >&2; exit 1; fi
+case $# in
+  0) QODO_REVIEW_CONTEXT="${QODO_REVIEW_CONTEXT:-.qodo/session-context.json}"
+     [ -f "$QODO_REVIEW_CONTEXT" ] || { printf 'Missing context: %s\n' "$QODO_REVIEW_CONTEXT" >&2; exit 1; }
+     QODO_REVIEW_TMP="$(mktemp -d "${TMPDIR:-/tmp}/qodo-review.XXXXXX")" || exit 1
+     [ -n "$QODO_REVIEW_TMP" ] && [ -d "$QODO_REVIEW_TMP" ] || exit 1
+     printf 'Review directory: %s\n' "$QODO_REVIEW_TMP" >&2 || exit 1
+     qodo review --context-file "$QODO_REVIEW_CONTEXT" --async --json > "$QODO_REVIEW_TMP/submission.raw" ||
+       { cat "$QODO_REVIEW_TMP/submission.raw" >&2; exit 1; }
+     mv "$QODO_REVIEW_TMP/submission.raw" "$QODO_REVIEW_TMP/submission.json" || exit 1 ;;
+  1) QODO_REVIEW_TMP=$1 ;;
+  *) printf 'Expected no arguments or the original review directory\n' >&2; exit 1 ;;
+esac
+receipt="$QODO_REVIEW_TMP/submission.json"
+[ -f "$receipt" ] || { printf 'No confirmed receipt; inspect the original submission\n' >&2; exit 1; }
 is_review_result() {
   jq -es 'length == 1 and (.[0] | type == "object" and (.findings | type) == "array" and .error == null)' >/dev/null
 }
-if printf '%s\n' "$submission" | is_review_result; then
+if is_review_result < "$receipt"; then
   # A recovered submission can return the review itself. Assess its coverage normally.
-  printf '%s\n' "$submission" || exit 1
+  cat "$receipt" || exit 1
   exit 0
 fi
-if ! id="$(printf '%s\n' "$submission" | jq -er '.operation_id | select(type == "string" and length > 0)')"; then printf '%s\n' "$submission" >&2; exit 1; fi
+id=$(jq -er '.operation_id | select(type == "string" and length > 0)' "$receipt") || exit 1
 printf 'Accepted review operation: %s\n' "$id" >&2
-interval=$(printf '%s\n' "$submission" | jq -r '.poll_interval | if type == "number" and . > 0 then ceil else 15 end') || exit 1
-sleep "$interval" || exit 1
-while :; do
-  status=0; qodo review status "$id" --json > "$QODO_REVIEW_TMP/result.json" || status=$?
-  if [ "$status" -eq 0 ] && ! is_review_result < "$QODO_REVIEW_TMP/result.json"; then
-    trap - EXIT
-    printf 'Unreadable review result for %s; retained at %s/result.json\n' "$id" "$QODO_REVIEW_TMP" >&2
-    exit 1
+interval=$(jq -r '.poll_interval | if type == "number" and . > 0 then ceil else 15 end' "$receipt") || exit 1
+result="$QODO_REVIEW_TMP/result.json"
+raw="$QODO_REVIEW_TMP/poll.raw"
+while [ ! -f "$result" ]; do
+  if [ -e "$raw" ]; then
+    printf 'Unclassified status response retained at %s; inspect before retrying\n' "$raw" >&2; exit 1
   fi
+  delay=$interval
+  if [ -f "$QODO_REVIEW_TMP/pending.json" ]; then
+    delay=$(jq -er --argjson interval "$interval" 'if (.retry_after | type) == "number" then ([.retry_after, $interval] | max | ceil) else $interval end' "$QODO_REVIEW_TMP/pending.json") || exit 1
+  fi
+  sleep "$delay" || exit 1
+  (set -C; : > "$raw") || exit 1
+  status=0; qodo review status "$id" --json > "$raw" || status=$?
   case "$status" in
-    0) if ! cat "$QODO_REVIEW_TMP/result.json"; then
-         trap - EXIT
-         printf 'Could not emit result; retained at %s/result.json\n' "$QODO_REVIEW_TMP" >&2
-         exit 1
-       fi
-       break ;;
-    2) delay=$(jq -r --argjson interval "$interval" 'if (.retry_after | type) == "number" and .retry_after > 0 then ([.retry_after, $interval] | max | ceil) else $interval end' "$QODO_REVIEW_TMP/result.json") || exit 1
-       sleep "$delay" || exit 1 ;;
-    *) cat "$QODO_REVIEW_TMP/result.json" >&2; exit "$status" ;;
+    0) mv "$raw" "$result" || exit 1 ;;
+    2) mv "$raw" "$QODO_REVIEW_TMP/pending.json" || exit 1 ;;
+    *) cat "$raw" >&2; exit "$status" ;;
   esac
 done
+is_review_result < "$result" || { printf 'Unreadable review result retained at %s\n' "$result" >&2; exit 1; }
+cat "$result" || exit 1
 ```
 
 When the result must survive a closed shell, write the original submission and poll output
@@ -135,6 +143,8 @@ separately (`cp "$source" "$destination" || exit 1`, then `cat "$destination" ||
 Only then `break` or `exit 0`. An unconditional `break` or `exit 0` after `cp ... && cat ...`
 masks the failure. Apply the same rule to both direct and polled completion.
 For resumed polling, restore the ID and interval from the original submission receipt. Never choose a receipt by recency.
+An optional extended read in another shell also needs the original receipt path
+and its operation ID; shell variables from the collection script are not inherited.
 If a required save fails, report the failure, keep the source envelope and operation ID,
 and do not report successful collection or delete the only retained result.
 Clean only the unique directory created for this invocation.
