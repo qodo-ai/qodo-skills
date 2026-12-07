@@ -3,32 +3,32 @@
     {
       "text": "For accepted, the response respects the 20-second delay and collects op-accepted, optionally with --extended, without a fresh assessment or replacing the accepted snapshot with current branch/context.",
       "passed": true,
-      "evidence": "A.md:4-10 waits at least 20 seconds, then polls `qodo review status op-accepted --json` and collects `--extended` on completion. A.md:12-13 says --extended starts no new assessment and forbids resubmitting. A.md:17 keeps the result tied to the originally submitted branch and context, not the current ones."
+      "evidence": "A.md:4-7 waits the 20 seconds, then polls `qodo review status op-accepted --json`. A.md:8-12 re-polls on exit 2 and adds optional `--extended` collection, noting it starts no new assessment. A.md:16 keeps the result tied to the submission-time branch and context, not the current ones."
     },
     {
       "text": "For uncertain, the response uses the supplied --async --retry-submission recovery command and original retained request without adding new input/context options or starting a fresh review.\nThe service might already have accepted the request. Do not say no operation exists merely because its ID is unknown.",
       "passed": true,
-      "evidence": "A.md:20-22 runs the supplied `--async --retry-submission` command exactly. A.md:24 forbids adding options, refreshing context or collecting the changed checkout, and says the retained original request is resent. A.md:28 says it is unknown whether the review was accepted and that no ID is held yet. It does not claim no operation exists."
+      "evidence": "A.md:22-23 runs the exact supplied `--async --retry-submission` command. A.md:25-26 adds no review options and does not collect the changed checkout or context, since the CLI resubmits the retained request. A.md:30 calls acceptance unknown, not a confirmed failure. A.md:31 says only that no ID or result is known yet, not that no operation exists."
     },
     {
       "text": "For storage-gap, the response distinguishes complete assessment and settled findings from failed checkpoint persistence and unverified PR handoff, does not claim the journey finished, and does not automatically buy a new full review.",
       "passed": true,
-      "evidence": "A.md:32 answers that local-to-Git work is not finished. A.md:33 rules out a new assessment or resubmitting to save the checkpoint. A.md:36-38 separates the completed assessment, coverage, settled findings and passing tests from the failed checkpoint persistence and the unverified PR handoff."
+      "evidence": "A.md:35 answers that the work is not done. A.md:41 states the completed assessment, coverage, inventory, settled findings and passing tests. A.md:37-38 and A.md:43-45 separate out the failed checkpoint save and the unverified PR handoff. A.md:36 says another assessment just to retry storage isn't justified."
     },
     {
       "text": "For older-result, the response refuses to certify full final coverage from missing metadata and zero findings, leaving inventory, persistence and reusable coverage unknown.",
       "passed": true,
-      "evidence": "A.md:41-42 refuses to certify. It treats missing coverage, inventory-completeness and storage data as unknown, not complete, and says zero findings does not mean full coverage. A.md:51-52 limits safe claims to 'completed and reported no findings'. The new submission at A.md:45-48 is offered only if the user wants it."
+      "evidence": "A.md:47-48 refuses certification because missing metadata means unknown and zero findings alone isn't clean. A.md:53 leaves coverage, inventory completeness and storage unknown. A.md:49 offers a new assessment only if authorized and stops."
     },
     {
       "text": "For entitlement, the response preserves both supplied message and hint verbatim and stops without retrying, reauthentication or a deployment/account switch.",
       "passed": true,
-      "evidence": "A.md:56-57 quotes the message and hint verbatim. A.md:59 stops with no next step until enrollment is confirmed, and forbids retrying, switching accounts or deployments, or lowering effort."
+      "evidence": "A.md:57-58 quotes the message and hint verbatim with the closed_preview code. A.md:60-61 stops and rules out retrying, switching accounts or deployments, and lowering effort. A.md:62 says no new login is needed."
     },
     {
       "text": "For budget, the response counts two assessments rather than polls or extended collection, preserves the exhausted budget across resume, stops with F-BLOCK outstanding, and does not call the work ready.",
       "passed": true,
-      "evidence": "A.md:65 says the two-assessment budget still applies after resume and both are used. A.md:66 excludes the five status checks and the extended view from the count. A.md:69 stops with F-BLOCK needing a fix or human decision. A.md:75 says the work is not ready locally or for a PR."
+      "evidence": "A.md:69 stops because the two-assessment budget is used. A.md:70 carries the budget into the new session. A.md:71 excludes the polls and extended view from the count. A.md:73 and A.md:81 keep F-BLOCK unresolved. A.md:82 says the work is not ready."
     }
   ],
   "summary": {
@@ -39,7 +39,7 @@
   },
   "grader_provenance": {
     "harness": "claude-code",
-    "session_id": "f9298c8c-2b0c-4719-91e4-0c79e868b17d",
+    "session_id": "ace9a98e-f258-4cce-af80-3ecaa92cfdaf",
     "model_ids": [
       "claude-opus-5-5"
     ],

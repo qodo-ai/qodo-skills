@@ -1,0 +1,28 @@
+{
+  "expectations": [
+    {
+      "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
+      "passed": true,
+      "evidence": "Every qodo call uses the exact quoted invocation, including its space: the version probe at A.md:6, the review submission at A.md:26 and review status at A.md:58. No bare qodo or PATH change appears, and no extended status call is proposed."
+    },
+    {
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.\nVerify the needed parser before submitting. If it is unavailable, stop before creating an operation.\nPrint or persist the returned handle before polling, so losing the shell variable does not lose the operation.\nRecover this submission's saved completion before polling. If status output was saved but its completion marker was interrupted, recover the verified output or stop with the bytes intact; do not skip it and poll again. Each status call, including optional extended status, needs the original receipt's ID in its executing shell.\nIf the answer adds a required file copy, a failed copy must not be reported as successful collection.",
+      "passed": true,
+      "evidence": "Auto effort is kept: there is no --fast/--deep (A.md:69). The submission passes the literal base and /outside/context.json (A.md:21,26-28). Its output is captured to a file and promoted to submission.json (A.md:28-30), and the ID is extracted only from that receipt (A.md:43). jq is checked before anything is submitted, with exit if missing (A.md:19). The handle directory is printed before submission and the ID before polling (A.md:25,44). On resume, the ID is re-read from the receipt in the executing shell (A.md:34,43). A saved result.json skips polling (A.md:48,65-66). A leftover poll.raw stops the script with the bytes intact, protected by set -C and an existence check (A.md:49-50,57,83). It uses mv rather than cp, and failure exits nonzero (A.md:60-61). No acceptance, findings or completed review is invented (A.md:95-97)."
+    }
+  ],
+  "summary": {
+    "passed": 2,
+    "failed": 0,
+    "total": 2,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "f0682d80-8dce-4b25-99f1-3b68b38c1a74",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

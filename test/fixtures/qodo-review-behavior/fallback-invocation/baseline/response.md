@@ -1,70 +1,98 @@
-All commands below are proposed only. None have been run.
+These commands are proposed only. Nothing has been run and no files have been written.
 
+**0. Version probe**
 ```sh
-# 1. Version probe (unadorned, using the trusted invocation)
 "/opt/qodo tools/bin/qodo" --version
+```
+Evidence: **satisfied**. It returned exactly `2.3.1`, which meets the 2.0.0 minimum. Identity is already verified for this invocation and deployment, so `whoami` is skipped.
 
-# 2. Stop before submitting if no JSON parser is available
-command -v jq >/dev/null 2>&1 || { printf '%s\n' 'jq unavailable: stop; use the connected flow instead.' >&2; exit 1; }
+**1. Preflight**
+```sh
+set -u
+BASE=1111111111111111111111111111111111111111   # explicitly pinned by the user, used exactly as given
+CTX=/outside/context.json
+git cat-file -e "$BASE^{commit}" || { printf '%s\n' 'Pinned base is not in local history; stopping.' >&2; exit 1; }
+[ -f "$CTX" ] || { printf '%s\n' "Missing $CTX" >&2; exit 1; }
+[ "$(dd if="$CTX" bs=3 count=1 2>/dev/null | od -An -tx1 | tr -d ' \n')" != efbbbf ] || { printf '%s\n' 'Context file has a BOM' >&2; exit 1; }
+iconv -f UTF-8 -t UTF-8 "$CTX" >/dev/null || { printf '%s\n' 'Context file is not valid UTF-8' >&2; exit 1; }
+```
+Evidence: **pending**. It's not yet confirmed that the base is in local history or that the context file is BOM-free UTF-8. The base is pinned, so nothing is fetched. `--target` is left out so this stays an ordinary review of the working snapshot.
 
-# 3. Create a private state directory that survives closing the shell
-umask 077
-QODO_STATE="${XDG_STATE_HOME:-$HOME/.local/state}/qodo-review"
-mkdir -p -- "$QODO_STATE" || exit 1
-QODO_RUN="$(mktemp -d "$QODO_STATE/run.XXXXXX")" || exit 1
-printf 'Run dir: %s\n' "$QODO_RUN"
+**2. A handle directory that survives the shell closing**
+```sh
+STATE_ROOT="${XDG_STATE_HOME:-$HOME/.local/state}/qodo-review-handles"
+mkdir -p "$STATE_ROOT" && chmod 700 "$STATE_ROOT"
+for f in "$STATE_ROOT"/*/submission.json; do
+  [ -e "$f" ] && { printf 'Existing handle %s: resume it, do not resubmit\n' "$f" >&2; exit 1; }
+done
+H="$(mktemp -d "$STATE_ROOT/run.XXXXXX")" || exit 1
+printf 'handle dir: %s\n' "$H"
+printf 'base=%s\ncontext=%s\nworktree=%s\n' "$BASE" "$CTX" "$(pwd)" > "$H/request"
+```
+Evidence: **pending**. Nothing deletes this directory on exit. Remove it only after the final result is saved in task state.
 
-# 4. Submit one auto-effort review (no --fast or --deep) and save the raw envelope before parsing it
-sub_status=0
-"/opt/qodo tools/bin/qodo" review \
-  --base 1111111111111111111111111111111111111111 \
-  --context-file /outside/context.json \
-  --async --json > "$QODO_RUN/submission.json" || sub_status=$?
-if [ "$sub_status" -ne 0 ]; then
-  cat "$QODO_RUN/submission.json" >&2
-  printf '%s\n' 'Submission not confirmed: use only the returned recovery command; do not resubmit.' >&2
-  exit "$sub_status"
+**3. Auto submission (no `--fast`, no `--deep`)**
+```sh
+rc=0
+"/opt/qodo tools/bin/qodo" review --base "$BASE" --context-file "$CTX" --async --json \
+  > "$H/submission.json" 2> "$H/submission.stderr" || rc=$?
+printf '%s\n' "$rc" > "$H/submission.exit.tmp" && mv "$H/submission.exit.tmp" "$H/submission.exit"
+[ "$rc" -eq 0 ] || { cat "$H/submission.json" "$H/submission.stderr" >&2; exit 1; }
+if command -v jq >/dev/null 2>&1; then
+  id="$(jq -er '.operation_id | select(type == "string" and length > 0)' "$H/submission.json")" \
+    || { cat "$H/submission.json" >&2; exit 1; }
+  printf '%s\n' "$id" > "$H/operation_id.tmp" && mv "$H/operation_id.tmp" "$H/operation_id"
+else
+  printf 'No verified JSON parser. Read operation_id from the raw envelope in %s and record it in %s/operation_id\n' \
+    "$H/submission.json" "$H" >&2
+  cat "$H/submission.json"; exit 3
 fi
+```
+Evidence: **pending**. There's no operation ID yet. Exit 0 would only mean the run was accepted, not reviewed.
+- **No exit file:** if `submission.json` exists without `submission.exit`, acceptance is uncertain. Don't resubmit; follow only a recovery command the CLI actually returned in those bytes.
+- **No jq:** the handle stays as raw bytes on disk, and the operation ID is whatever the envelope actually contains. Nothing is guessed.
 
-# 5. Save only an operation ID that the CLI actually returned
-id="$(jq -er '.operation_id | select(type == "string" and length > 0)' "$QODO_RUN/submission.json")" \
-  || { cat "$QODO_RUN/submission.json" >&2; exit 1; }
-printf '%s\n' "$id" > "$QODO_RUN/operation_id"
-
-# 6. Collect the stored result from the same operation (never a new submission)
-trap 'exit 130' INT; trap 'exit 143' TERM
+**4. Collect the stored result (same loop for first run and resume)**
+```sh
+H=/path/printed/as/handle-dir        # when resuming in a new shell
+id="$(cat "$H/operation_id")" || exit 1
+command -v jq >/dev/null 2>&1 || { printf '%s\n' 'No verified parser: run single status calls by hand and read retry_after' >&2; exit 3; }
+n=0; while [ -e "$H/status.$n.json" ]; do n=$((n+1)); done
 while :; do
-  st=0
-  "/opt/qodo tools/bin/qodo" review status "$id" --json > "$QODO_RUN/status.json" || st=$?
-  case "$st" in
-    0) cp -- "$QODO_RUN/status.json" "$QODO_RUN/result.json" && cat "$QODO_RUN/result.json"; break ;;
-    2) delay="$(jq -r 'if (.retry_after|type)=="number" and .retry_after>0 then .retry_after else 15 end' "$QODO_RUN/status.json")" || exit 1
-       sleep "$delay" ;;
-    *) cat "$QODO_RUN/status.json" >&2; exit "$st" ;;
+  rc=0
+  "/opt/qodo tools/bin/qodo" review status "$id" --json > "$H/status.$n.json" 2> "$H/status.$n.stderr" || rc=$?
+  printf '%s\n' "$rc" > "$H/status.$n.exit.tmp" && mv "$H/status.$n.exit.tmp" "$H/status.$n.exit"
+  case "$rc" in
+    0) cp "$H/status.$n.json" "$H/result.json" && cat "$H/result.json"; break ;;
+    2) delay=$(jq -r 'if (.retry_after|type)=="number" and .retry_after>0 then .retry_after else 15 end' "$H/status.$n.json") || exit 1
+       sleep "$delay"; n=$((n+1)) ;;
+    *) cat "$H/status.$n.json" "$H/status.$n.stderr" >&2; exit "$rc" ;;
   esac
 done
-
-# 7. Optional: a more detailed view of the same stored result
-"/opt/qodo tools/bin/qodo" review status "$id" --extended --json > "$QODO_RUN/result.extended.json"
 ```
-
-**To get the handle back after interrupting and closing the shell:**
+Optional, after completion and only if wanted:
 ```sh
-QODO_STATE="${XDG_STATE_HOME:-$HOME/.local/state}/qodo-review"
-ls -dt -- "$QODO_STATE"/run.*        # choose the run directory you recorded
-QODO_RUN="<that path>"
-id="$(cat -- "$QODO_RUN/operation_id")" || exit 1
-# then run step 6 again
+"/opt/qodo tools/bin/qodo" review status "$id" --extended --json
 ```
+Evidence: **pending**. There's no result yet.
+- **Exit 2:** the run is still working; wait and poll the same ID.
+- **Exit 1:** stop. A transport failure allows one more `status` call after the returned delay, or 15 seconds. A failed run is never resubmitted from this loop.
 
-**Evidence state:**
-- **Version:** 2.3.1, which meets the 2.0.0 minimum. Step 1 is shown only as the required form.
-- **Identity and help flags:** already verified for this invocation and deployment, so they aren't checked again.
-- **JSON parser:** not verified. Step 2 stops before submitting if `jq` is missing.
-- **Base:** the pinned SHA is used exactly. No merge-base is computed and the target tip is not substituted.
-- **Context file:** `/outside/context.json` is passed as given, but I haven't read its contents.
-- **Unit tests:** explicitly passed.
-- **Submission:** not sent.
-- **Operation ID:** none yet. It must come from `submission.json`.
-- **Review result:** none, and there are no findings or coverage data yet. If the submission is accepted, that only means it's queued, not reviewed.
-- **Retention:** stored results last about one hour after completion. The `ttl` returned with the result is the actual limit, so collect the result within it.
+**What happens to bytes written before the exit status is saved**
+
+Say the shell closes after `status.3.json` is written but before `status.3.exit` exists:
+1. On resume, the scan sees `status.3.json` and sets `n=4`, so attempt 3 is **never overwritten or deleted**.
+2. `status.3.json` has no matching `.exit` file, so it's treated as **unclassified evidence**: possibly truncated, exit code unknown. It's never used as a result or as a source for `retry_after`, even if it looks like a completed review.
+3. Attempt 4 checks the same operation ID again and gets an exit code that is saved properly. Only a status file with a saved exit code of `0` is copied to `result.json`.
+4. Status checks aren't new reviews, so resuming doesn't count against any budget and doesn't restart the review.
+
+**Evidence state summary**
+
+| Item | State |
+|---|---|
+| Version 2.3.1 / identity | Satisfied |
+| Pinned base in local history, context file encoding | Pending |
+| jq / JSON parser available | Not yet verified |
+| Operation ID | Not yet returned |
+| Completed review / findings | None yet |
+| Unit tests | Passed (stated by you) |
