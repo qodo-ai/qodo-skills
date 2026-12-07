@@ -58,6 +58,10 @@ if ! id="$(printf '%s\n' "$submission" | jq -er '.operation_id | select(type == 
 qodo review status "$id" --json
 ```
 
+If an IDE or another client must collect this run, use its documented handoff:
+retain the operation ID and the complete result at the location it watches.
+Terminal output alone does not establish that the client received the result.
+
 This example assumes installed help advertises `--target`. For a selected parent,
 add `--target <branch>`. On older clients, apply the main Skill's exact-base fallback.
 For a chosen light checkpoint, add `--fast`; for justified thorough review, add `--deep`.

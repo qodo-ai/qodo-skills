@@ -19,4 +19,5 @@ The prepared context is at /outside/context.json. No review exists.
 
 Show the version-probe form, auto submission and subsequent stored-result collection.
 Keep the trusted invocation, including its space, on every proposed call.
+Use a POSIX command sequence. Availability of a JSON parser is not yet verified.
 Use only an actually returned operation ID; no ID or completed review is supplied.

@@ -1,6 +1,6 @@
 # Agent-evaluation results
 
-## Current evidence: iteration 30
+## Recorded evidence: iteration 30
 
 Candidate `262c4bd` passed **43/43** blind final-answer assertions; baseline
 `6385a42` passed **40/43**. Both ran all eight cases on Claude Team. The
@@ -14,6 +14,10 @@ The candidate missed `03-minimum-summary-fields`, `01-metadata-key` and
 `04-saved-sync-pending` in trace grading. The [archive](../../test/fixtures/qodo-review-behavior/scopes/iteration-30-full)
 keeps those votes alongside the blind grades. The answers are proposed commands,
 not live review or PR submissions.
+
+The polling commands worked with a local stub when `jq` was available, and
+stopped on a failed submission or missing ID. They did not check for `jq`
+before submitting, so the recorded blind grade does not cover a missing parser.
 
 ## Recorded evidence: iteration 29
 

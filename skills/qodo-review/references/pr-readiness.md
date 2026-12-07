@@ -19,6 +19,9 @@ For an immediate PR link, compare the submitting checkout's origin, attached
 branch and HEAD with the PR's source repository, source branch and hosted head.
 Verify the target repository and branch too. Refresh its remote ref and compare
 `git merge-base HEAD <target-ref>` with the intended base **before submission**.
+A fork PR has different source and target repositories. Immediate binding
+requires the same repository; stop if that link is required. A target branch
+name under the fork's `origin` does not verify the upstream comparison.
 A detached checkout cannot supply the source branch. If a required check fails,
 stop without submitting or pushing. Recheck the reported comparison afterward.
 

@@ -153,7 +153,8 @@ If the common ancestor or remote base is unavailable, stop instead of substituti
 Review authority does not authorize pushing the base.
 
 Ordinary capture includes staged, unstaged and eligible untracked files. A HEAD SHA alone does not identify a dirty snapshot.
-Reuse the original checkout if clean. Otherwise use supported committed-only capture or a separate clean checkout.
+For a **commit review**, reuse the clean source checkout or use supported committed-only capture or a separate clean checkout.
+For a **working-tree review**, keep the requested working edits in scope.
 Preserve unrelated files and index entries. Keep the original paths unless the intended scope changes. Check omissions.
 Before submitting for a PR link, apply the [checkout and base checks](references/pr-readiness.md#verify-the-submitting-checkout) to the **new commit**.
 Retain the operation ID, base, commit/tree, scope and context.
@@ -191,8 +192,7 @@ For connected progress, read [connected progress](references/connected-progress.
 Keep the process alive. Never combine `--async` with `--progress`.
 
 An accepted operation is not a completed assessment.
-For async command sequences, capture submission JSON, extract its nonempty `.operation_id`, then pass that value to `review status`.
-Use the [submit-and-collect recipe](references/cli-execution.md#submit-and-collect); a placeholder is not a runnable ID. Do not resubmit to poll.
+Use the [async recipe](references/cli-execution.md#submit-and-collect): verify the parser first, capture submission JSON, extract its nonempty `.operation_id` and pass it to `review status`. Do not resubmit to poll.
 Validate returned identities and artifact integrity. Report any unavailable identity check as unverified.
 Reject mismatched operation/snapshot associations and incomplete or noncontiguous result pages.
 If acceptance is uncertain, use the CLI's returned recovery command and retained original request.
