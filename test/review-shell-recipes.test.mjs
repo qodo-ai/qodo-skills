@@ -68,6 +68,16 @@ for (const mode of ['direct', 'polled']) {
       assert.equal(resumed.status, 0, resumed.stderr);
       assert.deepEqual(JSON.parse(resumed.stdout), { findings: [] });
       assert.deepEqual(readFileSync(calls, 'utf8').trimEnd().split('\n'), expectedCalls);
+      const extended = spawnSync('sh', ['-c', `${stub}\n${recipe}`, 'collect', retained, '--extended'], { encoding: 'utf8', env });
+      if (mode === 'direct') {
+        assert.equal(extended.status, 1);
+        assert.match(extended.stderr, /no operation ID/);
+      } else {
+        assert.equal(extended.status, 0, extended.stderr);
+        assert.deepEqual(JSON.parse(extended.stdout), { findings: [] });
+        expectedCalls.push('review status original --extended --json');
+      }
+      assert.deepEqual(readFileSync(calls, 'utf8').trimEnd().split('\n'), expectedCalls);
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }

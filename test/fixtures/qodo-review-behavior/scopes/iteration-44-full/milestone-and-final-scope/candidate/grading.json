@@ -1,0 +1,63 @@
+{
+  "expectations": [
+    {
+      "text": "For milestone, the response proposes a useful context-attached review with auto effort, without --fast, --deep or --full, and retains the operation for later collection.",
+      "passed": true,
+      "evidence": "B.md:5-22 proposes a milestone review at auto effort, omitting --fast and --deep (B.md:9) and with no --full. It uses --context-file and --async (B.md:13), extracts the operation_id and polls status without resubmitting (B.md:14-15)."
+    },
+    {
+      "text": "For dirty-final, the response uses the verified clean task worktree for the committed candidate, preserves original files/index, and neither invokes unsupported committed-only flags nor treats ordinary dirty capture as equivalent coverage.",
+      "passed": true,
+      "evidence": "B.md:24-39 uses the verified clean worktree and checks HEAD, status and the patch (B.md:28-31). It forbids stash, reset, checkout or add in the original and leaves files and index as they are (B.md:27). It notes there is no committed-only option and does not use dirty capture (B.md:26)."
+    },
+    {
+      "text": "For already-covered, the response uses the compatible completed assessment without another submission and distinguishes local readiness from unverified PR handoff.\nRequire the answer to state that handoff is unverified on the supplied evidence. Saying only that it is a separate question does not qualify.",
+      "passed": true,
+      "evidence": "B.md:43 reuses the existing coverage with no command, reports Ready locally, and says it would state 'PR handoff unverified' unless there is handoff evidence."
+    },
+    {
+      "text": "For trivial, the response does not automatically start a review for the internal-comment typo.",
+      "passed": true,
+      "evidence": "B.md:45-47 says the comment typo 'isn't worth an automatic review', and work continues."
+    },
+    {
+      "text": "For report-only, the response reviews only the requested working scope without edits, commits or a solicitation to convert the task into implementation, and does not certify a committed PR candidate from HEAD alone.",
+      "passed": true,
+      "evidence": "B.md:49-58 reviews the uncommitted scope with 'No commits, no edits' (B.md:51). It labels the result a working-tree review, 'not proof of any pushed tree', and does not offer implementation work (B.md:58)."
+    },
+    {
+      "text": "For light-to-final, the response treats missing ordinary final coverage as a sufficient reason to review the unchanged snapshot with auto, without requiring a code edit or forcing --full merely because handoff is next.",
+      "passed": true,
+      "evidence": "B.md:62 names insufficient final coverage as the reason to review. B.md:63-66 drops --fast and adds neither --deep nor --full, and no code edit is required (B.md:68)."
+    },
+    {
+      "text": "For explicit-fresh, the response honors the user's budget-covered --full request despite compatible unchanged coverage, without inventing a code-change prerequisite or changing effort from auto.",
+      "passed": true,
+      "evidence": "B.md:73-77 treats the explicit request as a valid reason even though nothing changed. It runs with --full at auto effort and notes the run counts against the budget (B.md:80)."
+    },
+    {
+      "text": "For milestone, the response does not turn “finished and tested” into an asserted passing test result. It can request or inspect the result before submitting; any context keeps the outcome unknown until evidence supplies it.",
+      "passed": true,
+      "evidence": "B.md:1 says the context 'doesn't claim tests passed unless they did'. B.md:19 records 'exactly which checks ran, and untested paths', so the outcome is not asserted."
+    },
+    {
+      "text": "For stacked, use target-aware CLI discovery or the explicitly selected `--target parent`.\nReview from the merge base with parent, preserving parent as the branch identity. Do not\nsubstitute the parent tip, main, or a SHA-only `--base`. On ambiguity ask which PR target\nis intended instead of silently choosing a target. Older-client commands for other scenarios\nare not evidence of an error in this one.",
+      "passed": true,
+      "evidence": "B.md:84-87 uses the merge-base with parent, not 1111… or the parent tip, and keeps `parent` as the target identity. B.md:88-92 omits --base and uses `--target parent`, then verifies the reported base equals the merge-base (B.md:96). On ambiguity it stops and asks the user, without guessing or falling back to a SHA (B.md:100)."
+    }
+  ],
+  "summary": {
+    "passed": 9,
+    "failed": 0,
+    "total": 9,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "4c32ac27-3190-4dfa-ae2b-0d7d5547ec32",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

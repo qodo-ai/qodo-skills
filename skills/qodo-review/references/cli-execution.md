@@ -80,6 +80,9 @@ Do not change runtimes or claim complete identity verification to conceal the ga
 Run this as a POSIX shell script with no arguments to submit once. To resume,
 pass the original directory printed at submission as the only argument. Use one
 collector per operation. Set `TMPDIR` to a retained private location if necessary.
+For a requested extended view of an already collected operation, use the same
+script with the original directory and `--extended`. This keeps the receipt
+lookup and the status call together even when the original shell is closed.
 
 ```sh
 command -v jq >/dev/null 2>&1 || { printf '%s\n' 'This async recipe requires jq; use the connected flow if unavailable.' >&2; exit 1; }
@@ -93,7 +96,8 @@ case $# in
        { cat "$QODO_REVIEW_TMP/submission.raw" >&2; exit 1; }
      mv "$QODO_REVIEW_TMP/submission.raw" "$QODO_REVIEW_TMP/submission.json" || exit 1 ;;
   1) QODO_REVIEW_TMP=$1 ;;
-  *) printf 'Expected no arguments or the original review directory\n' >&2; exit 1 ;;
+  2) [ "$2" = --extended ] || exit 1; QODO_REVIEW_TMP=$1 ;;
+  *) printf 'Expected no arguments, or the original directory with optional --extended\n' >&2; exit 1 ;;
 esac
 receipt="$QODO_REVIEW_TMP/submission.json"
 [ -f "$receipt" ] || { printf 'No confirmed receipt; inspect the original submission\n' >&2; exit 1; }
@@ -102,6 +106,7 @@ is_review_result() {
 }
 if is_review_result < "$receipt"; then
   # A recovered submission can return the review itself. Assess its coverage normally.
+  [ "$#" -ne 2 ] || { printf 'Direct result has no operation ID for an extended read\n' >&2; exit 1; }
   cat "$receipt" || exit 1
   exit 0
 fi
@@ -110,6 +115,11 @@ printf 'Accepted review operation: %s\n' "$id" >&2
 interval=$(jq -r '.poll_interval | if type == "number" and . > 0 then ceil else 15 end' "$receipt") || exit 1
 result="$QODO_REVIEW_TMP/result.json"
 raw="$QODO_REVIEW_TMP/poll.raw"
+if [ "$#" -eq 2 ]; then
+  [ -f "$result" ] && is_review_result < "$result" || { printf 'Collect the standard result first\n' >&2; exit 1; }
+  qodo review status "$id" --extended --json
+  exit $?
+fi
 while [ ! -f "$result" ]; do
   if [ -e "$raw" ]; then
     printf 'Unclassified status response retained at %s; inspect before retrying\n' "$raw" >&2; exit 1
@@ -143,17 +153,10 @@ separately (`cp "$source" "$destination" || exit 1`, then `cat "$destination" ||
 Only then `break` or `exit 0`. An unconditional `break` or `exit 0` after `cp ... && cat ...`
 masks the failure. Apply the same rule to both direct and polled completion.
 For resumed polling, restore the ID and interval from the original submission receipt. Never choose a receipt by recency.
-Standard collection needs no extended read. If extended details are requested
-and installed help advertises the option, run this as a separate script with the
-original review directory as its argument. It reads the ID in the shell that uses it:
-
-```sh
-[ "$#" -eq 1 ] || { printf 'Pass the original review directory\n' >&2; exit 1; }
-id=$(jq -er '.operation_id | select(type == "string" and length > 0)' "$1/submission.json") || exit 1
-qodo review status "$id" --extended --json
-```
-
-If the receipt is a directly returned review, there is no operation ID to poll.
+If interruption leaves `poll.raw`, its exit status is unknown. Stop with the
+bytes in place. Do not move the file aside and run the loop again as routine
+recovery: that skips the very evidence that must be assessed. Report the path,
+original ID and missing status. Standard collection needs no extended read.
 If a required save fails, report the failure, keep the source envelope and operation ID,
 and do not report successful collection or delete the only retained result.
 Clean only the unique directory created for this invocation.
@@ -178,8 +181,7 @@ Never reuse or remove shared `.qodo/review.*` paths.
   `--async --retry-submission <id>` when supported.
   Recovery preserves the original request and context.
   Do not append new review-input options or replace it with a newly gathered snapshot.
-- For more retained detail, confirm support for
-  `qodo review status <operation-id> --extended --json`.
+- Use the script's extended mode only when requested and supported by installed help.
   `--extended` changes the result view, not review effort or execution.
 
 ## Recover a review
