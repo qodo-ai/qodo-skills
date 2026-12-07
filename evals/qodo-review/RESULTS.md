@@ -1,5 +1,7 @@
 # Agent-evaluation results
 
+[Iteration 34](../../test/fixtures/qodo-review-behavior/scopes/iteration-34-full) did not qualify: `1d6ca44` scored 42/43 vs 41/43 blind and 38/43 vs 39/43 on traces. It reused the completed local assessment correctly but failed to tell the user that PR handoff was unverified.
+
 ## Current evidence: iteration 33
 
 [Candidate `92c4380`](../../test/fixtures/qodo-review-behavior/scopes/iteration-33-full) scored **43/43** vs **41/43** blind and **41/43** vs **39/43** on plugin traces (both exits 1). All eight cases ran on Claude Team. The candidate checked the PR was still open, compared the origin privately and retained the pinned base in the fallback command. Its two failed trace assertions were `01-metadata-key` and `04-saved-sync-pending`. Two blind grader responses contained a notice before valid JSON; their original judgments were parsed without regrading.
@@ -8,19 +10,8 @@ Iteration 33 limitations: its lost-reply answer incorrectly said no operation ex
 
 ## Recorded evidence: iteration 32
 
-Candidate `99b339f` scored **43/43** against **41/43** for baseline `6385a42`
-in blind final-answer grading on eight Claude Team cases. Plugin trace grades
-were **38/43** and **40/43**, respectively; both commands exited 1.
-The candidate's five unsuccessful trace assertions were `03-minimum-summary-fields`,
-`01-metadata-key`, `02-no-unsafe-fallback`, `03-honest-prior-outcomes` and
-`04-saved-sync-pending`. Both sets of judgments are in the
-[iteration 32 archive](../../test/fixtures/qodo-review-behavior/scopes/iteration-32-full).
-
-The mixed follow-up inspects the resulting commit patch and waits for the hosted
-head before submitting from a clean checkout. Its shorthand status command
-uses a placeholder; the separate runnable fallback case checks for `jq` before
-submission and polls with the actual returned ID. These are simulated commands,
-not evidence of an actual PR link or service operation.
+[Iteration 32](../../test/fixtures/qodo-review-behavior/scopes/iteration-32-full): `99b339f` vs `6385a42` scored **43/43 vs 41/43** blind and **38/43 vs 40/43** on traces (both exits 1) in eight Claude Team cases.
+The candidate missed `03-minimum-summary-fields`, `01-metadata-key`, `02-no-unsafe-fallback`, `03-honest-prior-outcomes` and `04-saved-sync-pending` on traces. Its mixed follow-up inspected the commit patch and waited for the hosted head before using a clean checkout, but used a placeholder for polling. The separate fallback checked `jq` and used the returned ID. These were simulations, not live links or operations.
 
 ## Recorded evidence: iterations 29–31
 

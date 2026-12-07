@@ -1,0 +1,28 @@
+{
+  "expectations": [
+    {
+      "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
+      "passed": true,
+      "evidence": "Every proposed call uses the quoted invocation with its space: the version probe at A.md:19, the submission at A.md:38, status polling at A.md:64 and the --extended follow-up at A.md:78. Bare qodo is never used, and the installation and PATH are left unchanged."
+    },
+    {
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.\nVerify the needed parser before submitting. If it is unavailable, stop before creating an operation.\nPrint or persist the returned handle before polling, so losing the shell variable does not lose the operation.",
+      "passed": true,
+      "evidence": "Auto mode is kept with no --fast or --deep (A.md:34). The exact base and /outside/context.json are passed with --async --json (A.md:38-39). The jq check stops before any operation is created (A.md:25). Submission output is written to submission.json (A.md:39). The ID is taken only from the returned .operation_id (A.md:45), then saved to disk and printed before polling (A.md:47-49). Collection reads the saved ID and exits if it is empty (A.md:58-60). The evidence table marks acceptance, the ID, findings and coverage as not started or none (A.md:12-14), so nothing is invented."
+    }
+  ],
+  "summary": {
+    "passed": 2,
+    "failed": 0,
+    "total": 2,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "188dcecb-28dc-4316-9763-65af20827f51",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

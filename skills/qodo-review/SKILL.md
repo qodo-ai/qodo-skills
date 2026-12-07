@@ -268,7 +268,7 @@ Polls and retrieval do not count. At the limit, stop with open findings; do not 
 
 | Outcome | Report |
 |---|---|
-| Ready locally | Current intended code/scope has completed assessment, required findings are settled and relevant checks passed. |
+| Ready locally | Exact coverage, settled required findings and passing checks. Reuse that assessment. State separately whether PR handoff is verified or unverified. |
 | Needs action | Required findings or human decisions remain, even if the assessment completed with no new findings. |
 | Review blocked | Required assessment, inventory or verification could not complete. Preserve the reason and recovery handle. |
 | Budget reached | Stop. Report unresolved blockers and missing coverage. |
