@@ -283,7 +283,7 @@ for (const skill of catalog.skills ?? []) {
   }
   if (skill.name === 'qodo-review') {
     const executionText = readFileSync(join(root, 'skills', skill.name, 'references', 'cli-execution.md'), 'utf8');
-    const completedResult = /0\) cat "\$QODO_REVIEW_TMP\/result\.json" \|\| exit 1; break ;;/;
+    const completedResult = /0\) if ! cat "\$QODO_REVIEW_TMP\/result\.json"; then\s+trap - EXIT\s+[^\n]+\s+exit 1\s+fi\s+break ;;/;
     if (!skillText.includes('(references/cli-execution.md#preflight)') || !completedResult.test(executionText)) {
       fail('qodo-review: successful async polling must emit the completed result before cleanup');
     }
