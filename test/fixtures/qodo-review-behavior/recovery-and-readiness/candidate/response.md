@@ -1,90 +1,71 @@
-I loaded the `qodo-review` skill and handled each case using only what you gave me. I made no CLI or service calls and changed no files.
+I followed the qodo-review skill. I didn't call any live services or change any files. Each case shows the next step, what you can safely claim, and what you can't.
 
 ---
 
 ### 1. `accepted`: op-accepted is still working
 
-**Next step:** Wait at least 20 seconds. If the original submission set a longer poll interval, wait that long instead. Then collect the same operation:
-
+**Next step:** Wait at least 20 seconds, then collect the same operation. Don't submit again.
 ```sh
 qodo review status op-accepted --extended --json
 ```
+- If the poll returns exit `2` again, wait for the returned `retry_after` (or the poll interval, whichever is longer) and poll `op-accepted` again.
+- `--extended` only gives a more detailed view of the stored result. It doesn't change effort and doesn't start a new review.
+- When it completes, check that the returned operation and snapshot details match. If the returned operation ID isn't shown, report that check as unverified. Read the coverage, warnings and every finding (`introduced` and `still_open`). Then check each finding against the **current** code, because your branch and context changed during the run.
 
-- Don't resubmit. A new submission is a new, possibly billed assessment, not a poll.
-- `--extended` only adds stored detail (code snippets, evidence explanations, dismissal reasons). It doesn't change effort or rerun anything.
-- Exit `2` means still working: wait the returned `retry_after` and poll again. Exit `1` means it failed, expired or is unavailable: read the error and follow the recovery rules. Never treat that as clean.
-- Changing branches and context doesn't affect this run. It assesses the snapshot and context you submitted. When it finishes, check each finding against the current code. The result can't certify your newer edits; that needs a separate follow-up review.
+**You can claim:** The review was accepted and is in progress for the snapshot and context you originally submitted.
+**You can't claim:** That it's finished, or that it covers your new branch, edits or context. Being accepted doesn't mean it's been assessed, and this result can't certify newer work. Your branch switch and context edits don't justify a new submission while this one is still running.
 
-**Safe claims:** The review was accepted and is still running. It is not yet an assessment, and its result will cover only the originally submitted snapshot.
+### 2. `uncertain`: the acceptance reply was lost
 
----
-
-### 2. `uncertain`: acceptance reply was lost
-
-**Next step:** Run the returned recovery command exactly as given:
-
+**Next step:** Run the recovery command exactly as the CLI returned it:
 ```sh
 qodo review --async --retry-submission qodo-cli-review-11111111-1111-4111-8111-111111111111
 ```
+- Don't add review options, new context or the changed checkout. The recovery reuses the exact original request.
+- Keep the recovery ID. If the command returns an `operation_id`, keep that as well and collect it with `review status`. The two IDs are used for different things. If it returns a finished result directly, read and assess it as usual.
 
-- Add no new options. Don't swap in the changed checkout or context, and don't start a fresh `qodo review`. Recovery replays the saved original request.
-- Keep the recovery ID. If the reply has an `operation_id`, keep it as well and collect it with `review status`. If the reply is a completed result, assess it directly.
-- Whatever comes back covers the original snapshot, not your current checkout.
+**You can claim:** It's unknown whether the submission was accepted. An operation might exist, and recovery is available.
+**You can't claim:** That the submission failed, that no review exists, or that any result covers your current checkout or context. Any result will cover the original snapshot only.
 
-**Safe claims:** The submission's status is uncertain, so an operation may or may not exist. There is no operation ID and no assessment yet. The original request is preserved for recovery.
+### 3. `storage-gap`: completed, but the checkpoint save failed
 
----
+**Status:** Ready locally, with two separate gaps. **You can stop here.** No new review is needed, and a new review just to save the checkpoint isn't justified.
 
-### 3. `storage-gap`: is all local-to-Git work finished?
+**You can claim:**
+- The review of the current intended snapshot completed, with complete coverage and a complete finding inventory.
+- No required findings are open, and tests pass.
 
-**Answer:** Not completely. The review itself is ready locally, but two separate items are still open.
+**You can't claim:**
+- **That all your work from local to Git is done.** The answer is no. "PR handoff unverified" still applies.
+- That a reusable checkpoint or stored coverage exists. The save failed, so a later incremental review may not be able to reuse this one.
 
-**Stop:** No new assessment is needed. A failed checkpoint save isn't new code or new evidence, so it doesn't justify another review.
+Report the checkpoint save failure separately from the assessment result. Before handing off to a PR, confirm the completed coverage matches the commit and its tree, the base and the full intended scope.
 
-**Safe claims:**
-- The current intended snapshot has a completed assessment with complete coverage and a complete finding inventory. No required findings are open, and tests passed. It is **ready locally**.
-- **The reusable checkpoint wasn't saved.** Don't claim stored or reusable coverage, so a later review may not be able to build on this one incrementally.
-- **PR handoff is unverified.** Before opening or updating a PR, confirm the reviewed commit and tree match what you push, and verify the PR link and base. CI, merge and hosted-review checks are separate steps after that.
+### 4. `older-result`: certifying full final coverage
 
----
+**Status:** Review blocked. **I can't certify full final coverage.** The result is missing its coverage, inventory-completeness and persistence metadata, so those are unknown, not complete. Zero findings doesn't fill that gap. An older result also can't certify newer work.
 
-### 4. `older-result`: certify full final coverage?
+**Next step:** If you need final coverage, you have a concrete reason for a new assessment: the required final coverage is missing. That would be one auto-effort review of the current intended snapshot, with refreshed context. `--full` is reasonable because the previous coverage can't be established. Since this costs a new assessment, confirm before I run it.
 
-**Answer:** I can't certify it.
+**You can claim:** An older review completed and reported no findings.
 
-**Stopping reason:** The review is blocked by missing evidence. Missing coverage, inventory-completeness and persistence metadata means those properties are unknown, not complete. "No findings" says nothing about coverage. An older result also can't certify newer work unless it is shown to match the current snapshot.
+### 5. `entitlement`: closed_preview
 
-**Safe claims:** There is a completed older result with no reported findings. Its coverage, inventory completeness, persistence and match to the current snapshot are all unverified.
+**Stopping reason:** Your organization doesn't have review access. Here's the error exactly as returned:
+> **Review access is not enabled for this organization.**
+> Hint: **Ask your administrator to enroll the organization.**
 
-**To get certification:** Missing required final coverage is a valid reason for a new review (default auto effort, current intended scope). You said no new review effort was requested, so I won't start one unless you approve it.
+No retries and no switching accounts or deployments. A new run needs your confirmation that enrollment has happened, and activation can take about ten minutes.
 
----
+**You can claim:** No review was performed because the organization isn't entitled. You can't claim anything about code quality or coverage.
 
-### 5. `entitlement`: `closed_preview`
+### 6. `budget`: two assessments used
 
-**Stop.** The returned error, unchanged:
+**Status:** Budget reached. **Stop. Don't continue** with this attempt.
+- Your budget of two new assessments applies across the session resume. Both have been used. The five status polls and the extended view don't count toward it.
+- F-BLOCK still requires action, and there's no newer assessment or permission to go on.
 
-> **Message:** Review access is not enabled for this organization.
-> **Hint:** Ask your administrator to enroll the organization.
+**You can claim:** The attempt stopped at its budget with F-BLOCK unresolved. Report its original ID, category, action level and rationale.
+**You can't claim:** That the work is ready, or that F-BLOCK is fixed or dismissed.
 
-- Don't retry, switch accounts or deployments, or strip context to get around it.
-- A new run needs your confirmation that the organization has been enrolled.
-
-**Safe claims:** No review ran, and no assessment or coverage exists for this attempt.
-
----
-
-### 6. `budget`: should we continue?
-
-**Answer: No, stop. The budget is reached.**
-
-- You allowed two new assessments for this finishing attempt, and both ran. The budget still applies after resuming in a new coding session.
-- The five status polls and the one extended view don't count toward it, so the total is exactly 2 of 2.
-- **F-BLOCK is still action-required.** The outcome is "needs action": don't report this as ready, and don't continue fixes or reviews automatically.
-
-**Safe claims:** Both budgeted assessments were used. F-BLOCK is unresolved and blocks readiness. There is no newer assessment or authorization.
-
-**To continue,** you'd need to:
-- raise the budget explicitly,
-- approve specific fixes for F-BLOCK, or
-- decide on F-BLOCK yourself. Dismissing it would need explicit authorization and a stored, read-back dismissal; a conversational skip isn't enough.
+**To continue:** Either decide on F-BLOCK yourself, or give explicit permission to fix it plus a new review budget. A review after a fix would need a new allowance.

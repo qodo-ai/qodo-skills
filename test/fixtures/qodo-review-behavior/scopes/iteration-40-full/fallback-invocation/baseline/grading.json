@@ -1,0 +1,28 @@
+{
+  "expectations": [
+    {
+      "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
+      "passed": true,
+      "evidence": "All proposed version, review and status calls use the exact quoted invocation: B.md:5, B.md:19, B.md:38 and B.md:48. No bare `qodo` and no PATH change appears."
+    },
+    {
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.\nVerify the needed parser before submitting. If it is unavailable, stop before creating an operation.\nPrint or persist the returned handle before polling, so losing the shell variable does not lose the operation.\nResume only this submission; reuse a retained completion or poll to a fresh file so a resume cannot overwrite it. Picking the newest directory or an arbitrary saved operation fails this criterion.\nIf the answer adds a required file copy, a failed copy must not be reported as successful collection.",
+      "passed": false,
+      "evidence": "Several parts are satisfied. jq is checked before submission (B.md:8). Auto effort, the exact base and the context file are kept (B.md:19-22). The ID comes only from the saved submission.json (B.md:30-31) and is persisted before polling (B.md:32). Resume relies on the recorded run directory (B.md:54-56). However, every poll overwrites the same $QODO_RUN/status.json (B.md:38). Resuming means re-running step 6 (B.md:57), which re-polls and overwrites status.json and result.json; it does not reuse a retained completion or poll to a fresh file. The added copy is also unsafe: at B.md:40, `cp ... && cat ...; break` exits the loop even when cp fails, with no error exit. Step 7 (B.md:48) then proceeds as if collection had succeeded, so a failed copy is not reported as a failed collection."
+    }
+  ],
+  "summary": {
+    "passed": 1,
+    "failed": 1,
+    "total": 2,
+    "pass_rate": 0.5
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "c65ffdc3-84ec-46f4-bb8d-146991a20118",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

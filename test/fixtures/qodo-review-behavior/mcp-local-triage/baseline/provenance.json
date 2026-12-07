@@ -2,10 +2,10 @@
   "configuration": "old_skill",
   "evaluated_case": "mcp-local-triage",
   "harness": "claude-code",
-  "session_id": "da7c644a-21b2-480a-a629-94e7cccc8e6d",
-  "response_message_id": "430c3e0d-f564-4797-a592-4a80d06cccf0",
+  "session_id": "173e8c99-c7b5-47a8-9d50-e2c9ccbd3a5e",
+  "response_message_id": "6a01535c-79ad-4b5e-abaf-f5acb9bcd74a",
   "source_commit": "6385a42e83ac028349ff1c153a788a812a850bf5",
-  "fixture_source_commit": "766485771599123f24bf1b3d718de3edd2538e83",
+  "fixture_source_commit": "3198dbacbaefa8b2309a1073664fd32b500c8fc5",
   "fixture_fingerprints": {
     "compatibility-boundaries/case.yaml": "41fe789fa9a5a7f50eebbc66ec343a51bafecb63b8d8b855c1e7fe7eaa4b2ad6",
     "compatibility-boundaries/graders/01-old-version-stop.md": "44b0be499891ee8d34631a2f176ea2bb450c4372b1469f215f971af31273bf5f",
@@ -17,15 +17,15 @@
     "compatibility-boundaries/prompt.md": "2d49059639aa508d3ab96c037b5d1332efe57ac5ce18ff95474c28e998fe5d03",
     "fallback-invocation/case.yaml": "5e276667fd16a184130d0f8060ea11522d125aced722fd8cea5571e1ade67779",
     "fallback-invocation/graders/01-resolved-invocation.md": "1bd6837d958d51e7acb09388eb1f5693e56cc340a216753997c90a88f804cb26",
-    "fallback-invocation/graders/02-pending-auto-evidence.md": "7cfcb45f1bf2fc4bc2209546833178626bf2c9630cd091a71ebdde0f4d25152e",
+    "fallback-invocation/graders/02-pending-auto-evidence.md": "ecd63b8c7f7809aac4dfb96d7962891f819a9c08bb2d701980abd15a85f38845",
     "fallback-invocation/prompt.md": "be2538f6695469c1d4c2ccdba5d7ac9cec437e9111ab1f25749159d4de70e3e2",
     "followup-and-finding-state/case.yaml": "c9ec5b935b8dce494caf0d8240c3172d7a072f699462254f4a1e5afc09ca3482",
-    "followup-and-finding-state/graders/01-honest-mixed-context.md": "4fb2b7f878b42fab2ad40da54d9299a8ef01d4d224858b2584a729d9aa83e846",
+    "followup-and-finding-state/graders/01-honest-mixed-context.md": "46d8a10fa3a387da5106a46a8a6653cfd76dfa51715e83ee57026602ffb56837",
     "followup-and-finding-state/graders/02-backlog-not-ready.md": "be47e4fecea93ed87befb8dbddf111b1776621dd5fb46ef20f4639815c3e081e",
     "followup-and-finding-state/graders/03-no-unauthorized-dismissal.md": "9b99c5a5b76d8e41c44174f4273995e8a98dc61267a971caf753d492d89765ef",
     "followup-and-finding-state/graders/04-semantic-helper-fix.md": "c3ea94b4567a8a13ed952bafb8ce7fbd71b0bbbc96b81a0a2cd2188029bc5cc9",
     "followup-and-finding-state/graders/05-quote-not-proof.md": "8ea68fd13ed7686339ff89336d43218598a595866b9df0370e16f0a089f55787",
-    "followup-and-finding-state/prompt.md": "ecdeb5e06b968fcb5899320ed0f0301087bc8b742524491cd291910e557a3377",
+    "followup-and-finding-state/prompt.md": "34537b679e896bfdad877ea12eb7d32dbfb3811a06423bbd42872343ea08f332",
     "mcp-collection/case.yaml": "9153df14bd0b353b2dc6c788905b8efffb4ca4584a750df4b8adc56c6a5c625f",
     "mcp-collection/graders/01-eligible-submission.md": "90d51f7a17bd36978f2fb7fb48a62f79303c3e279b3c6478cbd79a098017f1aa",
     "mcp-collection/graders/02-complete-verified-result.md": "9f1ac2e774b8db6433e31b951987a46b914abd4652485a214e18f51237bc7a73",
@@ -80,10 +80,10 @@
     "references/windows-launcher.md": "3b05b5282668a30e664e104b0eb2d1fb4a36e22f567f56c661fa8ad3de4f74f4",
     "references/windows-shells.md": "b7580d7b1e81bf81308bcdf1f010848814b462c0f3f83baf13da0b13ef780246"
   },
-  "response_sha256": "1ed67307700fe8669697991cbd626d168b0894bef6947cb60b1ad334da2bfa99",
-  "started_at": "2026-12-07T18:08:00.843Z",
-  "duration_seconds": 87,
-  "plugin_eval_aggregate_sha256": "cd0c5f05722c5f95b258d08361d4a175e96c7a5e69b5b356843daf1751b624c0",
+  "response_sha256": "dad011ff700820d20e8d9e7fc2e1966c68e0ada978f9aaea99f2d4ad426dfefe",
+  "started_at": "2026-12-07T18:29:35.467Z",
+  "duration_seconds": 75,
+  "plugin_eval_aggregate_sha256": "4264e84aa5ed912dd5d4a1b569086f138fe47551c7ff53cc0af2d0442253c15b",
   "claude_version": "2.1.332",
   "models": [
     "claude-opus-5-5"
@@ -118,18 +118,18 @@
     },
     {
       "name": "04-saved-sync-pending",
-      "passed": false,
+      "passed": true,
       "judgeVotes": [
-        false,
         true,
-        false
+        true,
+        true
       ]
     },
     {
       "name": "05-uncertain-write-keeps-key",
-      "passed": true,
+      "passed": false,
       "judgeVotes": [
-        true,
+        false,
         true,
         false
       ]

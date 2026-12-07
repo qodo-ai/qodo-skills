@@ -1,10 +1,10 @@
 # Agent-evaluation results
 
-## Current evidence: iteration 39
+## Current evidence: iteration 40
+
+[Candidate `3198dba`](../../test/fixtures/qodo-review-behavior/scopes/iteration-40-full) scored **43/43 vs 40/43** in eight fresh blind Claude Team cases and **41/43 vs 36/43** on plugin traces (both exit 1). The candidate stopped before submitting when Engine could select a replacement PR. Its resume script read a saved completion before polling and skipped existing poll files. The trace failures were `01-metadata-key` and `04-saved-sync-pending`. These answers do not establish live binding.
 
 [Candidate `7664857`](../../test/fixtures/qodo-review-behavior/scopes/iteration-39-full) scored **43/43** against **40/43** for baseline `6385a42` in blind grading across eight Claude Team cases. Both scored **36/43** on plugin traces (exit 1). The fallback kept the original submission or status file in place and checked output before reporting success. Its proposed pending loop sleeps twice between polls; the blind pass does not certify timing. See the archive for every vote and answer.
-
-## Earlier comparisons
 
 [Iteration 38](../../test/fixtures/qodo-review-behavior/scopes/iteration-38-full) did not qualify: `95d7fed` scored 42/43 vs 37/43 blind, and 37/43 each on traces. The fallback could exit successfully after failing to copy a directly returned result; its polling branch could also mask a copy failure despite the grader calling that branch safe.
 
