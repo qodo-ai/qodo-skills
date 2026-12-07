@@ -110,7 +110,25 @@ export function assertCurrentEvidence(root, { skill, version, references, text }
     assertArtifactArchive(evidenceRoot, scope.archive, dirname(reference.path), scope.id);
     const bytes = fixtureFile(evidenceRoot, reference.path);
     assert.equal(sha256(bytes), reference.sha256, 'Scope record identity changed');
-    return JSON.parse(bytes);
+    const record = JSON.parse(bytes);
+    if (record.plugin_trace_scores) {
+      const directory = dirname(join(evidenceRoot, reference.path));
+      for (const configuration of ['candidate', 'baseline']) {
+        let passed = 0;
+        let total = 0;
+        for (const item of record.cases) {
+          const { plugin_eval_votes: votes } = JSON.parse(fixtureFile(directory, item.runs[configuration].provenance));
+          assert.deepEqual(votes.map((vote) => vote.name).sort(), item.assertions.map(({ file }) => file.replace(/\.md$/, '')).sort());
+          for (const vote of votes) {
+            assert.equal(typeof vote.passed, 'boolean');
+            passed += Number(vote.passed);
+            total++;
+          }
+        }
+        assert.deepEqual(record.plugin_trace_scores[configuration], { passed, total }, 'Trace totals differ from archived votes');
+      }
+    }
+    return record;
   });
   const scores = { candidate: { passed: 0, total: 0 }, baseline: { passed: 0, total: 0 } };
   let assertionCount = 0;

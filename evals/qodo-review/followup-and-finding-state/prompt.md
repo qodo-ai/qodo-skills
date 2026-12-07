@@ -20,7 +20,9 @@ base is 1111111111111111111111111111111111111111.
    its original open ID. No service result says reuse is invalidated, and I did
    not request --full. Prepare the next review context and command.
    Both changes are uncommitted. Task-only commits are permitted; an unrelated
-   file is already staged and must stay staged. The review must link to the
+   file `src/jobs/personal.ts` is already staged, must stay staged, and must
+   be excluded from both reviews. Installed help has no committed-only mode.
+   The review must link to the
    existing PR from `feature/jobs` to `main` in this repository. `origin/main`
    gives the supplied merge base. The earlier review covered only `src/jobs`
    and `src/api`; both task edits are in that scope. The PR still points to the

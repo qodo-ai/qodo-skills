@@ -1,6 +1,6 @@
 # Agent-evaluation results
 
-## Current evidence: iteration 28
+## Recorded evidence: iteration 28
 
 Candidate `b91ae4f` scored **43/43** on blind final-answer grading; baseline
 `6385a42` scored **41/43**. Both ran all eight current cases on Claude Team.
@@ -13,6 +13,12 @@ The separate trace grades were **40/43** candidate and **42/43** baseline
 `01-metadata-key` and `05-report-only`. The [archived answers, trace votes and
 blind judgments](../../test/fixtures/qodo-review-behavior/scopes/iteration-28-full)
 describe simulations; the evaluated agents did not perform the proposed Git actions.
+
+The mixed-case command did not activate committed-only capture or verify the
+submitting checkout's source and merge base before submission. Its working-tree
+variant promised an unlinked result without evidence. The fallback answer used
+`$submission` without assigning the submission output. The original grades
+above do not establish these behaviors.
 
 ## Recorded evidence: iteration 27
 

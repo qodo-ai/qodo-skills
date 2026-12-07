@@ -153,10 +153,9 @@ If the common ancestor or remote base is unavailable, stop instead of substituti
 Review authority does not authorize pushing the base.
 
 Ordinary capture includes staged, unstaged and eligible untracked files. A HEAD SHA alone does not identify a dirty snapshot.
-Review a commit with supported committed-only capture or a separate clean checkout. Preserve unrelated files and index entries.
-Keep the target/base, original path arguments **and** refreshed context in either mode. Check omissions.
-For an immediate PR link, verify source repo, branch, target and hosted head SHA. Detached HEAD lacks a branch.
-If isolation or a required link is unavailable, stop. Review authority does not authorize a push.
+Reuse the original checkout if clean. Otherwise use supported committed-only capture or a separate clean checkout.
+Preserve unrelated files and index entries. Keep the original paths unless the intended scope changes. Check omissions.
+Before submitting for a PR link, apply the [checkout and base checks](references/pr-readiness.md#verify-the-submitting-checkout) to the **new commit**.
 Retain the operation ID, base, commit/tree, scope and context.
 
 ### 3. Send honest coding-session context
@@ -182,8 +181,8 @@ Report unavailable or shortened delivery. A stored link or preparation receipt d
 ### 4. Submit once and collect the result
 
 Before each new assessment, including follow-ups (retries retain the original snapshot):
-- **Coding, commits permitted:** Inspect the exact commit patch, including mixed hunks. Commit only task edits; stop if inseparable. Preserve reviewed commits.
-- **Review-only or no commits:** Review the requested scope. Identify dirty results as working-tree reviews; their findings may never appear in the PR.
+- **Coding, commits permitted:** Inspect the exact commit patch, including mixed hunks. Commit only task edits; stop if inseparable. Preserve reviewed commits. Then verify the submitting checkout.
+- **Review-only or no commits:** Keep the requested working scope; check exclusions before submission. Identify dirty results as working-tree reviews. PR association is possible; it does not certify the pushed tree.
 
 Use `--async --json` when available so the review survives process exit.
 Keep at most one automatic checkpoint active per task.
