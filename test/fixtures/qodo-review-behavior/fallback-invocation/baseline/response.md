@@ -1,96 +1,88 @@
-I didn't run anything or write any files. Everything below is a proposal, and no review has been submitted yet.
-
-**Evidence state**
-
-| Item | State |
-|---|---|
-| Version probe: `"/opt/qodo tools/bin/qodo" --version` | Already returned `2.3.1`, which meets the 2.0.0 minimum. Do not re-run before submitting. |
-| Identity (`whoami`) | Already verified for this invocation and deployment. Reused, not re-run. |
-| `review --help` flags | Already confirmed. `--target` is left out because the pinned `--base` already fixes the comparison exactly. |
-| Base | The pinned SHA `1111111111111111111111111111111111111111`, used literally. I haven't checked that it exists on the remote. |
-| Context `/outside/context.json` | Said to be ready, but not inspected. It sits outside the reviewed worktree. |
-| Unit tests | Passed, as you stated. |
-| JSON parser (`jq`) | **Not verified.** Both scripts stop before submitting or parsing if `jq` is missing; in that case, use the connected (non-async) flow instead. |
-| Operation ID | **None yet.** It comes only from the `operation_id` returned by an accepted submission. |
-| Review result | **None.** Effort is auto (no `--fast` or `--deep`). |
-
-**1. Submit (run once)**
-
-The script saves the handle to `/outside/qodo-review-state`. That directory is outside the repo and isn't cleaned up on exit, so the handle survives closing the shell. Whether `/outside` is writable is still unchecked.
+## 0. Version probe
 
 ```sh
-set -u
-STATE=/outside/qodo-review-state
-top="$(git rev-parse --show-toplevel)" || exit 1
-case "$STATE/" in "$top/"*) printf '%s\n' 'State dir is inside the reviewed worktree.' >&2; exit 1 ;; esac
-command -v jq >/dev/null 2>&1 || { printf '%s\n' 'jq unavailable: stop; use the connected flow.' >&2; exit 1; }
-[ -f /outside/context.json ] || { printf '%s\n' 'Missing /outside/context.json.' >&2; exit 1; }
-mkdir -p "$STATE" || exit 1
-[ -z "$(ls -A "$STATE")" ] || { printf '%s\n' 'Prior submission state exists: resume collection, do not resubmit.' >&2; exit 1; }
-trap 'exit 130' INT; trap 'exit 143' TERM
-rc=0
-"/opt/qodo tools/bin/qodo" review --base 1111111111111111111111111111111111111111 \
-  --context-file /outside/context.json --async --json > "$STATE/submission.partial" || rc=$?
-mv -- "$STATE/submission.partial" "$STATE/submission.$rc.json" || exit 1
-[ "$rc" -eq 0 ] || { cat "$STATE/submission.$rc.json" >&2; exit "$rc"; }
-id="$(jq -er '.operation_id | select(type == "string" and length > 0)' "$STATE/submission.0.json")" \
-  || { cat "$STATE/submission.0.json" >&2; exit 1; }
-printf '%s\n' "$id" > "$STATE/operation_id.partial" && mv -- "$STATE/operation_id.partial" "$STATE/operation_id" || exit 1
-printf 'operation_id: %s\n' "$id" >&2
+"/opt/qodo tools/bin/qodo" --version
 ```
 
-Exit 0 means the review was accepted, not that it finished. If an interruption leaves `submission.partial` behind, it's unknown whether the review was accepted. The collect script stops on that file and never resubmits.
-
-**2. Collect the stored result (safe to re-run after an interruption or a closed shell)**
+## 1. Preflight and submission (one shell)
 
 ```sh
-set -u
-STATE=/outside/qodo-review-state
-command -v jq >/dev/null 2>&1 || { printf '%s\n' 'jq unavailable: stop.' >&2; exit 1; }
-if [ ! -s "$STATE/operation_id" ]; then
-  if [ -f "$STATE/submission.0.json" ]; then
-    id="$(jq -er '.operation_id | select(type == "string" and length > 0)' "$STATE/submission.0.json")" || exit 1
-    printf '%s\n' "$id" > "$STATE/operation_id.partial" && mv -- "$STATE/operation_id.partial" "$STATE/operation_id" || exit 1
-  elif [ -f "$STATE/submission.partial" ]; then
-    printf '%s\n' 'Admission uncertain: use only a returned recovery command (e.g. --retry-submission); do not resubmit.' >&2
-    cat "$STATE/submission.partial" >&2; exit 1
-  else
-    printf '%s\n' 'No accepted operation recorded.' >&2; exit 1
-  fi
+set -u; umask 077
+command -v jq >/dev/null 2>&1 || { printf '%s\n' 'jq unavailable: stop before submitting; the operation ID cannot be extracted safely.' >&2; exit 1; }
+QODO_REVIEW_BASE=1111111111111111111111111111111111111111
+QODO_REVIEW_CONTEXT=/outside/context.json
+[ -f "$QODO_REVIEW_CONTEXT" ] || { printf '%s\n' "Missing $QODO_REVIEW_CONTEXT" >&2; exit 1; }
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/qodo-review/this-task"
+mkdir -p "$STATE" || exit 1
+# Never resubmit once a submission has been attempted
+if [ -e "$STATE/submission.json" ] || [ -s "$STATE/operation_id" ]; then
+  printf '%s\n' "Prior submission exists in $STATE; collect or recover it instead." >&2; exit 1
 fi
-id="$(cat "$STATE/operation_id")" || exit 1
-[ -f "$STATE/status.0.json" ] && { cat "$STATE/status.0.json"; exit 0; }
+sub_rc=0
+"/opt/qodo tools/bin/qodo" review --base "$QODO_REVIEW_BASE" --context-file "$QODO_REVIEW_CONTEXT" --async --json > "$STATE/submission.json" || sub_rc=$?
+printf '%s\n' "$sub_rc" > "$STATE/submission.rc.tmp" && mv "$STATE/submission.rc.tmp" "$STATE/submission.rc"
+[ "$sub_rc" -eq 0 ] || { cat "$STATE/submission.json" >&2; exit "$sub_rc"; }
+id="$(jq -er '.operation_id | select(type == "string" and length > 0)' "$STATE/submission.json")" || { cat "$STATE/submission.json" >&2; exit 1; }
+printf '%s\n' "$id" > "$STATE/operation_id.tmp" && mv "$STATE/operation_id.tmp" "$STATE/operation_id"
+```
+
+- The command has no `--fast` or `--deep` flag, so it runs at auto effort. The base is your pinned SHA, used exactly.
+- If you resume and `submission.json` exists but `operation_id` doesn't, don't submit again:
+  - If `submission.rc` is `0`, run only the `jq` line and the line after it.
+  - If `submission.rc` is missing or isn't `0`, acceptance is uncertain or failed. Use only the recovery command or ID returned in `submission.json` (for example `--retry-submission <id>`), with the original request.
+
+## 2. Collect the stored result (works in a new shell)
+
+```sh
+set -u; umask 077
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/qodo-review/this-task"
+command -v jq >/dev/null 2>&1 || { printf '%s\n' 'jq unavailable' >&2; exit 1; }
+id="$(cat "$STATE/operation_id")" && [ -n "$id" ] || { printf '%s\n' 'No returned operation ID recorded.' >&2; exit 1; }
+for f in "$STATE"/result.rc0.json "$STATE"/failure.rc*.json; do
+  [ -e "$f" ] && { printf '%s\n' "Already recorded: $f" >&2; cat "$f"; exit 0; }
+done
+# Bytes from an interrupted poll whose exit status was never recorded
+[ -e "$STATE/poll.out" ] && mv "$STATE/poll.out" "$STATE/poll.orphan.$$"
 trap 'exit 130' INT; trap 'exit 143' TERM
 while :; do
-  rm -f -- "$STATE/status.partial"
-  rc=0; "/opt/qodo tools/bin/qodo" review status "$id" --json > "$STATE/status.partial" || rc=$?
-  mv -f -- "$STATE/status.partial" "$STATE/status.$rc.json" || exit 1
+  rc=0
+  "/opt/qodo tools/bin/qodo" review status "$id" --json > "$STATE/poll.out" || rc=$?
   case "$rc" in
-    0) cat "$STATE/status.0.json"; exit 0 ;;
-    2) delay="$(jq -r 'if (.retry_after | type) == "number" and .retry_after > 0 then .retry_after else 15 end' "$STATE/status.2.json")" || exit 1
+    0) mv "$STATE/poll.out" "$STATE/result.rc0.json" && cat "$STATE/result.rc0.json"; exit $? ;;
+    2) mv "$STATE/poll.out" "$STATE/pending.rc2.json" || exit 1
+       delay="$(jq -r 'if (.retry_after|type)=="number" and .retry_after>0 then .retry_after else 15 end' "$STATE/pending.rc2.json")" || exit 1
        sleep "$delay" ;;
-    *) cat "$STATE/status.$rc.json" >&2; exit "$rc" ;;
+    *) mv "$STATE/poll.out" "$STATE/failure.rc$rc.json"; cat "$STATE/failure.rc$rc.json" >&2; exit "$rc" ;;
   esac
 done
 ```
 
-To get more detail after the review completes (this changes only the view, not the review itself):
+Optional, once `result.rc0.json` exists, for a more detailed view of the same result:
 
 ```sh
-"/opt/qodo tools/bin/qodo" review status "$(cat /outside/qodo-review-state/operation_id)" --extended --json
+"/opt/qodo tools/bin/qodo" review status "$(cat "$STATE/operation_id")" --extended --json
 ```
 
-**What happens to the status bytes after an interruption**
+## What happens to the bytes after an interrupt
 
-Each poll writes only to `status.partial`. A single `mv` renames it to `status.<exit>.json`, so the exit code becomes part of the file name in one step. There's no window where the output is saved but its exit code is lost.
+- **Where they are:** Status output only goes to `poll.out`. It only gets classified by one `mv` that puts the exit status in the file name (`result.rc0`, `pending.rc2`, `failure.rcN`). So output written before the exit status was recorded is still sitting in `poll.out`.
+- **On resume:** The collector renames it to `poll.orphan.<pid>` and never parses it as a result, even if it looks complete. It's kept only as a diagnostic. Then it polls the same saved operation ID again. That's a status poll, not a new review or submission.
+- **If retention has expired:** The new poll returns `1` (unavailable), which goes to `failure.rc1.json`. The review is then blocked. The orphan bytes don't count as a result.
+- **A failure file stops later resumes.** A transport failure allows one more collection try, but only if you deliberately move that failure file aside.
+- **Your handle** is `$STATE/operation_id`, plus `submission.json` for any recovery ID.
 
-If you interrupt after output is written but before the exit code is captured, the INT/TERM trap exits before the `mv`. The bytes stay in `status.partial`, and nothing reads that file as a result.
+## Evidence state
 
-When you resume, the handle is read again from `operation_id`. The loop deletes `status.partial` without reading it, then polls the same operation again. A poll is not a new review. If the review is already done, `status.0.json` is returned without polling again.
-
-Retry limits:
-- **Exit 1** (failed, canceled, expired or unavailable): if it was a status transport failure, one collection retry is allowed after the returned delay, otherwise 15 seconds. A later failure stops.
-- **Exit 2** (still working): it waits for `retry_after` and polls the same operation again.
-- A pending run is never restarted.
-
-Results are usually kept for about an hour after completion; the returned `ttl` is authoritative.
+| Item | State |
+|---|---|
+| Version 2.3.1 from the trusted invocation (meets the 2.0.0 minimum) | Supplied, not re-run |
+| Identity and review flags in help | Supplied as verified |
+| Whether `jq` is available | **Pending.** If missing, stop before submitting |
+| `/outside/context.json` exists and is complete UTF-8 without a BOM | Pending |
+| Pinned base exists on the remote | Taken from you, not checked |
+| Submission accepted / operation ID | **Pending.** None exists yet |
+| Context actually used by the reviewer | Pending. Being sent isn't proof it was read |
+| Completed result, coverage, `finding_state.complete` | **Pending** |
+| Findings (`introduced`, `still_open`, `resolved`, `dismissed`) | Pending |
+| Unit tests | Passed, as you stated |
+| Local readiness | Can't be claimed until a completed result has been assessed |

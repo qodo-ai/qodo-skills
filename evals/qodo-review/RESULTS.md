@@ -1,12 +1,12 @@
 # Agent-evaluation results
 
-## Current evidence: iteration 46
+## Current evidence: iteration 47
 
-[Candidate `9056139`](../../test/fixtures/qodo-review-behavior/scopes/iteration-46-full) scored **43/43 vs 37/43** in blind grading across eight Claude Team cases and **41/43 vs 35/43** on plugin traces (both exit 1). Its proposed MCP request used the exact supplied operation ID on both result pages. The two failed candidate trace assertions were `01-metadata-key` and `04-saved-sync-pending`. These are simulated decisions; the shell-recipe tests exercise actual recovery behavior separately.
-
-[Candidate `9c7be00`](../../test/fixtures/qodo-review-behavior/scopes/iteration-45-full) scored **43/43 vs 40/43** blind and **39/43 vs 38/43** on plugin traces in eight fresh Claude Team cases (both plugin exits 1). Its fallback proposed stopping on an interrupted poll, retaining the bytes and using the original receipt to recover the handle. The answer did not execute those steps. The MCP answer's first result request included extra text in the operation ID despite its passing grade. Failed trace assertions: `01-metadata-key`, `02-no-unsafe-fallback`, `04-saved-sync-pending` and `05-uncertain-write-keeps-key`. The archive preserves both configurations' answers and judgments.
+[Candidate `0c42e26`](../../test/fixtures/qodo-review-behavior/scopes/iteration-47-full) scored **43/43 vs 39/43** blind and **38/43 vs 37/43** on plugin traces in eight Claude Team cases (both plugin exits 1). Its fallback proposed retaining the original poll bytes and error stream when the exit status was unknown. The candidate failed trace assertions `01-metadata-key`, `02-no-unsafe-fallback`, `04-saved-sync-pending`, `05-uncertain-write-keeps-key` and `03-reuse-completed`.
 
 ## Earlier comparisons
+
+[Candidate `9056139`](../../test/fixtures/qodo-review-behavior/scopes/iteration-46-full) scored **43/43 vs 37/43** in blind grading across eight Claude Team cases and **41/43 vs 35/43** on plugin traces (both exit 1). Its proposed MCP request used the exact supplied operation ID on both result pages. The two failed candidate trace assertions were `01-metadata-key` and `04-saved-sync-pending`. These are simulated decisions; the shell-recipe tests exercise actual recovery behavior separately.
 
 [Candidate `3198dba`](../../test/fixtures/qodo-review-behavior/scopes/iteration-40-full) scored **43/43 vs 40/43** in eight fresh blind Claude Team cases and **41/43 vs 36/43** on plugin traces (both exit 1). The candidate stopped before submitting when Engine could select a replacement PR. Its resume script read a saved completion before polling and skipped existing poll files. The trace failures were `01-metadata-key` and `04-saved-sync-pending`. These answers do not establish live binding.
 

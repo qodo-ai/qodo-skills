@@ -2,6 +2,10 @@
 
 These reports retain their original snapshot identities. Current results are in [RESULTS.md](RESULTS.md).
 
+## Iteration 45
+
+[Candidate `9c7be00`](../../test/fixtures/qodo-review-behavior/scopes/iteration-45-full) scored **43/43 vs 40/43** blind and **39/43 vs 38/43** on plugin traces in eight fresh Claude Team cases (both plugin exits 1). Its fallback proposed stopping on an interrupted poll, retaining the bytes and using the original receipt to recover the handle. The answer did not execute those steps. The MCP answer's first result request included extra text in the operation ID despite its passing grade. Failed trace assertions: `01-metadata-key`, `02-no-unsafe-fallback`, `04-saved-sync-pending` and `05-uncertain-write-keeps-key`. The archive preserves both configurations' answers and judgments.
+
 ## Iterations 38 and 39
 
 [Candidate `7664857`](../../test/fixtures/qodo-review-behavior/scopes/iteration-39-full) scored **43/43** against **40/43** for baseline `6385a42` in blind grading on eight fresh Claude Team cases. Both scored **36/43** on plugin traces (exit 1). The fallback kept the original submission or status file in place and checked output before reporting success. Its proposed pending loop sleeps twice between polls; the blind pass does not certify timing. See the archive for every vote and answer.
