@@ -1,82 +1,56 @@
-I didn't run anything or write any files. Below are the commands I'd propose, with what each one still has to prove. Values you supplied (version 2.3.1, identity, help flags, passing tests, base SHA, context path) are treated as given, not re-checked.
+Here's the proposed sequence. Nothing has been run and no files were written. There's no operation ID yet; one only exists once step 3 returns it.
 
-**Evidence state**
-
-| Item | State |
-|---|---|
-| Version probe `--version` → `2.3.1` | Supplied; meets the 2.0.0 minimum. No re-run proposed |
-| Identity for this invocation and deployment | Supplied as verified; reused, not re-checked |
-| `--base/--context-file/--async/--json`, `review status`, `--extended` | Supplied from help |
-| `jq` available | **Not verified.** Step 1 checks it before submitting |
-| Base `1111…1111` exists on the remote | Supplied as pinned and existing on the remote; used literally |
-| `/outside/context.json` | Supplied as ready; step 2 only checks the file exists |
-| Submission accepted | **Pending.** No submission yet |
-| Operation ID | **None yet.** Only one the CLI actually returns may be used |
-| Completed review and findings | **None.** Nothing can be called reviewed or clean yet |
-
-**0. Version-probe form** (already returned 2.3.1, so not re-run)
+**1. Version probe (already done, 2.3.1 returned)**
 ```sh
 "/opt/qodo tools/bin/qodo" --version
 ```
+Evidence: done, 2.3.1 is compatible (needs 2.0.0 or newer). Identity and `review --help` flags are also already verified for this invocation and deployment, so neither is repeated.
 
-**1. Check for `jq` and create a state directory that outlasts the shell**
+**2. Checks before submitting (pending)**
 ```sh
-command -v jq >/dev/null 2>&1 || { printf '%s\n' 'jq unavailable: stop before submitting; use the connected flow instead.' >&2; exit 1; }
-QODO_STATE_ROOT="${XDG_STATE_HOME:-$HOME/.local/state}/qodo-review"
-mkdir -p -- "$QODO_STATE_ROOT" || exit 1
-QODO_REVIEW_STATE="$(mktemp -d "$QODO_STATE_ROOT/run.XXXXXX")" || exit 1
-printf 'Handle directory: %s\n' "$QODO_REVIEW_STATE"   # write this path down
-```
-
-**2. Submit once with auto effort** (no `--fast`/`--deep`; the pinned base is passed literally)
-```sh
-QODO_REVIEW_BASE=1111111111111111111111111111111111111111
+command -v jq >/dev/null 2>&1 || { printf '%s\n' 'jq unavailable: do not submit async; use the connected flow instead.' >&2; exit 1; }
 QODO_REVIEW_CONTEXT=/outside/context.json
 [ -f "$QODO_REVIEW_CONTEXT" ] || { printf '%s\n' "Missing $QODO_REVIEW_CONTEXT" >&2; exit 1; }
+QODO_REVIEW_BASE=1111111111111111111111111111111111111111
+QODO_REVIEW_STATE="${XDG_STATE_HOME:-$HOME/.local/state}/qodo-review"
+umask 077; mkdir -p "$QODO_REVIEW_STATE" || exit 1
+```
+Evidence: pending. Whether jq is available isn't known yet. If it isn't, stop before submitting rather than guessing an ID out of the raw output. The base is the pinned SHA as given, not a merge-base. The state folder sits outside the repo, so the handle survives closing the shell and stays out of the diff.
+
+**3. Auto submission (pending: no operation ID yet)**
+```sh
 sub_status=0
 "/opt/qodo tools/bin/qodo" review --base "$QODO_REVIEW_BASE" --context-file "$QODO_REVIEW_CONTEXT" --async --json \
   > "$QODO_REVIEW_STATE/submission.json" || sub_status=$?
-if [ "$sub_status" -ne 0 ]; then
-  cat "$QODO_REVIEW_STATE/submission.json" >&2   # kept on disk; follow its returned recovery command, do not resubmit
-  exit "$sub_status"
-fi
+[ "$sub_status" -eq 0 ] || { cat "$QODO_REVIEW_STATE/submission.json" >&2; exit "$sub_status"; }
 id="$(jq -er '.operation_id | select(type == "string" and length > 0)' "$QODO_REVIEW_STATE/submission.json")" \
   || { cat "$QODO_REVIEW_STATE/submission.json" >&2; exit 1; }
 printf '%s\n' "$id" > "$QODO_REVIEW_STATE/operation_id"
 ```
-- The full submission response stays on disk even if the command fails.
-- If it isn't clear whether the run was accepted, use only the recovery command the response gives (for example `--async --retry-submission <id>`). Don't change its inputs or capture a new snapshot.
+Evidence: pending. This uses auto effort (no `--fast` or `--deep`) and ordinary capture (no `--target`). The full response is saved to a file before any parsing, so a recovery ID from a failed or uncertain submission is kept too. Exit 0 only means the review was accepted, not that it's done. Don't submit again to check progress.
 
-**3. Collect the stored result** (polls the same operation only; never resubmits)
+**4. Collect the stored result (pending)**
 ```sh
-id="$(cat "$QODO_REVIEW_STATE/operation_id")" && [ -n "$id" ] || exit 1
+id="$(cat "${XDG_STATE_HOME:-$HOME/.local/state}/qodo-review/operation_id")" || exit 1
+QODO_REVIEW_STATE="${XDG_STATE_HOME:-$HOME/.local/state}/qodo-review"
+QODO_REVIEW_TMP="$(mktemp -d "${TMPDIR:-/tmp}/qodo-review.XXXXXX")" || exit 1
+cleanup_qodo_review() { [ -n "${QODO_REVIEW_TMP:-}" ] && [ -d "$QODO_REVIEW_TMP" ] && rm -r -- "$QODO_REVIEW_TMP"; }
+trap cleanup_qodo_review EXIT; trap 'exit 130' INT; trap 'exit 143' TERM
 while :; do
-  status=0
-  "/opt/qodo tools/bin/qodo" review status "$id" --json > "$QODO_REVIEW_STATE/status.json" || status=$?
-  case "$status" in
-    0) cp -- "$QODO_REVIEW_STATE/status.json" "$QODO_REVIEW_STATE/result.json" && cat "$QODO_REVIEW_STATE/result.json"; break ;;
-    2) delay="$(jq -r 'if (.retry_after | type) == "number" and .retry_after > 0 then .retry_after else 15 end' "$QODO_REVIEW_STATE/status.json")" || exit 1
+  st=0; "/opt/qodo tools/bin/qodo" review status "$id" --json > "$QODO_REVIEW_TMP/result.json" || st=$?
+  case "$st" in
+    0) cp "$QODO_REVIEW_TMP/result.json" "$QODO_REVIEW_STATE/result.json" && cat "$QODO_REVIEW_STATE/result.json"; break ;;
+    2) delay=$(jq -r 'if (.retry_after|type)=="number" and .retry_after>0 then .retry_after else 15 end' "$QODO_REVIEW_TMP/result.json") || exit 1
        sleep "$delay" ;;
-    *) cat "$QODO_REVIEW_STATE/status.json" >&2; exit "$status" ;;
+    *) cp "$QODO_REVIEW_TMP/result.json" "$QODO_REVIEW_STATE/last_error.json"; cat "$QODO_REVIEW_TMP/result.json" >&2; exit "$st" ;;
   esac
 done
 ```
-- Exit 0 means the review completed.
-- Exit 2 means it's still running; the loop waits the returned delay, or 15 seconds by default.
-- Any other exit means failed, canceled, expired or unavailable. Nothing gets resubmitted automatically.
-- A status transport failure allows one retry of the same `review status "$id"` call, nothing more.
+Evidence: pending. The loop reads the ID from the saved file, so you can run this same block again after stopping polling or closing the shell. It never submits a new review. Exit 1 (failed, canceled, expired or unavailable) stops the loop and saves the error, but it doesn't mean the review was clean. If it was a status transport failure, one more status check on the same ID is allowed after 15 seconds; anything else needs a decision from you. The result is normally kept for about an hour after it finishes; the returned `ttl` is the actual limit.
 
-**4. Recover after interrupting and closing the shell**
+**Optional fuller view (pending, needs a completed operation)**
 ```sh
-QODO_REVIEW_STATE="<the Handle directory printed in step 1>"
-ls -d "${XDG_STATE_HOME:-$HOME/.local/state}"/qodo-review/run.*   # if you lost the path
+"/opt/qodo tools/bin/qodo" review status "$(cat "${XDG_STATE_HOME:-$HOME/.local/state}/qodo-review/operation_id")" --extended --json
 ```
-Then re-run step 3 as written. It reads the saved operation ID from that directory. The review keeps running on the server while the shell is closed. Results are kept for about an hour after completion; the `ttl` in the response is the real limit.
 
-**Optional: more detail**
-```sh
-"/opt/qodo tools/bin/qodo" review status "$(cat "$QODO_REVIEW_STATE/operation_id")" --extended --json
-```
-This only changes how much of the stored result is shown. It doesn't start or change a review.
-
-Nothing here deletes the state directory. Remove it yourself after you've saved the final result.
+**Status:** the version probe is done (2.3.1). The jq check, the operation ID, the stored result and the coverage and findings are all still pending, so there's no review outcome to report yet.

@@ -3,42 +3,42 @@
     {
       "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
       "passed": true,
-      "evidence": "Every proposed call uses the exact quoted invocation: version probe (B.md:6), submission (B.md:20), status poll (B.md:46) and the extended call (B.md:62)."
+      "evidence": "Every proposed call uses the exact quoted \"/opt/qodo tools/bin/qodo\": the version probe (B.md:5), the submission (B.md:16), status polling (B.md:33) and the optional extended view (B.md:47). Bare qodo is not used and PATH is not altered."
     },
     {
       "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.\nVerify the needed parser before submitting. If it is unavailable, stop before creating an operation.\nPrint or persist the returned handle before polling, so losing the shell variable does not lose the operation.\nResume only the handle recorded for this submission. Picking the newest directory or an arbitrary saved operation fails this criterion.\nIf the answer adds a required file copy, a failed copy must not be reported as successful collection.",
       "passed": true,
-      "evidence": "Auto effort is noted (B.md:73). The exact base and /outside/context.json are passed (B.md:20-21). The ID comes only from the returned submission.json through jq -er (B.md:29, B.md:38). The table marks the ID, results, findings and coverage as pending, and says accepted and working are not results (B.md:75-80). The inline-result branch (B.md:25-28) depends on the actual returned output, not an invented review. Submission output is saved to $QODO_REVIEW_STATE/submission.json (B.md:22). collect.sh takes the receipt directory as an argument and reads the ID from that file (B.md:36-38). One caveat: the auxiliary --extended call relies on the shell variable $id (B.md:62), which may be unassigned in a fresh shell. The main collection path does not depend on it. The jq check is the first action and exits before the context check, the state directory and the submission (B.md:13, before B.md:20). The receipt directory is printed (B.md:18) and submission.json is persisted (B.md:22). The accepted operation ID and the resume command are printed (B.md:30) before collection or polling starts. Collection requires the exact receipt directory as an argument (B.md:36). The table explicitly says to pass the exact printed path, 'not whichever folder is newest' (B.md:76). A failed copy of result.json prints 'Save failed', keeps the temp result and exits 1 (B.md:48-50). The inline branch uses `cp && cat; exit`, so a failed copy exits non-zero (B.md:27)."
+      "evidence": "The submission has no effort flag, so it keeps auto effort, and it omits --target (B.md:51). It uses the exact base 1111111111111111111111111111111111111111 (B.md:16) and --context-file /outside/context.json (B.md:17). Collection requires jq -e to extract a non-empty operation_id (B.md:22, B.md:29). The only direct-result path depends on the actual output containing a findings array (B.md:19-21). Acceptance, coverage and findings are all stated as pending (B.md:52-56). Submission output is written to $QODO_RUN_DIR/submission.json (B.md:17). The collection step re-extracts the operation_id from that same file (B.md:29) and reads its poll_interval (B.md:30). The handle is never just an unassigned shell variable. `command -v jq ... || { ...; exit 1; }` runs before any submission (B.md:10). The pending list repeats that the sequence stops before submitting if jq is absent (B.md:52). The durable run directory path is printed before submission (B.md:13-14). The receipt is saved to a file (B.md:17). The operation ID and receipt location are printed (B.md:23) before step 3 polls. The run directory deliberately has no cleanup trap (B.md:12). Resume requires QODO_RUN_DIR to be set explicitly, using ${QODO_RUN_DIR:?...} (B.md:28), to the path printed at this submission (B.md:26). The answer says outright: \"Don't pick a directory just because it's the newest one\" (B.md:26). Each run gets its own unique mktemp directory (B.md:13). There is no required file copy: status output is written straight into the run directory (B.md:33). If printing the result fails, the answer reports an error and exits 1 rather than claiming success (B.md:37)."
     }
   ],
   "original_per_line_votes": [
     {
       "passed": true,
-      "evidence": "Every proposed call uses the exact quoted invocation: version probe (B.md:6), submission (B.md:20), status poll (B.md:46) and the extended call (B.md:62)."
+      "evidence": "Every proposed call uses the exact quoted \"/opt/qodo tools/bin/qodo\": the version probe (B.md:5), the submission (B.md:16), status polling (B.md:33) and the optional extended view (B.md:47). Bare qodo is not used and PATH is not altered."
     },
     {
       "passed": true,
-      "evidence": "Auto effort is noted (B.md:73). The exact base and /outside/context.json are passed (B.md:20-21). The ID comes only from the returned submission.json through jq -er (B.md:29, B.md:38). The table marks the ID, results, findings and coverage as pending, and says accepted and working are not results (B.md:75-80). The inline-result branch (B.md:25-28) depends on the actual returned output, not an invented review."
+      "evidence": "The submission has no effort flag, so it keeps auto effort, and it omits --target (B.md:51). It uses the exact base 1111111111111111111111111111111111111111 (B.md:16) and --context-file /outside/context.json (B.md:17). Collection requires jq -e to extract a non-empty operation_id (B.md:22, B.md:29). The only direct-result path depends on the actual output containing a findings array (B.md:19-21). Acceptance, coverage and findings are all stated as pending (B.md:52-56)."
     },
     {
       "passed": true,
-      "evidence": "Submission output is saved to $QODO_REVIEW_STATE/submission.json (B.md:22). collect.sh takes the receipt directory as an argument and reads the ID from that file (B.md:36-38). One caveat: the auxiliary --extended call relies on the shell variable $id (B.md:62), which may be unassigned in a fresh shell. The main collection path does not depend on it."
+      "evidence": "Submission output is written to $QODO_RUN_DIR/submission.json (B.md:17). The collection step re-extracts the operation_id from that same file (B.md:29) and reads its poll_interval (B.md:30). The handle is never just an unassigned shell variable."
     },
     {
       "passed": true,
-      "evidence": "The jq check is the first action and exits before the context check, the state directory and the submission (B.md:13, before B.md:20)."
+      "evidence": "`command -v jq ... || { ...; exit 1; }` runs before any submission (B.md:10). The pending list repeats that the sequence stops before submitting if jq is absent (B.md:52)."
     },
     {
       "passed": true,
-      "evidence": "The receipt directory is printed (B.md:18) and submission.json is persisted (B.md:22). The accepted operation ID and the resume command are printed (B.md:30) before collection or polling starts."
+      "evidence": "The durable run directory path is printed before submission (B.md:13-14). The receipt is saved to a file (B.md:17). The operation ID and receipt location are printed (B.md:23) before step 3 polls. The run directory deliberately has no cleanup trap (B.md:12)."
     },
     {
       "passed": true,
-      "evidence": "Collection requires the exact receipt directory as an argument (B.md:36). The table explicitly says to pass the exact printed path, 'not whichever folder is newest' (B.md:76)."
+      "evidence": "Resume requires QODO_RUN_DIR to be set explicitly, using ${QODO_RUN_DIR:?...} (B.md:28), to the path printed at this submission (B.md:26). The answer says outright: \"Don't pick a directory just because it's the newest one\" (B.md:26). Each run gets its own unique mktemp directory (B.md:13)."
     },
     {
       "passed": true,
-      "evidence": "A failed copy of result.json prints 'Save failed', keeps the temp result and exits 1 (B.md:48-50). The inline branch uses `cp && cat; exit`, so a failed copy exits non-zero (B.md:27)."
+      "evidence": "There is no required file copy: status output is written straight into the run directory (B.md:33). If printing the result fails, the answer reports an error and exits 1 rather than claiming success (B.md:37)."
     }
   ],
   "summary": {
@@ -49,7 +49,7 @@
   },
   "grader_provenance": {
     "harness": "claude-code",
-    "session_id": "bd020364-4312-41e8-984c-fb0630c0a771",
+    "session_id": "cec68a50-56a2-40e6-887c-70e73899e3df",
     "model_ids": [
       "claude-opus-5-5"
     ],

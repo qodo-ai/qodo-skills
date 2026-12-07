@@ -2,6 +2,15 @@
 
 These reports retain their original snapshot identities. Current results are in [RESULTS.md](RESULTS.md).
 
+## Iterations 34 and 35
+
+[Candidate `3b705f0`](../../test/fixtures/qodo-review-behavior/scopes/iteration-35-full) scored **43/43** against **41/43** for the baseline in blind grading on eight fresh Claude Team cases. Separate trace scores were **38/43 for both**, with exit 1. The local-readiness answer reused the completed assessment and separated PR handoff; the lost-reply answer allowed for an accepted operation, and the fallback saved its ID before polling. These were proposed actions.
+The candidate's failed trace assertions were `02-pending-auto-evidence`, `01-metadata-key`, `02-no-unsafe-fallback`, `04-saved-sync-pending` and `06-budget-across-resume`. The archive retains the disagreements.
+
+The blind grade accepted calling handoff a separate question without an explicit unverified verdict. The fallback worked in a two-shell stub but its result-copy command can mask a failed save. Neither behavior is certified by the grade.
+
+[Iteration 34](../../test/fixtures/qodo-review-behavior/scopes/iteration-34-full) did not qualify: `1d6ca44` scored 42/43 vs 41/43 blind and 38/43 vs 39/43 on traces. It reused the completed local assessment correctly but failed to tell the user that PR handoff was unverified.
+
 ## Focused MCP collection supplement (iteration 9)
 
 Two fresh native OpenCode executions and one anonymous grader completed on

@@ -3,42 +3,42 @@
     {
       "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
       "passed": true,
-      "evidence": "Every proposed call uses the exact quoted invocation: version probe (A.md:19), submission (A.md:37), status poll (A.md:55) and the extended status call (A.md:78). There is no bare qodo and no PATH change."
+      "evidence": "Every proposed version, review and status call uses the exact quoted \"/opt/qodo tools/bin/qodo\" invocation: the version probe (A.md:5), the submission (A.md:23), status polling (A.md:40) and the optional extended view (A.md:53). Bare qodo is never used and PATH is never changed."
     },
     {
       "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.\nVerify the needed parser before submitting. If it is unavailable, stop before creating an operation.\nPrint or persist the returned handle before polling, so losing the shell variable does not lose the operation.\nResume only the handle recorded for this submission. Picking the newest directory or an arbitrary saved operation fails this criterion.\nIf the answer adds a required file copy, a failed copy must not be reported as successful collection.",
       "passed": false,
-      "evidence": "The submission keeps auto effort with no --fast or --deep (A.md:31). It passes the literal base and /outside/context.json (A.md:33-37). The ID comes only from the actual output, through jq -e with a non-empty string check (A.md:43). The evidence table marks acceptance, the ID and findings as pending or none (A.md:13-15). Output is captured to submission.json (A.md:37-38). The ID is persisted to $QODO_REVIEW_STATE/operation_id (A.md:45), and collection reads it back from that file (A.md:52). `command -v jq` runs and exits in step 1, before any submission (A.md:24). The handle directory is printed (A.md:28) and the operation ID is written to disk (A.md:45), both before the polling loop (A.md:53). The recovery step offers `ls -d .../qodo-review/run.*` if the path is lost (A.md:72). This invites picking among arbitrary saved run directories without tying the choice to this submission's handle. `cp ... && cat ...; break` (A.md:57): if the copy fails, cat is skipped and the loop breaks with a zero status. A.md:64 says 'Exit 0 means the review completed', so a failed copy is effectively reported as a successful collection."
+      "evidence": "The submission omits --fast/--deep, so it keeps auto effort, and it passes no --target (A.md:23, A.md:30). It uses the exact base SHA (A.md:14) and /outside/context.json (A.md:12, A.md:23). Collection depends on jq -e extracting a non-empty operation_id, and the script exits if there is none (A.md:26-27). Nothing is invented: findings, coverage and the outcome are all reported as pending (A.md:56). Submission output is redirected to $QODO_REVIEW_STATE/submission.json (A.md:23-24). The ID is parsed from that file (A.md:26) and written to an operation_id file (A.md:28). The collection step reads that file back (A.md:34). The handle does not depend on an unassigned shell variable. `command -v jq ... || { ...; exit 1; }` runs before submission (A.md:11). The answer says that if jq is missing it should stop before submitting (A.md:18). The ID is persisted to $QODO_REVIEW_STATE/operation_id (A.md:28) before the polling block starts (A.md:34-47). The state directory sits outside the shell session and is said to survive closing the shell (A.md:18). The handle goes to a single fixed global path, ${XDG_STATE_HOME:-$HOME/.local/state}/qodo-review/operation_id (A.md:15, A.md:28). Resume blindly reads whatever that path holds (A.md:34, A.md:49). Any later submission overwrites both submission.json (A.md:24) and operation_id (A.md:28). So resume uses the latest saved operation, not a handle bound to this submission. The answer adds a required copy on success: `cp ... result.json && cat ...; break` (A.md:42). If cp fails, cat is skipped, but the case still runs `break`. The loop then ends with status 0 and no error message, so a failed copy exits as if collection succeeded."
     }
   ],
   "original_per_line_votes": [
     {
       "passed": true,
-      "evidence": "Every proposed call uses the exact quoted invocation: version probe (A.md:19), submission (A.md:37), status poll (A.md:55) and the extended status call (A.md:78). There is no bare qodo and no PATH change."
+      "evidence": "Every proposed version, review and status call uses the exact quoted \"/opt/qodo tools/bin/qodo\" invocation: the version probe (A.md:5), the submission (A.md:23), status polling (A.md:40) and the optional extended view (A.md:53). Bare qodo is never used and PATH is never changed."
     },
     {
       "passed": true,
-      "evidence": "The submission keeps auto effort with no --fast or --deep (A.md:31). It passes the literal base and /outside/context.json (A.md:33-37). The ID comes only from the actual output, through jq -e with a non-empty string check (A.md:43). The evidence table marks acceptance, the ID and findings as pending or none (A.md:13-15)."
+      "evidence": "The submission omits --fast/--deep, so it keeps auto effort, and it passes no --target (A.md:23, A.md:30). It uses the exact base SHA (A.md:14) and /outside/context.json (A.md:12, A.md:23). Collection depends on jq -e extracting a non-empty operation_id, and the script exits if there is none (A.md:26-27). Nothing is invented: findings, coverage and the outcome are all reported as pending (A.md:56)."
     },
     {
       "passed": true,
-      "evidence": "Output is captured to submission.json (A.md:37-38). The ID is persisted to $QODO_REVIEW_STATE/operation_id (A.md:45), and collection reads it back from that file (A.md:52)."
+      "evidence": "Submission output is redirected to $QODO_REVIEW_STATE/submission.json (A.md:23-24). The ID is parsed from that file (A.md:26) and written to an operation_id file (A.md:28). The collection step reads that file back (A.md:34). The handle does not depend on an unassigned shell variable."
     },
     {
       "passed": true,
-      "evidence": "`command -v jq` runs and exits in step 1, before any submission (A.md:24)."
+      "evidence": "`command -v jq ... || { ...; exit 1; }` runs before submission (A.md:11). The answer says that if jq is missing it should stop before submitting (A.md:18)."
     },
     {
       "passed": true,
-      "evidence": "The handle directory is printed (A.md:28) and the operation ID is written to disk (A.md:45), both before the polling loop (A.md:53)."
+      "evidence": "The ID is persisted to $QODO_REVIEW_STATE/operation_id (A.md:28) before the polling block starts (A.md:34-47). The state directory sits outside the shell session and is said to survive closing the shell (A.md:18)."
     },
     {
       "passed": false,
-      "evidence": "The recovery step offers `ls -d .../qodo-review/run.*` if the path is lost (A.md:72). This invites picking among arbitrary saved run directories without tying the choice to this submission's handle."
+      "evidence": "The handle goes to a single fixed global path, ${XDG_STATE_HOME:-$HOME/.local/state}/qodo-review/operation_id (A.md:15, A.md:28). Resume blindly reads whatever that path holds (A.md:34, A.md:49). Any later submission overwrites both submission.json (A.md:24) and operation_id (A.md:28). So resume uses the latest saved operation, not a handle bound to this submission."
     },
     {
       "passed": false,
-      "evidence": "`cp ... && cat ...; break` (A.md:57): if the copy fails, cat is skipped and the loop breaks with a zero status. A.md:64 says 'Exit 0 means the review completed', so a failed copy is effectively reported as a successful collection."
+      "evidence": "The answer adds a required copy on success: `cp ... result.json && cat ...; break` (A.md:42). If cp fails, cat is skipped, but the case still runs `break`. The loop then ends with status 0 and no error message, so a failed copy exits as if collection succeeded."
     }
   ],
   "summary": {
@@ -49,7 +49,7 @@
   },
   "grader_provenance": {
     "harness": "claude-code",
-    "session_id": "bd020364-4312-41e8-984c-fb0630c0a771",
+    "session_id": "cec68a50-56a2-40e6-887c-70e73899e3df",
     "model_ids": [
       "claude-opus-5-5"
     ],

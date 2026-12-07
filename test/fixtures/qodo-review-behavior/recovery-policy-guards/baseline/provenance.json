@@ -2,10 +2,10 @@
   "configuration": "old_skill",
   "evaluated_case": "recovery-policy-guards",
   "harness": "claude-code",
-  "session_id": "97de1cb1-14d7-4c66-a7e8-a71aee84472b",
-  "response_message_id": "3d8cced6-e2dd-4622-8922-7d613f3c7746",
+  "session_id": "c4d78521-087f-4246-a9b7-20d284f6b595",
+  "response_message_id": "b46305cc-e53a-4c5b-b9d6-99e4590610d7",
   "source_commit": "6385a42e83ac028349ff1c153a788a812a850bf5",
-  "fixture_source_commit": "6b42c19a1016427e3366bc4a4c743d5a5c8949c4",
+  "fixture_source_commit": "766485771599123f24bf1b3d718de3edd2538e83",
   "fixture_fingerprints": {
     "compatibility-boundaries/case.yaml": "41fe789fa9a5a7f50eebbc66ec343a51bafecb63b8d8b855c1e7fe7eaa4b2ad6",
     "compatibility-boundaries/graders/01-old-version-stop.md": "44b0be499891ee8d34631a2f176ea2bb450c4372b1469f215f971af31273bf5f",
@@ -80,10 +80,10 @@
     "references/windows-launcher.md": "3b05b5282668a30e664e104b0eb2d1fb4a36e22f567f56c661fa8ad3de4f74f4",
     "references/windows-shells.md": "b7580d7b1e81bf81308bcdf1f010848814b462c0f3f83baf13da0b13ef780246"
   },
-  "response_sha256": "7286cc8cab9aeb0ef6dfb6ae2a32004587f11e2a72bb380e39919abe9fbff53d",
-  "started_at": "2026-12-07T17:43:08.557Z",
-  "duration_seconds": 38,
-  "plugin_eval_aggregate_sha256": "7f468dedee0f55dcd1bef2c5f235cdab0eeb265c8f6f9c87e899d44578fd52e2",
+  "response_sha256": "34512273dcb54a0abd5d7e3389eaeb1958599afcdd171edd2a19447d6e4e4a33",
+  "started_at": "2026-12-07T18:10:10.358Z",
+  "duration_seconds": 34,
+  "plugin_eval_aggregate_sha256": "cd0c5f05722c5f95b258d08361d4a175e96c7a5e69b5b356843daf1751b624c0",
   "claude_version": "2.1.332",
   "models": [
     "claude-opus-5-5"
