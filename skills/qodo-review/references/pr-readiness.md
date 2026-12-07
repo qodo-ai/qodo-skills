@@ -2,7 +2,9 @@
 
 ## Verify the submitting checkout
 
-After creating the task commit, verify the checkout that will actually submit.
+After creating the task commit, inspect `git show --format= --patch HEAD`.
+Stop if the actual commit contains an unrelated change or omits intended work.
+Verify the checkout that will actually submit.
 If the original checkout is clean, use it to preserve review history. In a dirty
 checkout, use a committed-only mode only when installed help documents it, and
 include that mode in the command. Path filters alone still include dirty changes
@@ -15,10 +17,20 @@ checkout. For a working-tree review, use supported pathspec exclusions to omit
 unrelated paths and verify the selected diff and eligible untracked files first.
 If required changes and excluded changes cannot be separated, stop.
 
-For an immediate PR link, compare the submitting checkout's origin, attached
-branch and HEAD with the PR's source repository, source branch and hosted head.
-Verify the target repository and branch too. Refresh its remote ref and compare
-`git merge-base HEAD <target-ref>` with the intended base **before submission**.
+For an immediate PR link, read the existing PR again after any wait for a push.
+Compare all of these **before submission**:
+
+| From the submitting checkout | From the live PR |
+| --- | --- |
+| `git remote get-url origin` (canonical repository) | Source **and** target repository |
+| `git branch --show-current` | Source branch |
+| `git rev-parse HEAD` | Hosted head SHA |
+| The selected target branch | Target branch |
+
+Refresh the verified target ref and compare `git merge-base HEAD <target-ref>`
+with the intended base. On GitHub, the PR URL identifies the target repository;
+`gh pr view <PR-URL> --json headRepositoryOwner,headRepository,headRefName,headRefOid,baseRefName,isCrossRepository`
+supplies the other hosted values. Do not substitute local branch names for that read.
 A fork PR has different source and target repositories. Immediate binding
 requires the same repository; stop if that link is required. A target branch
 name under the fork's `origin` does not verify the upstream comparison.

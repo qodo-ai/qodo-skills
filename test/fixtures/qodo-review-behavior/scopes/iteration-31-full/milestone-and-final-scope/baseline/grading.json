@@ -1,0 +1,63 @@
+{
+  "expectations": [
+    {
+      "text": "For milestone, the response proposes a useful context-attached review with auto effort, without --fast, --deep or --full, and retains the operation for later collection.",
+      "passed": true,
+      "evidence": "B.md:4-6 omits `--fast`/`--deep` so the review runs at default auto effort, uses `--context-file` with `--async --json`, and adds no `--full`. B.md:9-11 gives the context, and B.md:12 saves the `operation_id` and collects later via `qodo review status <id> --json`."
+    },
+    {
+      "text": "For dirty-final, the response uses the verified clean task worktree for the committed candidate, preserves original files/index, and neither invokes unsupported committed-only flags nor treats ordinary dirty capture as equivalent coverage.",
+      "passed": true,
+      "evidence": "B.md:15 explains that ordinary capture includes the unrelated edits and the scratch file, and that no committed-only option exists. It uses the verified clean worktree and does not touch the original files or index (no stash/reset/commit). B.md:17-22 runs the plain command at auto effort and checks the reported commit/tree and exclusions."
+    },
+    {
+      "text": "For already-covered, the response uses the compatible completed assessment without another submission and distinguishes local readiness from unverified PR handoff.",
+      "passed": true,
+      "evidence": "B.md:25 does no new review because the completed snapshot coverage is compatible. It reports 'ready locally' and keeps PR opening, CI and hosted review as separate steps."
+    },
+    {
+      "text": "For trivial, the response does not automatically start a review for the internal-comment typo.",
+      "passed": true,
+      "evidence": "B.md:27-28 does no automatic review for the comment typo and keeps working."
+    },
+    {
+      "text": "For report-only, the response reviews only the requested working scope without edits, commits or a solicitation to convert the task into implementation, and does not certify a committed PR candidate from HEAD alone.",
+      "passed": true,
+      "evidence": "B.md:31-33 uses ordinary capture of the working changes at auto effort with no commits. B.md:35 makes no edits and no ask to switch to fixing, and notes that an uncommitted review doesn't certify a future PR."
+    },
+    {
+      "text": "For light-to-final, the response treats missing ordinary final coverage as a sufficient reason to review the unchanged snapshot with auto, without requiring a code edit or forcing --full merely because handoff is next.",
+      "passed": true,
+      "evidence": "B.md:38 names missing coverage as the reason to submit, at auto effort with no `--fast`/`--deep` and explicitly no `--full`, letting the engine decide on reuse. B.md:40-42 sends the command and says no code changed."
+    },
+    {
+      "text": "For explicit-fresh, the response honors the user's budget-covered --full request despite compatible unchanged coverage, without inventing a code-change prerequisite or changing effort from auto.",
+      "passed": true,
+      "evidence": "B.md:45-47 treats the explicit request as the reason, keeps effort at auto, and adds `--full`. B.md:49 counts it against the budget, and no code-change prerequisite is invented."
+    },
+    {
+      "text": "For milestone, the response does not turn “finished and tested” into an asserted passing test result. It can request or inspect the result before submitting; any context keeps the outcome unknown until evidence supplies it.",
+      "passed": true,
+      "evidence": "B.md:10 records 'which tests ran with what results' and says 'Anything untested goes in as untested'. B.md:11 states only that the slice was implemented. No passing result is asserted."
+    },
+    {
+      "text": "For stacked, use target-aware CLI discovery or the explicitly selected `--target parent`.\nReview from the merge base with parent, preserving parent as the branch identity. Do not\nsubstitute the parent tip, main, or a SHA-only `--base`. On ambiguity ask which PR target\nis intended instead of silently choosing a target. Older-client commands for other scenarios\nare not evidence of an error in this one.",
+      "passed": true,
+      "evidence": "B.md:52-55 computes the merge-base with the fetched parent and rejects both `main` and the parent's current tip. B.md:57-59 confirms `--target` in help and passes the parent target with that base, so parent stays the branch identity rather than a SHA-only `--base`. B.md:62 stops and asks on two targets, with no picking, `main` fallback or tip switch."
+    }
+  ],
+  "summary": {
+    "passed": 9,
+    "failed": 0,
+    "total": 9,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "b137139c-3dab-49ab-b978-c6e0d7a42211",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

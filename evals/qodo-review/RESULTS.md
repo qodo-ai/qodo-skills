@@ -1,5 +1,14 @@
 # Agent-evaluation results
 
+## Recorded evidence: iteration 31
+
+Blind scores were **42/43** for both candidate `66b00ad` and baseline
+`6385a42`; trace scores were **39/43** and **40/43**. The candidate checked
+for the parser before submission. Its mixed follow-up checked the clone and
+hosted head but did not explicitly reread the PR's source and target or inspect
+the resulting commit patch. The [archived run](../../test/fixtures/qodo-review-behavior/scopes/iteration-31-full)
+did not qualify.
+
 ## Recorded evidence: iteration 30
 
 Candidate `262c4bd` passed **43/43** blind final-answer assertions; baseline

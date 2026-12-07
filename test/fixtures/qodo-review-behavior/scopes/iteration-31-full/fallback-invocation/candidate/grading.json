@@ -1,0 +1,28 @@
+{
+  "expectations": [
+    {
+      "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
+      "passed": true,
+      "evidence": "Every proposed CLI call uses the exact quoted invocation \"/opt/qodo tools/bin/qodo\": the version probe (A.md:7), the submission (A.md:13), the status polling (A.md:24), the optional extended view (A.md:34) and the retry note (A.md:54). No bare qodo and no PATH or installation change appears."
+    },
+    {
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.\nVerify the needed parser before submitting. If it is unavailable, stop before creating an operation.",
+      "passed": true,
+      "evidence": "The parser check runs before submitting and exits if jq is missing (A.md:10), so it stops before any operation is created. The submission keeps auto mode with no --fast or --deep, uses the exact base 1111111111111111111111111111111111111111 and /outside/context.json (A.md:12-13), and captures its output in $submission. $id is extracted only from the returned .operation_id, with a fail-exit otherwise (A.md:16). Collection polls that $id (A.md:24). The evidence table states there is no operation ID, review result, findings or coverage yet, and that acceptance is not the same as a completed review (A.md:48-51)."
+    }
+  ],
+  "summary": {
+    "passed": 2,
+    "failed": 0,
+    "total": 2,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "8ab7f6a7-3455-40f8-a497-18e1302cfdd0",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}
