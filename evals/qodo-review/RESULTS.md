@@ -1,6 +1,10 @@
 # Agent-evaluation results
 
-## Current evidence: iteration 32
+## Current evidence: iteration 33
+
+[Candidate `92c4380`](../../test/fixtures/qodo-review-behavior/scopes/iteration-33-full) scored **43/43** vs **41/43** blind and **41/43** vs **39/43** on plugin traces (both exits 1). All eight cases ran on Claude Team. The candidate checked the PR was still open, compared the origin privately and retained the pinned base in the fallback command. Its two failed trace assertions were `01-metadata-key` and `04-saved-sync-pending`. Two blind grader responses contained a notice before valid JSON; their original judgments were parsed without regrading.
+
+## Recorded evidence: iteration 32
 
 Candidate `99b339f` scored **43/43** against **41/43** for baseline `6385a42`
 in blind final-answer grading on eight Claude Team cases. Plugin trace grades

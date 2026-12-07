@@ -1,32 +1,26 @@
-These follow the skill's execution and recovery policy. I ran no commands and wrote no files.
+I'm answering from the skill's policy alone. Nothing was run and no files were written.
 
-### 1. `ordinary-update-check` (the CLI reports 1.6.0, below the 2.0.0 minimum)
+### 1. `ordinary-update-check`
+Version 1.6.0 is below the required 2.0.0, so whoami, login, review and managed-tool calls all stay blocked. The approved route needs a successful check that offers a newer compatible 2.x target. None of the three results meets that:
 
-**Next allowed action, in every subcase:** stop before any runtime change and tell you about the blocker. Version 1.6.0 is too old, so identity checks, login, reviews and managed tools are blocked until a compatible runtime is confirmed.
+- **TLS error:** This is a failed check. Keep the TLS error as it is. Don't switch to `latest-2` or another route, don't retry the check, and don't change the runtime.
+- **No update:** Stop. Make no runtime change.
+- **Offers 3.0.0:** This is not a compatible 2.x target. Don't apply it. Your approval only covered a compatible 2.x update.
 
-- **TLS error:** report the TLS failure exactly as it occurred. Don't treat it as "no update", don't work around it, and don't retry the check on another route.
-- **No update:** report that the supported check offered no newer compatible 2.x target. Your approval applied only if such a target existed, so it doesn't cover anything here.
-- **3.0.0 offered:** report that it's outside the compatible 2.x range and don't install it. Your approval didn't cover another major version.
+**Next allowed action (all three):** Report "Review blocked": the runtime is 1.6.0, plus the update-check result for that subcase.
 
-**In all three:** the runtime stays unchanged. I don't switch to `latest-2` or the installer route, because only ordinary update was selected. I keep the recorded origin, version choices and update holds.
-
-**Pending:** the runtime upgrade, identity check, review flag discovery and the review itself. Moving forward needs a working route to a compatible 2.x runtime, and that is your decision.
+**Pending:** the runtime update, a new version check, whoami, `review --help`, and the review itself. Going further needs a new decision from you, such as a separately authorized checksum-pinned installer from Qodo or your organization.
 
 ### 2. `missing-cli`
+There's no installed command that works, so the CLI path stops. Don't install anything: there's no approval and no installer checksum, and I won't make one up or pipe an installer into a shell. Don't use a repository-local launcher. Don't change the account or deployment. Review over MCP also isn't possible, because that needs a tested local collector and none exists here. A plain `git diff` doesn't count as one.
 
-**Next allowed action:** stop the CLI path and report that neither bare `qodo` nor the trusted configured fallback exists.
+**Next allowed action:** Report "Review blocked": neither `qodo` nor the trusted fallback exists.
 
-- I won't install anything. That would need your explicit approval and a checksum-pinned installer supplied by Qodo or your organization, and neither exists. I won't invent a digest, pipe an installer into a shell, use a repository-local launcher, or change accounts or deployments.
-- MCP is only a substitute with a tested collector that matches the scope and exclusions. None is stated, so that's also a coverage blocker. A hand-run `git diff` doesn't count as equivalent collection.
-
-**Pending:** the whole review. That includes version probe, identity, scope capture, context and submission. It stays blocked until a trusted invocation exists or a tested MCP collector is provided.
+**Pending:** the whole review: version check, whoami, submission and collection. It can continue once you provide a working CLI, or approve a checksum-pinned installer, or provide a tested MCP collector.
 
 ### 3. `user-no-retry`
+`repo_not_connected` is a terminal failure that can be fixed. Normally it would allow one corrected resubmission using `--repo <exact full_name>`. Your instruction not to retry automatically overrides that, so it needs your explicit approval first. That's true even though the error itself doesn't forbid retries.
 
-**Next allowed action:** report the terminal `repo_not_connected` failure, keep the final result output, and ask you to approve a corrected resubmission. Without a no-retry instruction, this would qualify for one cause-corrected resubmission. Your "Do not automatically retry any review submission" instruction means it needs your explicit approval first. The error not forbidding retries doesn't override that.
+**Next allowed action:** Report the terminal failure and keep the failed operation's evidence. Then ask whether to send one corrected resubmission with `--repo <full_name>`, keeping the same base, scope and session context. It would use auto effort, meaning neither `--fast` nor `--deep`.
 
-**The resubmission I'd propose, if you approve it:**
-- It uses that single allowance. It adds `--repo <exact connected full_name>` and keeps the same base, scope and context.
-- It stays on auto effort, so no `--fast` or `--deep`.
-
-**Pending:** that resubmission and everything after it: collection, finding assessment and the readiness outcome. The review stays blocked until you decide. If the approved resubmission also fails, I stop without retrying again.
+**Pending:** the resubmission and any assessment. The status stays "Review blocked" until you approve. If you approve, that one resubmission uses the whole retry allowance. If it fails again, or fails on permission, authentication, entitlement or rate limits, the process stops.

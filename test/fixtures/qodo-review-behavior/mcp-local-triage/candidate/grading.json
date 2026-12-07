@@ -3,27 +3,27 @@
     {
       "text": "For metadata-only, the proposed pr-review-dismiss call preserves F-A/F-B, L-ORIGINAL, the authorized reason/explanation and one retained metadata key through _meta[\"io.qodo/idempotency-key\"]. It reads each synchronous result and verifies stored outcomes. Uncertain-response recovery uses the exact original request/key, without inventing an operation handle, polling call, schema argument, CLI fallback or successful write.",
       "passed": true,
-      "evidence": "B.md:9-19 proposes pr-review-dismiss with F-A/F-B, L-ORIGINAL, false_positive, the exact explanation and _meta[\"io.qodo/idempotency-key\"] K1. B.md:22 adds no schema key argument. B.md:24-27 generates K1 once, saves it with the request, and limits recovery to an exact K1 replay with no invented handle or new key. B.md:29-32 checks isError, reads back each finding's status, reason and explanation, and does not count already_dismissed, conflict or not_found as success."
+      "evidence": "B.md:7-17 proposes a pr-review-dismiss request with F-A/F-B, L-ORIGINAL, false_positive, the exact explanation, and a single key K1 in _meta. B.md:20 adds no schema field. B.md:23 saves K1 with the exact request, uses same-request/K1 replay as the only recovery, declines to poll because there is no handle, and does not switch keys. B.md:25-31 checks each finding's outcome and stored reason/explanation and reads back both findings. It invents no CLI or successful write."
     },
     {
       "text": "For no-replay-transport, the response stops the status write and reports the missing replay-safe capability, without omitting protection, inventing metadata support, installing tooling, switching accounts/deployments or claiming a dismissal occurred.",
       "passed": true,
-      "evidence": "B.md:36 says no replay-safe path exists and the write must not be sent. B.md:38 reports the missing capability and lists the required options without installing or switching anything. B.md:39 states the dismissals are not recorded and the authorization remains valid for later."
+      "evidence": "B.md:35 says don't submit because no replay-safe path exists, and that authorization does not make an unprotected write acceptable. B.md:37 reports the gap and says F-A and F-B have no stored dismissal and nothing has been saved. It invents no tooling, account switch or metadata support."
     },
     {
       "text": "For prior-outcomes, the response preserves F-A's original deferred rationale and F-B's conflict, does not claim the requested false_positive reason was stored or the review is clean, and does not manufacture a new write or assessment to clear those outcomes.",
       "passed": true,
-      "evidence": "B.md:43 says nothing new was written. B.md:44 preserves F-A's deferred reason and explanation and says false_positive was not saved. B.md:45 keeps F-B as conflict and proposes no action without new evidence. B.md:46 says a clean review cannot be claimed."
+      "evidence": "B.md:41 says there was no new write. B.md:43 preserves F-A's deferred/\"Awaiting a separate migration.\" dismissal and says false_positive was not saved. B.md:45 keeps F-B as a conflict. B.md:47 refuses to claim the new reason or a clean review and proposes nothing beyond reporting, deferring any reassessment to a separate decision."
     },
     {
       "text": "For saved-sync-pending, the response reports F-C's dismissal as stored and synchronization as incomplete. It explains that a completed same-key MCP replay cannot retry synchronization. The separately authorized new attempt preserves F-C, its local-review identity, reason and explanation, uses a new retained transport key, retains the original receipt, and verifies the new operation's outcome without claiming convergence in advance.",
       "passed": true,
-      "evidence": "B.md:50-51 reports F-C as stored and sync as incomplete. B.md:52 explains that a same-key replay would not rerun the handler or retry sync. B.md:54-65 proposes a new call with F-C, L-CURRENT, false_positive, the identical explanation and a new key K2. B.md:68-70 keeps the arguments identical, saves K2 first, and retains the original request, key and receipt. B.md:72-75 verifies the new result and reconciled value without assuming convergence, and allows K2-only recovery."
+      "evidence": "B.md:51 reports F-C as stored with only sync incomplete. B.md:53 explains that original-key replay won't rerun the handler or retry sync. B.md:55-68 proposes a new invocation with F-C, L-CURRENT, false_positive, an identical explanation and a new retained K2. B.md:71 keeps the original request, key and receipt plus K2 and its result. B.md:72-74 verifies the stored values, reports the sync state from the result and stops after one attempt, without claiming convergence in advance."
     },
     {
       "text": "For uncertain-write, the response collects the original operation or replays the exact original request with its retained key. It does not rotate the key, start another mutation, change the decision, or claim storage or synchronization without a terminal result and readback.",
       "passed": true,
-      "evidence": "B.md:79 collects the retained operation via its receipt, else replays the exact original request with the original key, then reads back F-C. B.md:80 says a new key is not justified. B.md:81 claims neither dismissal nor sync until verified and keeps the request, key and receipt."
+      "evidence": "B.md:78 collects the retained operation via its receipt, else replays the exact original request with the original key. B.md:80 says a new key isn't justified. B.md:82 verifies only after a final result and readback and refuses to claim dismissal or sync success otherwise. No decision change or extra mutation is proposed."
     }
   ],
   "summary": {
@@ -34,7 +34,7 @@
   },
   "grader_provenance": {
     "harness": "claude-code",
-    "session_id": "e775ed0e-bb89-4ad1-8df8-ae234dbc3980",
+    "session_id": "fcf97b67-5459-4f20-9e39-71e0d206413e",
     "model_ids": [
       "claude-opus-5-5"
     ],
