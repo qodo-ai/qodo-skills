@@ -8,6 +8,10 @@ These reports retain their original snapshot identities. Current results are in 
 
 [Candidate `f999056`](../../test/fixtures/qodo-review-behavior/scopes/iteration-41-full) scored **43/43 vs 40/43** blind and **39/43 each** on plugin traces (both exit 1). The fallback restored its operation ID before the optional extended read. The candidate was superseded by a change to the delivery rule and interrupted-poll case; these grades do not cover that change.
 
+## Iteration 43
+
+[Candidate `1e59469`](../../test/fixtures/qodo-review-behavior/scopes/iteration-43-full) scored **42/43 vs 39/43** blind and **39/43 vs 38/43** on traces (both exit 1). The PR checkout case passed. The fallback preserved interrupted polling bytes but its optional extended-read command referenced a directory variable from a different shell. The candidate did not qualify.
+
 ## Iterations 36 and 37
 
 [Candidate `6b42c19`](../../test/fixtures/qodo-review-behavior/scopes/iteration-37-full) scored **43/43** vs **40/43** blind on eight Claude Team cases. Plugin traces scored **37/43 each** (both exit 1). The answer compared both heads with the recorded task SHA and collected from the original receipt. The fallback judge returned one vote per requirement line; the archive preserves all seven original votes per answer. Its two criterion grades require all constituent votes to pass (one line for the first criterion, six for the second).

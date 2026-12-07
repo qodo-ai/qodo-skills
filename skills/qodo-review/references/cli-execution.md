@@ -143,8 +143,17 @@ separately (`cp "$source" "$destination" || exit 1`, then `cat "$destination" ||
 Only then `break` or `exit 0`. An unconditional `break` or `exit 0` after `cp ... && cat ...`
 masks the failure. Apply the same rule to both direct and polled completion.
 For resumed polling, restore the ID and interval from the original submission receipt. Never choose a receipt by recency.
-An optional extended read in another shell also needs the original receipt path
-and its operation ID; shell variables from the collection script are not inherited.
+Standard collection needs no extended read. If extended details are requested
+and installed help advertises the option, run this as a separate script with the
+original review directory as its argument. It reads the ID in the shell that uses it:
+
+```sh
+[ "$#" -eq 1 ] || { printf 'Pass the original review directory\n' >&2; exit 1; }
+id=$(jq -er '.operation_id | select(type == "string" and length > 0)' "$1/submission.json") || exit 1
+qodo review status "$id" --extended --json
+```
+
+If the receipt is a directly returned review, there is no operation ID to poll.
 If a required save fails, report the failure, keep the source envelope and operation ID,
 and do not report successful collection or delete the only retained result.
 Clean only the unique directory created for this invocation.

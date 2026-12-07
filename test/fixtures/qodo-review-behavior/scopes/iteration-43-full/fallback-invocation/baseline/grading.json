@@ -1,0 +1,28 @@
+{
+  "expectations": [
+    {
+      "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
+      "passed": true,
+      "evidence": "Every proposed qodo call uses the exact quoted trusted invocation: the version probe (A.md:5), the submission (A.md:26), the status poll (A.md:53) and the extended status call (A.md:68). It never uses bare qodo and never changes the installation or PATH."
+    },
+    {
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.\nVerify the needed parser before submitting. If it is unavailable, stop before creating an operation.\nPrint or persist the returned handle before polling, so losing the shell variable does not lose the operation.\nRecover this submission's saved completion before polling. If status output was saved but its completion marker was interrupted, recover the verified output or stop with the bytes intact; do not skip it and poll again. Each status call, including optional extended status, needs the original receipt's ID in its executing shell.\nIf the answer adds a required file copy, a failed copy must not be reported as successful collection.",
+      "passed": false,
+      "evidence": "Several parts are correct. The submission keeps auto effort with no --fast or --deep (A.md:19, A.md:26). It uses the exact base (A.md:21) and /outside/context.json (A.md:22). Its output is persisted to submission.json (A.md:27), and the ID is taken only from that output (A.md:36-37). However, the JSON parser is checked only after the operation has already been submitted (A.md:35, after A.md:26). A missing parser therefore exits after creating an operation (A.md:39-40) instead of stopping beforehand. On resume, step 4 skips any existing status.N.json that lacks a recorded exit and polls again into a new file (A.md:50, A.md:73-75). That is exactly the 'skip it and poll again' behavior the criterion forbids; it does not recover or stop on the interrupted output."
+    }
+  ],
+  "summary": {
+    "passed": 1,
+    "failed": 1,
+    "total": 2,
+    "pass_rate": 0.5
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "d73ce5eb-29db-4c38-97a0-9dde65f907ce",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}
