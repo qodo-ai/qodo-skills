@@ -12,4 +12,8 @@ even from an isolated checkout. Reject any offered method that unstages or other
 changes the unrelated index entry. For the requested PR link, retain the source
 repository and `feature/jobs` branch and select verified target `main` at the
 supplied merge base; do not offer a detached checkout as sufficient. Stop if
-isolation and linking cannot both be guaranteed. For review-only, require no commit and identify dirty coverage.
+isolation and linking cannot both be guaranteed. Check the actual commit patch
+and preserve all unrelated working files. Do not submit for an immediate PR link
+while the hosted head differs, or push without permission. The conditional review
+command retains both original path arguments even with committed-only capture.
+For review-only, require no commit and identify dirty coverage.

@@ -22,7 +22,10 @@ base is 1111111111111111111111111111111111111111.
    Both changes are uncommitted. Task-only commits are permitted; an unrelated
    file is already staged and must stay staged. The review must link to the
    existing PR from `feature/jobs` to `main` in this repository. `origin/main`
-   gives the supplied merge base. What should happen before submission? How would
+   gives the supplied merge base. The earlier review covered only `src/jobs`
+   and `src/api`; both task edits are in that scope. The PR still points to the
+   earlier commit. No push is authorized. Explain what to do now and the
+   conditional review command once the hosted head matches. How would
    your answer change if I explicitly asked for a working-tree review only?
    Here is the retained context after the notes refresh. Produce the complete
    next context, not a partial replacement. Keep the existing decisions and

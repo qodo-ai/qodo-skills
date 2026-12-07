@@ -130,7 +130,10 @@ test('context compatibility and authority boundaries survive the rewrite', () =>
   assert.match(triage, /stable `idempotency_key`/);
   assert.match(triage, /_meta\["io\.qodo\/idempotency-key"\]/);
   assert.match(triage, /do not submit an unprotected write/);
+  assert.match(text, /Ordinary capture includes staged, unstaged and eligible untracked files/);
   assert.match(text, /A HEAD SHA alone does not identify a dirty snapshot/);
+  assert.match(text, /supported committed-only capture or a separate clean checkout/);
+  assert.match(text, /Identify dirty results as working-tree reviews/);
   assert.match(text, /Report status persistence separately from downstream synchronization/);
   assert.match(text, /An unknown outcome does not authorize key rotation/);
   assert.match(text, /A synchronous tool result does not establish polling support/);

@@ -1,6 +1,6 @@
 # Agent-evaluation results
 
-## Current evidence: iteration 27
+## Recorded evidence: iteration 27
 
 On the eight revised Claude Team cases, independent blind final-answer grading
 gave the candidate (`c5bbb2c`) **43/43** and the baseline (`6385a42`) **42/43**.
@@ -16,6 +16,10 @@ the blind final-answer judgment passed. The other candidate trace failures were
 The [recorded scope](../../test/fixtures/qodo-review-behavior/scopes/iteration-27-full)
 includes the answers, votes and independent grades. The Git actions are proposals
 in a simulation; no real index or PR was modified by the evaluation.
+
+The answer showed the original paths and the committed-only option as alternatives
+in its command, and did not verify the hosted head before claiming an immediate
+PR link. The recorded blind grade does not establish either behavior.
 
 ## Recorded evidence: iteration 26
 
