@@ -128,14 +128,20 @@ test('a known transport failure allows one classified retry using the original h
     assert.equal(readFileSync(join(directory, 'poll.failed'), 'utf8'), transportError);
     rmSync(diagnostics, { recursive: true });
     renameSync(`${diagnostics}.saved`, diagnostics);
+    const failedLink = spawnSync('sh', ['-c', `${stub}\nln() { return 1; }\n${recipe}`, 'collect', directory, '--retry-transport'], { encoding: 'utf8' });
+    assert.equal(failedLink.status, 1);
+    assert.doesNotMatch(failedLink.stderr, /review status/);
+    assert.match(run().stderr, /Known status failure retained/);
     const interrupted = spawnSync('sh', ['-c', `${stub}\nsleep() { exit 77; }\n${recipe}`, 'collect', directory, '--retry-transport']);
     assert.equal(interrupted.status, 77);
     assert.match(run().stderr, /Known status failure retained/);
+    const timeoutError = '{"error":{"message":"The operation was aborted due to timeout"},"retry_after":9}';
+    writeFileSync(join(directory, 'poll.failed'), timeoutError);
     const retry = run('--retry-transport');
     assert.equal(retry.status, 1);
     assert.match(retry.stderr, /wait 9\nreview status original --json/);
     assert.doesNotMatch(run('--retry-transport').stderr, /review status/);
-    assert.equal(readFileSync(join(directory, 'transport-retry-used'), 'utf8'), transportError);
+    assert.equal(readFileSync(join(directory, 'transport-retry-used'), 'utf8'), timeoutError);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

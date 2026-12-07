@@ -87,6 +87,9 @@ directory printed at submission. Use one collector per operation and a private
 For a requested extended view of an already collected operation, use the same
 script with the original directory and `--extended`. This keeps the receipt
 lookup and the status call together even when the original shell is closed.
+When proposing commands, include how to create the script at the path the
+commands use (for example, a quoted here-document containing the complete
+script). Do not assume a collector executable already exists.
 
 ```sh
 command -v jq >/dev/null 2>&1 || { printf '%s\n' 'This async recipe requires jq; use the connected flow if unavailable.' >&2; exit 1; }
@@ -149,9 +152,8 @@ while [ ! -f "$result" ]; do
   delay=$interval
   if [ -f "$prefix.failed" ]; then
     [ "$retry" = true ] || { printf 'Known status failure retained at %s.failed\n' "$prefix" >&2; exit 1; }
-    # Narrow this example to the CLI's generic fetch failure after a separately confirmed transport loss.
-    jq -es 'length == 1 and .[0].error.message == "fetch failed"' "$prefix.failed" >/dev/null ||
-      { printf 'Error is not the supported fetch failure; stop before retrying\n' >&2; exit 1; }
+    jq -es 'length == 1 and (.[0].error.message | . == "fetch failed" or . == "The operation was aborted due to timeout")' "$prefix.failed" >/dev/null ||
+      { printf 'Not a recognized polling transport error; stop before retrying\n' >&2; exit 1; }
     [ ! -e "$QODO_REVIEW_TMP/transport-retry-used" ] || { printf 'Transport retry already used\n' >&2; exit 1; }
     delay=$(jq -er --argjson interval "$interval" '.retry_after | select(type=="number" and .>0) | [.,$interval] | max | ceil' "$prefix.failed") || delay=$((interval > 15 ? interval : 15))
     anchor="$prefix.failed"
@@ -169,20 +171,24 @@ while [ ! -f "$result" ]; do
        if [ "$elapsed" -gt 0 ]; then delay=$((delay > elapsed ? delay - elapsed : 0)); fi ;;
   esac
   if [ "$delay" -gt 0 ]; then sleep "$delay" || exit 1; fi
-  exec 4>> "$prefix.stderr" || exit 1
   set -C
-  exec 3> "$raw" || exit 1
+  # Open stderr, then exclusive stdout, before consuming the retry inside the group.
+  {
+    if [ "$retry" = true ]; then
+      if ! ln "$prefix.failed" "$QODO_REVIEW_TMP/transport-retry-used"; then
+        # This group created the empty output. The status command has not run.
+        rm "$raw" || printf 'Local cleanup failed; no status call was made: %s\n' "$raw" >&2
+        exit 1
+      fi
+      retry=false
+    fi
+    status=0; qodo review status "$id" --json "$@" || status=$?
+  } 2>> "$prefix.stderr" > "$raw" || exit 1
   set +C
-  if [ "$retry" = true ]; then
-    ln "$prefix.failed" "$QODO_REVIEW_TMP/transport-retry-used" || exit 1
-    rm "$prefix.failed" || exit 1
-    retry=false
-  fi
-  status=0; qodo review status "$id" --json "$@" >&3 2>&4 || status=$?
-  exec 3>&- 4>&-
   case "$status" in
     0) mv "$raw" "$result" || { printf 'Status succeeded; retry local rename from %s to %s\n' "$raw" "$result" >&2; exit 1; } ;;
-    2) touch "$raw" && mv "$raw" "$prefix.pending" || { printf 'Pending response retained at %s; preserve its polling delay\n' "$raw" >&2; exit 1; } ;;
+    2) touch "$raw" && rm -f "$prefix.failed" && mv "$raw" "$prefix.pending" ||
+         { printf 'Pending response retained at %s; preserve its polling delay\n' "$raw" >&2; exit 1; } ;;
     1) cat "$prefix.stderr" "$raw" >&2; touch "$raw" && mv "$raw" "$prefix.failed" || printf 'Failed poll: error retained at %s\n' "$raw" >&2; exit 1 ;;
     *) printf 'Unclassified status exit %s; retained %s and %s.stderr\n' "$status" "$raw" "$prefix" >&2; exit 1 ;;
   esac
@@ -215,10 +221,9 @@ original ID and missing status. Standard collection needs no extended read.
 For a known failed status call, inspect the retained error and stderr first.
 Only a confirmed transport failure permitted by the recovery gates justifies
 resuming with `--retry-transport` (after `--extended` for that view). The switch
-is restricted to the CLI's `fetch failed` envelope; that text alone does not
-establish the cause. For expired, denied, terminal or unclassified errors, stop.
-A known
-successful call followed by a failed local rename needs only the reported local
+accepts the CLI's generic fetch failure or its status request deadline; the
+message alone does not establish the cause. For expired, denied, terminal or unclassified errors, stop.
+A known successful call followed by a failed local rename needs only the reported local
 rename retried. Never infer success from a raw file without that exit evidence.
 If a required save fails, report the failure, keep the source envelope and operation ID,
 and do not report successful collection or delete the only retained result.

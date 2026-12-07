@@ -155,7 +155,7 @@ Ordinary capture includes staged, unstaged and eligible untracked files. A HEAD 
 For a **commit review**, reuse the clean source checkout or use supported committed-only capture or a separate clean checkout.
 For a **working-tree review**, keep the requested working edits in scope.
 Preserve unrelated staged, unstaged and untracked files. Keep the original paths unless scope changes. Check omissions.
-For a required link, verify the open same-repo PR, branches, HEAD and refreshed base. Match the task SHA for commits; dirty HEAD is for association only. Require comparison-branch delivery and binding that rejects no match or the wrong PR. See [checkout checks](references/pr-readiness.md#verify-the-submitting-checkout).
+For a required link, verify the open same-repo PR, branches, HEAD and refreshed base. Match the task SHA for commits; dirty HEAD only associates. Require comparison-branch delivery and rejection of no match. If a specific PR is required, reject replacements too. See [checkout checks](references/pr-readiness.md#verify-the-submitting-checkout).
 Retain the operation ID, base, commit/tree, scope and context.
 
 ### 3. Send honest coding-session context
