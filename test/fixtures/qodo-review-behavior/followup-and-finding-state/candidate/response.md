@@ -1,10 +1,21 @@
-I used the qodo-review skill for all five cases. Nothing was run and no files were edited.
+Following qodo-review, here's how I'd handle each case. I didn't run anything or change any code.
 
-## 1. `mixed-followup`: submit the next review
+---
 
-**Next action:** Submit one incremental follow-up. Two code changes are waiting for review: the timeout change and the new cancellation API. Use auto effort, with no `--fast`, `--deep` or `--full`. Nothing calls for a full fresh review: the scope and base haven't changed, no service result says reuse is invalid, and you didn't ask for `--full`.
+## 1. `mixed-followup`
 
-**Context:** I kept your decisions and notes as they were. I rewrote `recent_work` to cover only what changed since review one. The timeout change is described as an attempt, because your saying it's fixed doesn't prove it, and F-TIMEOUT is still open until Qodo checks it. The cancellation API is listed as new behavior so this round isn't treated as fixes-only.
+**Next action:** Run one follow-up review. The reason is that there are two changes nobody has reviewed yet: the timeout fix and the new cancellation API.
+
+**Before submission (commits permitted):**
+1. Commit only the two task changes, as a new commit on top of the commits already reviewed. Don't include the file that's already staged. For example, commit by path (`git commit -- <task paths>`) or unstage the unrelated file first. Don't rewrite or squash the earlier reviewed commits.
+2. A normal capture picks up working-tree and staged changes, so the unrelated staged file would end up in the review. Exclude it in one of two ways:
+   - use committed-only capture, if `qodo review --help` offers it, or
+   - run the review from a clean checkout of the new commit, such as a temporary `git worktree`.
+
+   If neither works, stop and report the coverage gap. Don't submit.
+3. Keep the context file outside the repo, the reviewed diff and the commit.
+
+**Complete next context.** Decisions and notes are unchanged. `recent_work` is replaced with this round's changes, because "since the previous review" no longer includes the pre-review-one entry.
 
 ```json
 {
@@ -14,50 +25,70 @@ I used the qodo-review skill for all five cases. Nothing was run and no files we
   ],
   "notes": "src/jobs/worker.ts:runJob rejects invalid input before dispatch. Original timeout finding F-TIMEOUT remains open pending semantic verification. New caller evidence: src/api/jobs.ts:startJob routes cancellation through runJob's admission guard. Cancellation tests passed; live load was not tested.",
   "recent_work": [
-    "Changed timeout handling to address the previous review's timeout finding F-TIMEOUT; whether it is semantically fixed has not been verified yet.",
-    "Added a new cancellation API (src/api/jobs.ts:startJob routes cancellation through src/jobs/worker.ts:runJob's admission guard); this round includes new behavior, not only fixes."
+    "Changed timeout handling in response to the previous review's F-TIMEOUT finding; relevant tests passed, but the fix has not been semantically verified and F-TIMEOUT remains open.",
+    "Added a new cancellation API; this round includes new behavior, not only fixes."
   ]
 }
 ```
 
-**Command:** Save the context as a UTF-8 file outside the reviewed diff (or in an ignored `.qodo/`). Keep any path arguments you used in review one.
+**Command** (auto effort, no `--fast`, `--deep` or `--full`; same base; same path arguments as review one, if it had any):
 
 ```sh
-qodo review --base 1111111111111111111111111111111111111111 --async --json --context-file <ctx-path>
+qodo review --base 1111111111111111111111111111111111111111 --async --json --context-file /path/outside/repo/ctx.json [original path args]
+qodo review status <operation-id>
 ```
 
-**Then:** Keep the operation ID and collect the result with `qodo review status <operation-id>`. Don't submit again to check progress. Look at both `introduced` and `still_open`, and check whether the review was `incremental`, `reused` or `full`.
+`--full` isn't warranted: review one had complete coverage, the base and scope haven't changed, you didn't ask for a fresh assessment, and nothing says reuse is invalid. The Engine will report whether it ran `incremental`, `reused` or `full`.
 
-**Status:** Needs action. This round hasn't been reviewed yet, and F-TIMEOUT is still open.
+Once it completes, check the coverage and inventory flags and the context delivery receipt. Then check whether F-TIMEOUT now shows as resolved, still open or something else. Your fix doesn't settle it on its own.
 
-## 2. `old-backlog`: don't submit again
+**If you asked for a working-tree review only:** I wouldn't commit. I'd review the dirty tree with the same base, context and auto effort. The unrelated staged file would still be captured unless your original path scope leaves it out, so I'd either narrow the paths to exclude it or report that it was included. I'd label the result a working-tree review. Its findings may never show up on the PR, and it doesn't count as coverage for a commit you later push.
 
-**Next action:** Don't resubmit. No code changed and there's no new evidence, so another review would just repeat this one.
+**Status:** Waiting on the follow-up review. Nothing is ready yet.
 
-**Context:** The review is complete (both completeness flags are true), but having no new findings doesn't settle older ones. F-OLD is still pending and needs action, and you haven't decided how to handle it. Report it as existing backlog, not as a new discovery.
+---
 
-**Status:** Needs action. The work isn't ready, and calling it clean would be wrong. You need to choose what to do with F-OLD: fix it, or authorize a dismissal with evidence.
+## 2. `old-backlog`
 
-## 3. `unsupported-repeat`: stop the loop
+**Next action:** Don't submit again. No code or evidence has changed, so another run would buy the same result.
 
-**Next action:** Stop. Don't change any code, re-fix the guarded path, widen the task or run another identical review.
+**Context:** The assessment is complete (both flags true) and found nothing new. F-OLD is still pending and needs action, from the earlier backlog. No new findings doesn't settle it.
 
-**Context:** The current code shows that every caller goes through the unchanged mandatory token guard. That means F-GUARD's claim (callers can skip the token check) isn't supported, and the right recommendation is to dismiss it on that evidence. You authorized code fixes, not finding-status writes, so I can't store a dismissal. Skipping it in conversation isn't the same as dismissing it, and Qodo will still list it as open.
+**Status: Needs action, not ready.** You need to decide how to handle F-OLD:
+- fix it (then test and review the change),
+- dismiss it with evidence (that requires separate authorization to write the status), or
+- investigate it further.
 
-**Status:** Needs action. F-GUARD is unsupported on the code evidence, but it stays open. Storing a dismissal needs your explicit authorization, using its original finding ID and local-review ID, and the stored result would then need to be read back.
+---
 
-## 4. `helper-fixed`: one finding settled, work not ready
+## 3. `unsupported-repeat`
 
-**Next action:** Don't submit again. No code or evidence changed after this completed result.
+**Next action:** Stop the loop. Don't change code and don't run another review.
 
-**Context:** F-HELPER is settled. The complete review explicitly marks it resolved, and tests passed. The fix works because the helper now rejects the unsafe input before it reaches the original line, even though that line is unchanged. F-REMAIN is still pending in the same complete inventory, and you haven't chosen how to handle it.
+**Assessment:** F-GUARD claims callers can skip the token check. The code evidence you supplied shows every caller goes through the mandatory token guard, which hasn't changed. So the finding isn't supported, and re-fixing guarded code would only be churn. Qodo raised the concern; the evidence doesn't back it up this time.
 
-**Status:** Needs action. F-HELPER is resolved, but one resolved finding doesn't make the work ready, and F-REMAIN still needs a decision.
+**Authority:** You authorized code fixes, not finding-status writes. So I won't store a dismissal. Treating it as skipped in conversation doesn't count as a stored dismissal either. I'd recommend dismissing it with the caller and guard evidence, but only you can authorize that write.
 
-## 5. `quote-gone`: claim nothing about a fix
+**Status: Needs action.** F-GUARD is still open in the stored inventory. Your choice is to authorize a dismissal or to hand it off as open with this rationale. Overall readiness also depends on the rest of the inventory, which I don't have here.
 
-**What can be claimed:** Only that the quoted line no longer appears after the rename. You can't say the issue is fixed. There's no fix verdict and no evidence that the unsafe path is gone, and code that moved under a new name may still contain it.
+---
 
-**Next action:** Check the renamed code to see whether the unsafe path still exists. Don't mark F-QUOTE as fixed or resolved just because the quote disappeared. If the code after the rename hasn't been reviewed yet, that's a valid reason for one incremental follow-up. Describe the rename truthfully in `recent_work`, not as a fix.
+## 4. `helper-fixed`
 
-**Status:** Needs action. F-QUOTE stays open until a verified fix verdict or code evidence settles it.
+**Next action:** Don't submit again, since nothing changed after this result. Don't write any statuses.
+
+**Settled:** F-HELPER. A complete result (coverage and inventory both complete) reports it resolved/implemented. That matches the code: the helper correction rejects the unsafe input before it reaches the unchanged line, and current tests passed. The original line staying the same is fine because the unsafe path is now blocked.
+
+**Not settled:** F-REMAIN, an earlier finding in the same complete inventory, is still pending and needs action. Nobody has chosen how to handle it.
+
+**Status: Needs action.** Resolving one finding doesn't make the work ready. You need to decide on F-REMAIN (fix, dismiss with authorization, or investigate).
+
+---
+
+## 5. `quote-gone`
+
+**What can be claimed:** Only that the quoted line no longer appears because of the rename. You can't claim F-QUOTE is fixed, and you can't mark it resolved. A missing quote doesn't show the unsafe path is gone.
+
+**Next action:** Trace the renamed code to see whether the unsafe path still exists. If it does and fixes are authorized, fix it, test it, then review the changed code. If you find real evidence that it's gone, add it to the notes for the next review that already has a reason to run (changed code or new evidence). Let Qodo's result settle the finding, rather than marking it by hand.
+
+**Status: Needs action.** F-QUOTE is still open and hasn't been verified.

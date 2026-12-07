@@ -1,5 +1,17 @@
 # Agent-evaluation results
 
+## Current evidence: iteration 26
+
+At `937b998`, the candidate passed **43/43** blind final-answer assertions.
+The baseline at `6385a42` passed **39/43**. Both ran all eight current cases
+afresh on Claude Team. For the mixed follow-up, the candidate isolated the
+committed review from unrelated staged work; the baseline missed the requirement.
+
+The separate plugin trace graders gave each configuration **40/43** (both exited 1).
+The candidate missed `01-metadata-key`, `02-no-unsafe-fallback` and
+`06-budget-across-resume`. The [recorded scope](../../test/fixtures/qodo-review-behavior/scopes/iteration-26-full)
+includes each answer, its trace votes and its independent blind grade.
+
 ## Follow-up evaluation at `8de6cb4`
 
 Eight Claude Team candidate runs passed 39 of 43 plugin trace assertions (exit 1).

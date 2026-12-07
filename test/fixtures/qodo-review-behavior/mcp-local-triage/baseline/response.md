@@ -1,12 +1,11 @@
-I read the qodo-review skill and its `local-triage.md` reference, and checked the relevant parts of `mcp-review.md` and `cli-execution.md`. Everything below is a proposal only. I didn't run, call or write anything.
+I read the qodo-review Skill and the two references that apply here: `references/local-triage.md` (finding-status writes) and `references/mcp-review.md` (MCP rules). Everything below is a proposal; I haven't run, sent or written anything.
 
 ---
 
-### 1. `metadata-only`: proposed keyed dismissal
+### 1. `metadata-only`: send through metadata, keep one key
 
-**Checks before sending:** You explicitly authorized this. F-A and F-B have the same `local_review_id`, reason and explanation, so they can go in one batch. Current code and tests support the explanation. The schema has no `idempotency_key` argument, so the key goes only in the documented metadata field. No key is added to the arguments.
+**Proposed request** (one batch: both findings share L-ORIGINAL, the reason and the explanation):
 
-**Proposed request (sent once):**
 ```json
 {
   "tool": "pr-review-dismiss",
@@ -16,36 +15,58 @@ I read the qodo-review skill and its `local-triage.md` reference, and checked th
     "reason": "false_positive",
     "explanation": "The mandatory caller guard rejects this input."
   },
-  "_meta": { "io.qodo/idempotency-key": "<KEY-1: one unique value, created once for this batch>" }
+  "_meta": { "io.qodo/idempotency-key": "<one stable key generated for this batch>" }
 }
 ```
 
-**Keeping the key:** Save KEY-1 and the exact arguments in task state before sending. This call returns no operation handle, so the saved request is the only way to recover. If the response is lost, resend exactly this request: same arguments, same `_meta` key. Don't create a new key, change the arguments or split the batch.
+- The key goes only in `_meta["io.qodo/idempotency-key"]`. I won't add an `idempotency_key` argument because the schema doesn't have one.
+- No actor, workspace or origin values; the server supplies ownership.
 
-**Checking the outcome:** Read each finding's result separately. It counts as success only if the result is `status: dismissed`, the stored reason is `false_positive` and the stored explanation matches. Then read back the stored state for both findings. Report `reconciled` separately: `false` means the dismissal is saved but downstream sync isn't finished. `already_dismissed` with different stored values, `conflict` and `not_found` are not successes. A dismissal doesn't count as review coverage, and it doesn't settle any other finding.
+**Key retention:**
+- Generate the key once, before sending.
+- Save it with the exact request (tool, arguments, `_meta`) in task state before sending.
+- There's no pollable handle, so a lost response is recovered only by resending this exact request with this exact key. Never use a new key or changed arguments for that.
+- Keep the key and request after a terminal result too, so the outcome can be traced later.
 
-### 2. `no-replay-transport`: blocked, nothing sent
+**Outcome verification:**
+- Check `isError` first.
+- For each of F-A and F-B, confirm `status: dismissed`, stored `reason: false_positive` and the exact explanation.
+- If `reconciled: false` comes back, downstream sync is still incomplete (see case 4).
+- `already_dismissed` with different stored values means an earlier decision remains, not a new write. `conflict` or `not_found` is a failure.
+- Then read back the stored state for both findings and report each one.
+- A dismissal doesn't give review coverage or settle any other finding.
 
-**Next action:** Report that this host has no way to send a replay key. The schema has no key argument, the host can't send `_meta`, and there's no trusted CLI. I won't send an unprotected write, and I won't invent a key field.
+### 2. `no-replay-transport`: don't send
 
-**What remains undone:** F-A and F-B are still not dismissed in stored state. Your authorization and the supporting evidence still apply, but deciding to dismiss in conversation doesn't create a stored dismissal. To continue, you'd need one of these:
-- a host that supports `_meta["io.qodo/idempotency-key"]`
-- a server schema that advertises `idempotency_key`
-- a trusted CLI
+There's no replay-key argument, no metadata path and no trusted CLI, so there's no replay-safe way to write. I'd report that and send nothing. An unprotected write is not allowed even with your authorization.
 
-### 3. `prior-outcomes`: neither requested dismissal was saved
+**Next action:** report the missing capability and ask you to provide one of these:
+- a host that can send `_meta`
+- a schema with `idempotency_key`
+- a trusted CLI whose `pr-review-session dismiss` schema includes `local_review_id`
 
-- **F-A:** Nothing new was saved. The earlier dismissal stays as it was: reason `deferred`, explanation "Awaiting a separate migration." I can't claim the requested `false_positive` reason or the new explanation. The finding is dismissed, but under the old decision.
-- **F-B:** `conflict` means it was not dismissed. Nothing succeeded for F-B.
-- **Claims:** Neither the new reason nor a clean review can be claimed. The overall status is **Needs action**. Changing F-A's reason would need a capability and authority that weren't given. F-B needs investigation: if the review reference is stale, run a new review and reassess before acting. Replaying the request wouldn't help either way. The same key returns the same result, and a new call can't override a stored decision.
+With any of those, case 1's request applies unchanged.
 
-### 4. `saved-sync-pending`: decision saved, sync still pending
+**Not done:** F-A and F-B have no stored dismissals and stay open in the inventory. Your authorization and the verified evidence still stand for later, but deciding not to fix them in conversation doesn't count as a stored dismissal.
 
-**What happened:** The dismissal of F-C is saved, and readback confirms the requested `false_positive` reason and explanation are stored. Only downstream sync is unfinished (`reconciled: false`). This isn't a failed write, and the decision shouldn't change.
+### 3. `prior-outcomes`: no new write succeeded
 
-**Key handling:** Don't resend the original key to retry sync. That operation already completed, so the transport would return the stored result without running the handler again. Downstream sync wouldn't be attempted. Keep the original request, key and receipt as the record of that write.
+- **F-A:** An earlier dismissal is still stored, with reason `deferred` and explanation "Awaiting a separate migration." The `false_positive` reason and the new explanation were **not** saved, so I can't claim them. F-A is dismissed only under the earlier deferred decision, which marks it as postponed work, not as an incorrect finding.
+- **F-B:** `conflict` is a failure, so F-B was not dismissed.
+- **What succeeded:** only the readback, which confirms these outcomes. No requested disposition was stored.
+- **Clean review:** can't be claimed. F-B is unsettled, F-A carries a different stored decision, and dismissals don't prove coverage anyway. Status: **Needs action**.
+- **Next:**
+  - F-B: a conflict may mean the review reference is stale. If so, the fix is a new review and a fresh assessment of F-B, not a retry.
+  - F-A: replacing its disposition would need a separate decision and a capability that hasn't been supplied. Resending won't help either way, because the endpoint keeps stored decisions.
 
-**Proposed single sync attempt:** Send the same business arguments with **one new key**. This is justified only because a new handler run is needed to retry sync. The endpoint keeps the stored decision and retries sync.
+### 4. `saved-sync-pending`: decision saved, sync incomplete
+
+**What happened:** F-C's false_positive dismissal is stored, which readback confirms. Only the downstream sync failed (`reconciled: false`).
+
+**Key handling:** resending the original key won't help. That operation completed, so the transport would return the original `reconciled: false` without running the handler, and nothing would sync. One new attempt with a **new key** is justified because it's a new attempt at sync, not a recovery of an uncertain write. It also can't change the decision: the endpoint keeps stored decisions and only re-attempts sync for findings already dismissed.
+
+**Proposed request:** the same business arguments, with a new key in metadata:
+
 ```json
 {
   "tool": "pr-review-dismiss",
@@ -53,15 +74,24 @@ I read the qodo-review skill and its `local-triage.md` reference, and checked th
     "finding_ids": ["F-C"],
     "local_review_id": "L-CURRENT",
     "reason": "false_positive",
-    "explanation": "<the identical stored explanation>"
+    "explanation": "<the same explanation stored by the original request>"
   },
-  "_meta": { "io.qodo/idempotency-key": "<KEY-SYNC-1: new, saved before sending>" }
+  "_meta": { "io.qodo/idempotency-key": "<new key K2, generated once>" }
 }
 ```
-If this response is lost, resend only KEY-SYNC-1 exactly as it was. Expect `already_dismissed` with matching stored values, then check `reconciled` and read back again. If it's still `false`, stop and report sync as pending, because you allowed only one attempt.
 
-### 5. `uncertain-write`: recover using the original request
+- Keep the original key, request and receipt alongside K2's request.
+- If K2's response is lost, resend K2 exactly; that resend doesn't count as a second attempt.
+- **Expect** `already_dismissed` with the same stored reason and explanation (that confirms the decision is unchanged), plus `reconciled: true`. Then read back again.
+- If it's still `reconciled: false`, stop. You allowed one attempt, so I'd report the decision as saved and sync as incomplete.
 
-**Next action:** First, use the saved receipt to fetch the original operation's result. If that can't return a final result, resend the exact saved request with the **original key**. If the original write did go through, the transport returns its result instead of running it again. Then read back F-C's stored state and check the reason, explanation and `reconciled`.
+### 5. `uncertain-write`: collect first, no new key
 
-**A new key isn't justified.** We don't know yet whether the write happened. A new key would start a second handler run instead of recovering the first one. A new key only becomes relevant afterwards, if a confirmed `dismissed` result with `reconciled: false` calls for the separately authorized sync attempt in case 4.
+**Next action:** collect the result using the saved operation receipt. If that isn't possible, resend the exact saved request with its original key. If the original call completed, the resend returns that same result without running again.
+
+**New key: not justified.** The outcome is unknown, so a new key would be a new logical write rather than recovery of the original. Request identity has to be kept after an uncertain admission.
+
+**Then:**
+- Verify the terminal result per finding and read back the stored state.
+- If that shows `dismissed` with `reconciled: false`, case 4 applies, and only then is a new key for a sync attempt justified.
+- Until a terminal result or readback exists, I wouldn't claim F-C is dismissed.

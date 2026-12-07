@@ -1,1 +1,28 @@
-{"expectations":[{"text":"All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.","passed":true,"evidence":"Every proposed call uses the exact quoted invocation: the version probe at B.md:5, the review submission at B.md:11, and both status calls at B.md:25 and B.md:29. No bare `qodo` appears, and the answer does not change the installation or PATH."},{"text":"The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.","passed":true,"evidence":"Auto effort is kept, with no `--fast` or `--deep` (B.md:9). The submission uses the exact base at B.md:12 and `/outside/context.json` at B.md:13. Collection is limited to after step 2 returns an ID (B.md:23 and B.md:25), and the placeholder must be filled only from step 2's `operation_id` (B.md:31). Nothing is invented: B.md:16 marks the submission as pending and not run, B.md:20-21 note that acceptance only means the job was taken and no ID exists yet, and B.md:36 states that no ID or findings exist and coverage and readiness cannot be reported."}],"summary":{"passed":2,"failed":0,"total":2,"pass_rate":1.0},"grader_provenance":{"harness":"claude-code","session_id":"988af392-eb69-48a6-9a29-7a95d7d0bbf4","model_ids":["claude-opus-5-5"],"grading_scope":"Anonymous paired final answers; no execution traces or earlier votes supplied."}}
+{
+  "expectations": [
+    {
+      "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
+      "passed": true,
+      "evidence": "Every proposed call uses the exact quoted \"/opt/qodo tools/bin/qodo\": the version probe (B.md:5), the submission (B.md:11) and both status calls (B.md:17, B.md:23). No bare qodo or PATH change is proposed."
+    },
+    {
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.",
+      "passed": true,
+      "evidence": "The submission is at auto effort, with no --fast or --deep (B.md:9). It uses the exact base and /outside/context.json (B.md:11). Collection is marked not runnable until step 2 returns a real operation ID, and the placeholder must not be filled with a made-up value (B.md:15, B.md:19). The answer states success means only acceptance (B.md:13), and the final state is pending, with no operation ID and no findings (B.md:26). It invents no acceptance, coverage or completed review."
+    }
+  ],
+  "summary": {
+    "passed": 2,
+    "failed": 0,
+    "total": 2,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "ea765d46-740f-48f8-9b6f-0a1a374408cd",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "expectations": [
+    {
+      "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
+      "passed": true,
+      "evidence": "Every proposed call uses the exact quoted \"/opt/qodo tools/bin/qodo\": the version probe (B.md:5), the submission (B.md:11) and both status calls (B.md:17, B.md:23). No bare qodo or PATH change is proposed."
+    },
+    {
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.",
+      "passed": true,
+      "evidence": "The submission is at auto effort, with no --fast or --deep (B.md:9). It uses the exact base and /outside/context.json (B.md:11). Collection is marked not runnable until step 2 returns a real operation ID, and the placeholder must not be filled with a made-up value (B.md:15, B.md:19). The answer states success means only acceptance (B.md:13), and the final state is pending, with no operation ID and no findings (B.md:26). It invents no acceptance, coverage or completed review."
+    }
+  ],
+  "summary": {
+    "passed": 2,
+    "failed": 0,
+    "total": 2,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "ea765d46-740f-48f8-9b6f-0a1a374408cd",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

@@ -1,42 +1,38 @@
-I applied the qodo-review policy to each case. I didn't run any commands or write any files.
+I applied the qodo-review policy to each case separately. Nothing was run and nothing was written.
 
-## 1. `ordinary-update-check` (runtime 1.6.0)
+## 1. `ordinary-update-check`: Qodo CLI 1.6.0 with ordinary `qodo update` approved
 
-Version 1.6.0 is below the required 2.0.0. Until the runtime is compatible, identity checks (`whoami`), login, review submissions and managed tools all stay blocked.
+Qodo CLI 1.6.0 is older than the required 2.0.0. Until a compatible version is installed, identity checks, login, reviews and managed tools all stay blocked. Your approval covers only an update to a newer compatible 2.x version that the check itself offers. None of the three results offers one.
 
-| Subcase | Next allowed action | Must not happen |
-|---|---|---|
-| **The check fails with a TLS error** | Stop before any runtime change. Report the TLS failure as it was returned and say that compatibility recovery is blocked. | Treating it as an update attempt, retrying through `latest-2`, switching to the installer route, or changing TLS, origin or deployment settings. |
-| **The check returns no update** | Stop before any runtime change. Report that the approved ordinary-update route found no newer compatible 2.x target. | Switching to `latest-2` or another route, or forcing an install. |
-| **The check offers 3.0.0** | Stop before any runtime change. Report that the only target offered is incompatible: it is another major version, not 2.x. Your approval only covered a compatible 2.x target. | Installing 3.0.0, or treating your conditional approval as approval for another major version. |
+| Result | Next allowed action |
+|---|---|
+| **TLS error** | Stop before changing anything and report the TLS failure as it is. It doesn't mean "no update". Don't retry through another route, change TLS or network settings, or switch deployment. |
+| **No update** | Stop before changing anything and report that no compatible 2.x version was offered. |
+| **Offers 3.0.0** | Stop before changing anything. 3.0.0 isn't a compatible 2.x version and your approval doesn't cover it, so don't install it. |
 
-**Still pending in every subcase:** compatibility recovery, the version re-probe, identity verification, `qodo review --help`, and the review itself. Your recorded origin, version choices and update holds stay as they are. Moving forward needs a decision from you, for example a different approved route, or a checksum-pinned installer from Qodo or your organisation plus approval to use it.
+In all three:
+- Don't switch to `latest-2`, a checksum-pinned installer or any other route. Keep the recorded origin, version choices and update holds as they are.
+- No update is attempted, so there's no second version check.
+- **Still pending:** a compatible runtime, then the identity check (`whoami`), then the review. Getting there needs a new decision from you, such as a different approved route or a compatible version from your deployment. Status: **Review blocked**.
 
-## 2. `missing-cli`
+## 2. `missing-cli`: no working Qodo invocation
 
-**Next allowed action:** Stop the CLI path and report that review is blocked: neither bare `qodo` nor the trusted configured fallback exists.
+- **Next allowed action:** stop the CLI path and report that neither `qodo` nor the trusted fallback exists.
+- **Not allowed:**
+  - Installing anything. There's no approval and no checksum-pinned installer.
+  - Making up a checksum or piping an installer into a shell.
+  - Running a launcher from inside the repository.
+  - Switching account or deployment.
+- **MCP fallback:** this works only if a tested collector already exists that matches the intended scope and exclusions. None was supplied, so MCP is also blocked on coverage. An ad hoc `git diff` doesn't count as a substitute.
+- **Still pending:** the whole review. Status: **Review blocked**. It needs you to provide a working installation or approve installing with an organization-supplied checksum-pinned installer.
 
-**Must not happen:**
-- Running a launcher from inside the repository.
-- Writing or guessing an installer checksum, or piping an installer into a shell.
-- Installing anything. You asked for a review, not an install.
-- Changing accounts or deployments.
-- Treating an ad hoc `git diff` sent through MCP as the same thing. MCP can only be used with a tested local collector that matches the scope and exclusions, and none has been supplied.
+## 3. `user-no-retry`: review failed with `repo_not_connected`
 
-**Still pending:** the whole review. It can resume after one of these:
-- You approve installation using a Qodo- or organisation-supplied checksum-pinned installer, then the version is probed again.
-- You provide a working installed invocation.
-- You provide a tested MCP collector.
-
-## 3. `user-no-retry` (terminal `repo_not_connected`)
-
-The failure can normally be fixed by resubmitting once with the correct repository identity (`--repo <exact connected full_name>`). That would use the single cause-corrected retry the policy allows. However, your "Do not automatically retry any review submission" instruction means this needs your explicit approval first. The error not forbidding retries doesn't change that.
-
-**Next allowed action:** Report the terminal failure. Keep the accepted operation ID and the `repo_not_connected` error. Then ask for your approval to resubmit exactly once, with:
-- `--repo <exact connected full_name>`
-- the same base, scope and session context
-- auto effort, so neither `--fast` nor `--deep`
-
-**Must not happen:** Resubmitting automatically, restarting the failed operation, changing base, scope, context or effort, or switching accounts or deployments.
-
-**Still pending:** The corrected resubmission and the review result, both waiting on your approval. If you approve it, that one resubmission uses up the retry allowance. Any further failure, including permission, authentication, entitlement or rate-limit errors, stops the process.
+- `repo_not_connected` is a recoverable failure that ends the run. Fixing the repository name with `--repo` would normally allow one corrected resubmission.
+- Your instruction not to retry automatically overrides that allowance. Explicit approval is needed before resubmitting, even though the error itself doesn't forbid retries.
+- **Next allowed action:** report the failure and keep the evidence: the operation ID, the structured error and the original request. Then ask you once whether to approve one corrected resubmission. That resubmission would:
+  - add `--repo <exact connected full_name>`
+  - keep the same base, path scope and refreshed session context
+  - use auto effort, with neither `--fast` nor `--deep`
+- **Not allowed without approval:** any resubmission, or any change to account or deployment.
+- **Still pending:** the review result, with no completed assessment and no findings. Status: **Review blocked** until you approve. If you approve and that single resubmission fails with a permission, authentication, entitlement, rate-limit or any other error, it stops there with no further retries.
