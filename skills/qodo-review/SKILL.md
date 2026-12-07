@@ -155,10 +155,9 @@ Review authority does not authorize pushing the base.
 Ordinary capture includes working changes and eligible untracked files, even after a task-only commit.
 A HEAD SHA alone does not identify a dirty snapshot.
 
-For a committed PR candidate, use supported committed-only collection or a clean checkout at the intended commit.
-Check installed help before selecting a collection mode.
-If ordinary capture would include unrelated edits, use safe task isolation rather than reset, stash or commit those edits.
-If isolation is unavailable, disclose the scope limitation. Do not claim the result certifies the committed PR candidate.
+For a PR candidate, use committed-only capture if supported, or a clean checkout at the commit.
+Preserve unrelated edits. In an isolated checkout, pass the refreshed context file explicitly.
+Reuse the checkout for follow-ups when possible. If isolation fails, disclose the coverage gap.
 
 Retain explicit path arguments on follow-ups unless the intended scope changes.
 Keep deliberate path restrictions for checkpoints, but include every intended path before final handoff.
@@ -188,7 +187,7 @@ Report unavailable or shortened delivery. A stored link or preparation receipt d
 ### 4. Submit once and collect the result
 
 Before every submission, including follow-ups:
-- **Coding, commits permitted:** Commit only task changes. Commit fixes separately so reviewed commits remain in history. Collect that commit (step 2).
+- **Coding, commits permitted:** Commit outstanding task edits only. Put fixes in a new commit; preserve prior reviewed commits. Collect the candidate (step 2).
 - **Review-only or no commits:** Review the requested scope. Identify dirty results as working-tree reviews; their findings may never appear in the PR.
 
 Use `--async --json` when available so the review survives process exit.
