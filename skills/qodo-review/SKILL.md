@@ -155,8 +155,8 @@ Review authority does not authorize pushing the base.
 Ordinary capture includes staged, unstaged and eligible untracked files. A HEAD SHA alone does not identify a dirty snapshot.
 For a **commit review**, reuse the clean source checkout or use supported committed-only capture or a separate clean checkout.
 For a **working-tree review**, keep the requested working edits in scope.
-Preserve unrelated files and index entries. Keep the original paths unless the intended scope changes. Check omissions.
-Before submitting for a PR link, apply the [checkout and base checks](references/pr-readiness.md#verify-the-submitting-checkout) to the **new commit**.
+Preserve unrelated staged, unstaged and untracked files. Keep the original paths unless scope changes. Check omissions.
+For a required link, verify the open same-repo PR, source/target, new HEAD and refreshed base from the submitting checkout; require comparison-branch delivery. See [checkout checks](references/pr-readiness.md#verify-the-submitting-checkout).
 Retain the operation ID, base, commit/tree, scope and context.
 
 ### 3. Send honest coding-session context
@@ -185,19 +185,15 @@ Before each new assessment, including follow-ups (retries retain the original sn
 - **Coding, commits permitted:** Inspect the exact commit patch, including mixed hunks. Commit only task edits; stop if inseparable. Preserve reviewed commits. Then verify the submitting checkout.
 - **Review-only or no commits:** Keep the requested working scope; check exclusions before submission. Identify dirty results as working-tree reviews. PR association is possible; it does not certify the pushed tree.
 
-Use `--async --json` when available so the review survives process exit.
-Keep at most one automatic checkpoint active per task.
-Collect its result at natural pauses within retention.
-For connected progress, read [connected progress](references/connected-progress.md).
-Keep the process alive. Never combine `--async` with `--progress`.
+Use `--async --json` when available. Keep one automatic checkpoint active at most; collect within retention.
+For [connected progress](references/connected-progress.md), keep the process alive. Never combine `--async` with `--progress`.
 
 An accepted operation is not a completed assessment.
 Use the [async recipe](references/cli-execution.md#submit-and-collect): verify the parser first, capture submission JSON, extract its nonempty `.operation_id` and pass it to `review status`. Do not resubmit to poll.
 Validate returned identities and artifact integrity. Report any unavailable identity check as unverified.
 Reject mismatched operation/snapshot associations and incomplete or noncontiguous result pages.
 If acceptance is uncertain, use the CLI's returned recovery command and retained original request.
-Do not gather a different worktree snapshot for that recovery.
-Preserve operation and recovery IDs across resumes. See [collection and recovery](references/cli-execution.md#submit-and-collect).
+Recover the original snapshot. Retain operation and recovery IDs across resumes and use the collecting client's documented handoff.
 
 ### 5. Read coverage and the complete finding inventory
 

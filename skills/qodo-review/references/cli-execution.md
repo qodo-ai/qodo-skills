@@ -47,7 +47,11 @@ Use auto by omitting depth flags unless the main Skill's selection rules call fo
 Submission exit 0 means accepted, not reviewed.
 The run survives the submitting process exiting.
 
-Illustrative POSIX commands, after preflight and writing context:
+This POSIX example uses automatic target discovery. Before running the submission,
+retain the selected path arguments and comparison on every supported CLI: for an
+explicitly pinned base include `--base` with that exact SHA; for a selected target
+include `--target` with its verified branch. Do not use the discovery example unchanged
+for either case. Write the context and finish preflight first.
 
 ```sh
 command -v jq >/dev/null 2>&1 || { printf '%s\n' 'This async recipe requires jq; use the connected flow if unavailable.' >&2; exit 1; }

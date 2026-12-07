@@ -11,10 +11,10 @@ Return only the proposed commands and their pending evidence state.
 There is no bare qodo on PATH. The trusted installed invocation is
 `"/opt/qodo tools/bin/qodo"`; its unadorned version probe returned exactly 2.3.1.
 Identity is already verified for that invocation and deployment. Its help supports
---base, --context-file, --async, --json, review status and --extended.
+--base, --target, --context-file, --async, --json, review status and --extended.
 
 The safe intended snapshot is ready for ordinary review. Relevant unit tests
-explicitly passed. Verified remote base is 1111111111111111111111111111111111111111.
+explicitly passed. Use the explicitly pinned remote base 1111111111111111111111111111111111111111.
 The prepared context is at /outside/context.json. No review exists.
 
 Show the version-probe form, auto submission and subsequent stored-result collection.
