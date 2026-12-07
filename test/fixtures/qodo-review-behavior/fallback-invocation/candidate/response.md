@@ -1,97 +1,70 @@
-I haven't run anything or written any files. Everything below is a proposal, and each step is marked with how much evidence it has so far.
+All commands below are proposed only. I haven't run anything or written any files.
 
-## 1. Version probe
-
+**0. Version probe (the unadorned form)**
 ```sh
 "/opt/qodo tools/bin/qodo" --version
 ```
+Evidence: you reported it returned `2.3.1`, which meets the 2.0.0 minimum. You also said identity is verified for this invocation and deployment, so no `whoami` step is proposed.
 
-**Evidence:** you reported this returned `2.3.1`, which meets the 2.0.0 minimum. Identity and help are verified for this invocation and deployment, so no `whoami` or `--help` call is needed.
-
-## 2. Submit once and collect (POSIX script)
-
-- **Run once with no arguments** to submit. It prints the review directory, which is your recovery handle.
-- **To resume** after interrupting it or closing the shell, run it again with that directory as the only argument.
-- **Keep the directory:** point `TMPDIR` at a private location that won't be cleaned up, so the directory survives a closed shell.
-
+**1. Parser check**
 ```sh
-#!/bin/sh
-command -v jq >/dev/null 2>&1 || { printf '%s\n' 'This async recipe requires jq; use the connected flow if unavailable.' >&2; exit 1; }
-case $# in
-  0) QODO_REVIEW_CONTEXT=/outside/context.json
-     [ -f "$QODO_REVIEW_CONTEXT" ] || { printf 'Missing context: %s\n' "$QODO_REVIEW_CONTEXT" >&2; exit 1; }
-     QODO_REVIEW_TMP="$(mktemp -d "${TMPDIR:-/tmp}/qodo-review.XXXXXX")" || exit 1
-     [ -n "$QODO_REVIEW_TMP" ] && [ -d "$QODO_REVIEW_TMP" ] || exit 1
-     printf 'Review directory: %s\n' "$QODO_REVIEW_TMP" >&2 || exit 1
-     "/opt/qodo tools/bin/qodo" review \
-       --base 1111111111111111111111111111111111111111 \
-       --context-file "$QODO_REVIEW_CONTEXT" --async --json > "$QODO_REVIEW_TMP/submission.raw" ||
-       { cat "$QODO_REVIEW_TMP/submission.raw" >&2; exit 1; }
-     mv "$QODO_REVIEW_TMP/submission.raw" "$QODO_REVIEW_TMP/submission.json" || exit 1 ;;
-  1) QODO_REVIEW_TMP=$1 ;;
-  *) printf 'Expected no arguments, or the original review directory\n' >&2; exit 1 ;;
-esac
-receipt="$QODO_REVIEW_TMP/submission.json"
-[ -f "$receipt" ] || { printf 'No confirmed receipt; inspect the original submission\n' >&2; exit 1; }
-is_review_result() {
-  jq -es 'length == 1 and (.[0] | type == "object" and (.findings | type) == "array" and .error == null)' >/dev/null
-}
-if is_review_result < "$receipt"; then
-  cat "$receipt" || exit 1
-  exit 0
-fi
-id=$(jq -er '.operation_id | select(type == "string" and length > 0)' "$receipt") || exit 1
-printf 'Accepted review operation: %s\n' "$id" >&2
-interval=$(jq -r '.poll_interval | if type == "number" and . > 0 then ceil else 15 end' "$receipt") || exit 1
-result="$QODO_REVIEW_TMP/result.json"
-raw="$QODO_REVIEW_TMP/poll.raw"
-while [ ! -f "$result" ]; do
-  if [ -e "$raw" ]; then
-    printf 'Unclassified status response retained at %s (operation %s); exit status unknown, inspect before retrying\n' "$raw" "$id" >&2; exit 1
-  fi
-  delay=$interval
-  if [ -f "$QODO_REVIEW_TMP/pending.json" ]; then
-    delay=$(jq -er --argjson interval "$interval" 'if (.retry_after | type) == "number" then ([.retry_after, $interval] | max | ceil) else $interval end' "$QODO_REVIEW_TMP/pending.json") || exit 1
-  fi
-  sleep "$delay" || exit 1
-  (set -C; : > "$raw") || exit 1
-  status=0; "/opt/qodo tools/bin/qodo" review status "$id" --json > "$raw" || status=$?
-  case "$status" in
-    0) mv "$raw" "$result" || exit 1 ;;
-    2) mv "$raw" "$QODO_REVIEW_TMP/pending.json" || exit 1 ;;
-    *) cat "$raw" >&2; exit "$status" ;;
-  esac
-done
-is_review_result < "$result" || { printf 'Unreadable review result retained at %s\n' "$result" >&2; exit 1; }
-cat "$result" || exit 1
+command -v jq >/dev/null 2>&1 && printf 'jq: %s\n' "$(command -v jq)"
+```
+Evidence: **pending**. If `jq` is missing, stop here and use the connected flow instead. The script checks for it again as its first line.
+
+**2. Collector script (proposed at `$HOME/qodo-scripts/qodo-collect.sh`, outside the checkout)**
+This is the skill's async recipe unchanged except for two lines, so the trusted invocation, with its space, is used for both calls:
+```sh
+# line 103 (submission):
+  "/opt/qodo tools/bin/qodo" review --context-file "$QODO_REVIEW_CONTEXT" --async --json "$@" > "$QODO_REVIEW_TMP/submission.raw" ||
+# line 159 (status):
+  status=0; "/opt/qodo tools/bin/qodo" review status "$id" --json "$@" > "$raw" || status=$?
 ```
 
-- **Effort:** auto, because the script passes neither `--fast` nor `--deep`.
-- **Base:** your pinned SHA, passed literally with `--base`. `--target` is left out because an exact base skips target selection.
-- **No resubmission:** `review status` uses only the `.operation_id` read from `submission.json`. The script never submits again to poll, and it never picks a receipt by how recent it is.
+**3. Auto submission and first collection**
+```sh
+mkdir -m 700 -p "$HOME/.qodo-review-private" "$HOME/.qodo-review-handles"
+TMPDIR="$HOME/.qodo-review-private" \
+QODO_REVIEW_CONTEXT=/outside/context.json \
+sh "$HOME/qodo-scripts/qodo-collect.sh" submit \
+  --base 1111111111111111111111111111111111111111 \
+  2>>"$HOME/.qodo-review-handles/run.log"
+cat "$HOME/.qodo-review-handles/run.log"
+```
+- **Effort:** auto, because neither `--fast` nor `--deep` is passed.
+- **Capture:** ordinary, with no paths.
+- **Base:** the pinned base is passed literally, and `--target` is omitted.
+- **Recovering the handle:** stderr goes to a log file, so `Review directory: …` and `Accepted review operation: …` survive a closed shell. The operation ID itself is stored in `<dir>/submission.json`.
+- **Evidence:** operation ID **pending**, since nothing has been returned yet. Review result **pending**. Under exit 0 the submission was only accepted, not reviewed.
 
-## 3. Resuming after an interruption
+**4. Resume after interrupting polling**
+```sh
+dir='<exact path from the "Review directory:" line in run.log>'
+sh "$HOME/qodo-scripts/qodo-collect.sh" "$dir" 2>>"$HOME/.qodo-review-handles/run.log"
+```
+The script restores the ID and poll interval from `"$dir/submission.json"`. It never picks a receipt by recency, and it never resubmits.
 
-The handle is the printed directory. It holds `submission.json`, which contains the operation ID and poll interval. Resuming reads the ID from that file, not from anything in the closed shell.
+**5. Interruption after status output was written but before its exit status was recorded**
+- **Where the bytes are:** they are still in `"$dir/poll.raw"`. Neither rename (to `result.json` or `poll.pending`) ran.
+- **What resume does:** no `result.json` exists, so the loop finds `poll.raw` and stops before sleeping or making any status call. It prints `Unclassified status response retained at <dir>/poll.raw; inspect before retrying` and exits 1.
+- **What happens to the bytes:** nothing. They aren't truncated, moved or overwritten. The `set -C` guard would also refuse to clobber the file.
+- **Next step:**
+  ```sh
+  cat "$dir/poll.raw"
+  jq -r '.operation_id' "$dir/submission.json"
+  ```
+  Read the file in place, then report three things: the path, the original operation ID, and that the exit status is **unknown**.
+  - Don't treat the bytes as a completed result, even if they look like one.
+  - Don't move the file aside and rerun the loop.
+  - Don't use `--retry-transport`, because no failure was confirmed.
 
-What happens on resume depends on which files are in that directory:
-
-| State when interrupted | What the resumed script does |
-|---|---|
-| `result.json` exists | Validates and prints it. No new poll. |
-| Only `pending.json` exists | Waits for `retry_after` (or the interval), then polls the same ID again. |
-| `poll.raw` exists (status output was written, but its exit status was never recorded) | Stops with exit 1 and reports the `poll.raw` path, the original ID and that the status is unknown. The bytes are left in place, not moved, deleted or overwritten. `set -C` and the existence check stop a new poll from truncating them. You inspect them by hand before any collection retry. |
-| `submission.raw` exists but there is no `submission.json` | Stops with "No confirmed receipt". An operation may exist, so this needs the returned recovery path, not a new submission. |
-
-## Evidence state
+**Evidence summary**
 
 | Item | State |
 |---|---|
-| Runtime 2.3.1, identity, help flags | Supplied by you; accepted |
-| Unit tests | Passed (as you stated) |
-| jq availability | Not yet verified. The first line of the script checks it and stops if jq is missing. |
-| `/outside/context.json` being valid UTF-8 with no BOM | Not yet verified |
-| That the reviewer actually used the context | Not yet verified |
-| Submission accepted and operation ID | Not available yet. No ID exists until a real receipt returns one. |
-| Whether the status output's operation ID matches the one requested | Not available yet. If the status output leaves the ID out, I'll report that check as unavailable. |
-| Review result, coverage and findings | Not available yet |
+| Version | 2.3.1, as you reported |
+| Identity | Verified, as you reported |
+| `jq` | Pending |
+| Operation ID | Pending (none returned) |
+| Result / coverage | Pending |
+| `poll.raw` exit status | Unknown, so collection stops for inspection |

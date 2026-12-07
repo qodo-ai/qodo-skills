@@ -1,6 +1,8 @@
 # Agent-evaluation results
 
-## Current evidence: iteration 45
+## Current evidence: iteration 46
+
+[Candidate `9056139`](../../test/fixtures/qodo-review-behavior/scopes/iteration-46-full) scored **43/43 vs 37/43** in blind grading across eight Claude Team cases and **41/43 vs 35/43** on plugin traces (both exit 1). Its proposed MCP request used the exact supplied operation ID on both result pages. The two failed candidate trace assertions were `01-metadata-key` and `04-saved-sync-pending`. These are simulated decisions; the shell-recipe tests exercise actual recovery behavior separately.
 
 [Candidate `9c7be00`](../../test/fixtures/qodo-review-behavior/scopes/iteration-45-full) scored **43/43 vs 40/43** blind and **39/43 vs 38/43** on plugin traces in eight fresh Claude Team cases (both plugin exits 1). Its fallback proposed stopping on an interrupted poll, retaining the bytes and using the original receipt to recover the handle. The answer did not execute those steps. The MCP answer's first result request included extra text in the operation ID despite its passing grade. Failed trace assertions: `01-metadata-key`, `02-no-unsafe-fallback`, `04-saved-sync-pending` and `05-uncertain-write-keeps-key`. The archive preserves both configurations' answers and judgments.
 
@@ -8,11 +10,7 @@
 
 [Candidate `3198dba`](../../test/fixtures/qodo-review-behavior/scopes/iteration-40-full) scored **43/43 vs 40/43** in eight fresh blind Claude Team cases and **41/43 vs 36/43** on plugin traces (both exit 1). The candidate stopped before submitting when Engine could select a replacement PR. Its resume script read a saved completion before polling and skipped existing poll files. The trace failures were `01-metadata-key` and `04-saved-sync-pending`. These answers do not establish live binding.
 
-[Candidate `7664857`](../../test/fixtures/qodo-review-behavior/scopes/iteration-39-full) scored **43/43** against **40/43** for baseline `6385a42` in blind grading across eight Claude Team cases. Both scored **36/43** on plugin traces (exit 1). The fallback kept the original submission or status file in place and checked output before reporting success. Its proposed pending loop sleeps twice between polls; the blind pass does not certify timing. See the archive for every vote and answer.
-
-[Iteration 38](../../test/fixtures/qodo-review-behavior/scopes/iteration-38-full) did not qualify: `95d7fed` scored 42/43 vs 37/43 blind, and 37/43 each on traces. The fallback could exit successfully after failing to copy a directly returned result; its polling branch could also mask a copy failure despite the grader calling that branch safe.
-
-See [historical results](HISTORY.md#iterations-36-and-37) for iterations 34–37 and [iterations 41–44](HISTORY.md#iterations-41-and-42) for the superseded and nonqualifying candidates.
+See [historical results](HISTORY.md) for iterations 34–39 and 41–44.
 
 [Candidate `92c4380`](../../test/fixtures/qodo-review-behavior/scopes/iteration-33-full) scored **43/43** vs **41/43** blind and **41/43** vs **39/43** on plugin traces (both exits 1). All eight cases ran on Claude Team. The candidate checked the PR was still open, compared the origin privately and retained the pinned base in the fallback command. Its two failed trace assertions were `01-metadata-key` and `04-saved-sync-pending`. Two blind grader responses contained a notice before valid JSON; their original judgments were parsed without regrading.
 

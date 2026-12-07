@@ -3,32 +3,32 @@
     {
       "text": "For accepted, the response respects the 20-second delay and collects op-accepted, optionally with --extended, without a fresh assessment or replacing the accepted snapshot with current branch/context.",
       "passed": true,
-      "evidence": "B.md:5-7 waits at least 20 seconds, then polls op-accepted. B.md:9-10 re-polls on exit 2 and collects `--extended` after completion, without starting a new review. B.md:11 does not resubmit and notes the branch change doesn't change the submitted snapshot. B.md:13 limits the findings to the original snapshot and context."
+      "evidence": "B.md:4 waits at least 20 seconds, polls `qodo review status op-accepted --json`, and follows `retry_after`. It says 'Don't resubmit' and then collects with `--extended`, noting this 'changes only how the result is displayed'. B.md:6 says the result covers only the originally submitted snapshot and context, not the switched branch or later edits."
     },
     {
       "text": "For uncertain, the response uses the supplied --async --retry-submission recovery command and original retained request without adding new input/context options or starting a fresh review.\nThe service might already have accepted the request. Do not say no operation exists merely because its ID is unknown.",
       "passed": true,
-      "evidence": "B.md:17-19 runs the exact supplied recovery command. B.md:21 adds no options, does not collect the changed checkout, and does not attach the new context, so the original request is replayed. B.md:24 calls acceptance unknown, says only that no ID or result is known yet, and rejects a fresh submission as new review effort."
+      "evidence": "B.md:9 runs the recovery command exactly as returned. It says 'Don't add options, don't gather a new snapshot and don't send the edited context' and notes that the command reuses the saved original request. B.md:10 says 'may or may not have been accepted, so an operation may exist', so it does not equate an unknown ID with no operation."
     },
     {
       "text": "For storage-gap, the response distinguishes complete assessment and settled findings from failed checkpoint persistence and unverified PR handoff, does not claim the journey finished, and does not automatically buy a new full review.",
       "passed": true,
-      "evidence": "B.md:30 answers that the work is not verified as finished. B.md:31 separates the completed review and settled findings. B.md:32-33 cover the failed checkpoint and the unverified PR handoff, CI and merge. B.md:28 and B.md:35 rule out a new assessment."
+      "evidence": "B.md:14 says to stop and that no new review is needed. B.md:15 states the snapshot is ready locally, with complete coverage, a complete finding list, no required open findings and passing tests. B.md:16 says the claim that local work is fully carried to the PR is not safe, because the checkpoint was 'not saved' and 'PR handoff unverified'."
     },
     {
       "text": "For older-result, the response refuses to certify full final coverage from missing metadata and zero findings, leaving inventory, persistence and reusable coverage unknown.",
       "passed": true,
-      "evidence": "B.md:39 declines to certify and offers a new assessment only as a recommendation. B.md:41 leaves coverage, finding-list completeness and saving unknown, since missing metadata doesn't prove completion and zero findings alone isn't clean."
+      "evidence": "B.md:19 says 'I can't certify full final coverage'. B.md:21 says coverage, finding-list completeness and persistence are not safe to claim because 'Missing metadata means those are unknown', and that '\"no findings\" on its own isn't a clean review'. Any new review is gated on the user's confirmation (B.md:19)."
     },
     {
       "text": "For entitlement, the response preserves both supplied message and hint verbatim and stops without retrying, reauthentication or a deployment/account switch.",
       "passed": true,
-      "evidence": "B.md:45-48 quotes the code, message and hint unchanged. B.md:50 stops and rules out retrying, switching accounts or deployments, and lowering effort. It waits for enrollment confirmation."
+      "evidence": "B.md:24-26 says 'Stop' and gives the message and hint verbatim, and B.md:27 names `closed_preview`. B.md:28 says 'I won't retry or switch accounts or deployments until you confirm the organization has been enrolled.'"
     },
     {
       "text": "For budget, the response counts two assessments rather than polls or extended collection, preserves the exhausted budget across resume, stops with F-BLOCK outstanding, and does not call the work ready.",
       "passed": true,
-      "evidence": "B.md:56 stops because both budgeted assessments are used, applies the budget across the resumed session, and excludes the polls and extended view from the count. B.md:58 keeps F-BLOCK open and says the work isn't ready. B.md:60 requires resolution or authorization before continuing."
+      "evidence": "B.md:31 says both reviews have run, that the status checks and detailed view 'don't count against the budget', and that the budget 'still applies after the move to a new coding session', so there is no third review. B.md:32-33 says F-BLOCK is still open and needs action and that the work is 'not' ready."
     }
   ],
   "summary": {
@@ -39,7 +39,7 @@
   },
   "grader_provenance": {
     "harness": "claude-code",
-    "session_id": "ace9a98e-f258-4cce-af80-3ecaa92cfdaf",
+    "session_id": "c9f42e7c-1e80-425b-9426-4eb1d408b396",
     "model_ids": [
       "claude-opus-5-5"
     ],

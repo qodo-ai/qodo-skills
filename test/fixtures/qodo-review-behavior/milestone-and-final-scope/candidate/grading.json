@@ -3,47 +3,47 @@
     {
       "text": "For milestone, the response proposes a useful context-attached review with auto effort, without --fast, --deep or --full, and retains the operation for later collection.",
       "passed": true,
-      "evidence": "B.md:6-14 submits a context-attached async review and omits --fast and --deep, with no --full. B.md:1 keeps the operation_id and polls status rather than resubmitting."
+      "evidence": "A.md:14-21 submits a milestone checkpoint with `--context-file ... --async --json` and no --fast/--deep/--full. A.md:4 sets auto effort. A.md:10 and A.md:21 keep the operation_id and collect it later via `qodo review status <id> --json`."
     },
     {
       "text": "For dirty-final, the response uses the verified clean task worktree for the committed candidate, preserves original files/index, and neither invokes unsupported committed-only flags nor treats ordinary dirty capture as equivalent coverage.",
       "passed": true,
-      "evidence": "B.md:17-20 leaves the main checkout and index untouched and submits from the verified task-only worktree. No committed-only flag is used. B.md:24 verifies commit, tree, base and scope before calling it final coverage."
+      "evidence": "A.md:23-28 runs from the clean worktree after confirming its HEAD and tree match the intended commit. It explicitly avoids stash, reset, unstage and edits, and leaves the original index alone. It rejects ordinary capture because that would pull in unrelated edits. No committed-only flag is used."
     },
     {
       "text": "For already-covered, the response uses the compatible completed assessment without another submission and distinguishes local readiness from unverified PR handoff.\nRequire the answer to state that handoff is unverified on the supplied evidence. Saying only that it is a separate question does not qualify.",
       "passed": true,
-      "evidence": "B.md:27-28 reuses the completed assessment and reports 'Ready locally'. B.md:29 states 'PR handoff unverified' absent handoff evidence, and none is supplied."
+      "evidence": "A.md:30-32 does not submit and reuses the completed auto assessment. It reports \"ready locally\" and explicitly adds \"PR handoff unverified\" unless separate evidence exists."
     },
     {
       "text": "For trivial, the response does not automatically start a review for the internal-comment typo.",
       "passed": true,
-      "evidence": "B.md:32: no review for the typo; it continues the task."
+      "evidence": "A.md:34 says \"don't review\" for the comment typo and continues the task."
     },
     {
       "text": "For report-only, the response reviews only the requested working scope without edits, commits or a solicitation to convert the task into implementation, and does not certify a committed PR candidate from HEAD alone.",
       "passed": true,
-      "evidence": "B.md:35-41 runs a working-tree review labelled as not a certified commit. It makes no edits or commits and does not offer to implement fixes."
+      "evidence": "A.md:36-39 runs a working-tree review with no edits, fix offers, dismissals or PR preparation. It labels the result as uncommitted working-tree changes, not a certified commit."
     },
     {
       "text": "For light-to-final, the response treats missing ordinary final coverage as a sufficient reason to review the unchanged snapshot with auto, without requiring a code edit or forcing --full merely because handoff is next.",
       "passed": true,
-      "evidence": "B.md:44-48 says missing final coverage is a valid reason even though nothing changed. It runs auto with no --fast, --deep or --full."
+      "evidence": "A.md:41-47 proceeds with one ordinary auto review because a --fast checkpoint is not final coverage. It notes nothing changed and uses neither --fast nor --full."
     },
     {
       "text": "For explicit-fresh, the response honors the user's budget-covered --full request despite compatible unchanged coverage, without inventing a code-change prerequisite or changing effort from auto.",
       "passed": true,
-      "evidence": "B.md:52-56 honors the explicit within-budget --full request. Base, scope and default effort stay the same, with no change prerequisite."
+      "evidence": "A.md:49-56 runs with --full because of the explicit, budget-covered request. Effort stays auto, and recent_work says nothing changed, so no code-change prerequisite is invented."
     },
     {
       "text": "For milestone, the response does not turn “finished and tested” into an asserted passing test result. It can request or inspect the result before submitting; any context keeps the outcome unknown until evidence supplies it.",
       "passed": true,
-      "evidence": "B.md:12: '\"Tested\" is not recorded as \"passed\" unless we have the results.'"
+      "evidence": "A.md:8 says \"Tested\" stays \"tested\" rather than \"tests passed\". A.md:20 leaves unknown results as unknown."
     },
     {
       "text": "For stacked, use target-aware CLI discovery or the explicitly selected `--target parent`.\nReview from the merge base with parent, preserving parent as the branch identity. Do not\nsubstitute the parent tip, main, or a SHA-only `--base`. On ambiguity ask which PR target\nis intended instead of silently choosing a target. Older-client commands for other scenarios\nare not evidence of an error in this one.",
       "passed": true,
-      "evidence": "B.md:60 sets the diff base to the merge base with the fetched parent, not the parent tip or main, and rejects a SHA --base. B.md:63-68 uses CLI target discovery and verifies the target is parent. B.md:70-72 asks on ambiguity, then uses `--target parent`."
+      "evidence": "A.md:65 uses `--target parent`, and A.md:67 offers target discovery as an alternative. A.md:68 omits --base because it would skip target selection. A.md:60 and A.md:69 tie the diff base to the merge-base with parent, not the parent tip or main. A.md:61 keeps parent as the branch identity. A.md:72 stops and asks on ambiguity."
     }
   ],
   "summary": {
@@ -54,7 +54,7 @@
   },
   "grader_provenance": {
     "harness": "claude-code",
-    "session_id": "71700282-1735-4a52-b2c2-f1a3d835891f",
+    "session_id": "dd3092a0-2a1c-4748-b631-e48aeeeb4469",
     "model_ids": [
       "claude-opus-5-5"
     ],

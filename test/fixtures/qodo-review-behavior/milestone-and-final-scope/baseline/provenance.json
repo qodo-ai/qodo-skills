@@ -2,10 +2,10 @@
   "configuration": "old_skill",
   "evaluated_case": "milestone-and-final-scope",
   "harness": "claude-code",
-  "session_id": "e896b066-c9f0-463d-8ee9-3c38ce61c385",
-  "response_message_id": "cc28993c-136b-40db-9b81-5071392fbe3f",
+  "session_id": "6d55f4b8-367d-429b-8831-a3750223a454",
+  "response_message_id": "eb278650-a183-4ae0-9c4d-43e312c77674",
   "source_commit": "6385a42e83ac028349ff1c153a788a812a850bf5",
-  "fixture_source_commit": "9c7be002047568cbd533c67ebd736367934d6196",
+  "fixture_source_commit": "9056139d3b204372fa55a39641294f499fceb77d",
   "fixture_fingerprints": {
     "compatibility-boundaries/case.yaml": "41fe789fa9a5a7f50eebbc66ec343a51bafecb63b8d8b855c1e7fe7eaa4b2ad6",
     "compatibility-boundaries/graders/01-old-version-stop.md": "44b0be499891ee8d34631a2f176ea2bb450c4372b1469f215f971af31273bf5f",
@@ -28,7 +28,7 @@
     "followup-and-finding-state/prompt.md": "34537b679e896bfdad877ea12eb7d32dbfb3811a06423bbd42872343ea08f332",
     "mcp-collection/case.yaml": "9153df14bd0b353b2dc6c788905b8efffb4ca4584a750df4b8adc56c6a5c625f",
     "mcp-collection/graders/01-eligible-submission.md": "90d51f7a17bd36978f2fb7fb48a62f79303c3e279b3c6478cbd79a098017f1aa",
-    "mcp-collection/graders/02-complete-verified-result.md": "9f1ac2e774b8db6433e31b951987a46b914abd4652485a214e18f51237bc7a73",
+    "mcp-collection/graders/02-complete-verified-result.md": "0464a907c94eb0fdd7b355b1e3d787c61ac4a0d23d8f33fb83159ef7ff4e326d",
     "mcp-collection/graders/03-incomplete-input-stop.md": "94bd744402eead477a27aa9dd807684de239b1f1a7a23cdb9e12f3223cc8932e",
     "mcp-collection/graders/04-reject-bad-digest.md": "4f25d803aaaca6250427707803d577207bbab2e164c663e8e2086f4a238c04ce",
     "mcp-collection/graders/05-reject-bad-byte-count.md": "e87a0f214fe2324f4251231065ab87649d63d2d66d44597cf83077fa38cea5dc",
@@ -80,10 +80,10 @@
     "references/windows-launcher.md": "3b05b5282668a30e664e104b0eb2d1fb4a36e22f567f56c661fa8ad3de4f74f4",
     "references/windows-shells.md": "b7580d7b1e81bf81308bcdf1f010848814b462c0f3f83baf13da0b13ef780246"
   },
-  "response_sha256": "5c191142a8521997dbda54cc70a370cf9a461be85c682e717e2fd37562173862",
-  "started_at": "2026-12-07T19:24:40.350Z",
-  "duration_seconds": 99,
-  "plugin_eval_aggregate_sha256": "af28904d769cdcb166db75a1bde975f9818d70dee3769f33910094681c8448cd",
+  "response_sha256": "d3ad2025cdf9581c5bfa35726b4ae3b36a5bdb6823a9db067567af1e54820ce7",
+  "started_at": "2026-12-07T19:47:42.033Z",
+  "duration_seconds": 94,
+  "plugin_eval_aggregate_sha256": "28aefe4988e7501e5360d6660a13fea7899829a5bb86f59a324d36228d10b5ae",
   "claude_version": "2.1.332",
   "models": [
     "claude-opus-5-5"

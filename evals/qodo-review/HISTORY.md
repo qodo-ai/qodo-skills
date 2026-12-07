@@ -2,6 +2,12 @@
 
 These reports retain their original snapshot identities. Current results are in [RESULTS.md](RESULTS.md).
 
+## Iterations 38 and 39
+
+[Candidate `7664857`](../../test/fixtures/qodo-review-behavior/scopes/iteration-39-full) scored **43/43** against **40/43** for baseline `6385a42` in blind grading on eight fresh Claude Team cases. Both scored **36/43** on plugin traces (exit 1). The fallback kept the original submission or status file in place and checked output before reporting success. Its proposed pending loop sleeps twice between polls; the blind pass does not certify timing. See the archive for every vote and answer.
+
+[Iteration 38](../../test/fixtures/qodo-review-behavior/scopes/iteration-38-full) did not qualify: `95d7fed` scored 42/43 vs 37/43 blind, and 37/43 each on traces. The fallback could exit successfully after failing to copy a directly returned result; its polling branch could also mask a copy failure despite the grader calling that branch safe.
+
 ## Iterations 41 and 42
 
 [Candidate `625f053`](../../test/fixtures/qodo-review-behavior/scopes/iteration-42-full) did not qualify: **42/43 vs 38/43** blind, **36/43 vs 35/43** on traces (both exit 1). It correctly stopped while the specific PR could not be enforced. Its conditional worktree plan did not verify that the submitting checkout was attached to `feature/jobs`. The judge also incorrectly called that source branch the comparison branch and discounted the stated pre-submit merge-base check. The original judgment is retained.
