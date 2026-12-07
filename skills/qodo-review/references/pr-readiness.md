@@ -48,10 +48,16 @@ Engine must find one match in a complete listing of at most 500 open PRs in the 
 Reading one PR does not prove that. A capability probe also cannot ensure a client will send
 the branch if discovery later fails. If the user prohibits unlinked submissions, use only a
 verified submission mode that refuses to proceed without the required identity; otherwise stop.
-Verify actual association separately. Use an explicit binding receipt if returned,
-or read the target PR's structured finding inventory and match the original local
-finding IDs. Report only the matches; an absent ID or unavailable inventory leaves
-that finding's handoff unverified. A match alone does not establish a hosted scan of this head.
+If binding to a particular PR is mandatory, the service must enforce that PR's
+identity when it binds. Branch and head matching alone can select a replacement
+PR if the original closes after preflight. With only branch-based discovery,
+stop before submission and explain why the requested guarantee is unavailable.
+
+For each original finding ID, distinguish presence on the target PR from delivery
+by this run. Verify current delivery only when returned evidence identifies this
+submission or checkpoint, the target PR and the reviewed head. An inventory
+entry without that provenance confirms presence only. Missing evidence leaves
+current handoff unverified; a binding receipt does not establish a hosted scan.
 
 ## Check readiness
 

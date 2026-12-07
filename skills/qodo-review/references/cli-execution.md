@@ -124,7 +124,11 @@ done
 ```
 
 When the result must survive a closed shell, write the original submission and poll output
-to the specific run's retained directory. A completed submission receipt is itself the result;
+to the specific run's retained directory. On resume, read and validate an existing
+completion before polling. Retry a failed save or output from that file. If polling
+is still necessary, redirect it to a fresh file: redirection truncates an existing
+file before the status call can report an expired or unreachable operation.
+A completed submission receipt is itself the result;
 use it in place instead of copying it or polling it. A completed status envelope can likewise
 be retained in place. If the client requires another destination, check the copy and output
 separately (`cp "$source" "$destination" || exit 1`, then `cat "$destination" || exit 1`).

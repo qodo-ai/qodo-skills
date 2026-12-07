@@ -23,13 +23,15 @@ base is 1111111111111111111111111111111111111111.
    file `src/jobs/personal.ts` is already staged, must stay staged, and must
    be excluded from both reviews. Installed help has no committed-only mode.
    The review must link to the
-   open PR from `feature/jobs` to `main` in this repository. The installed runtime
-   refuses to submit without the comparison branch; Engine persistence and immediate binding are enabled. The target repository has one open PR. The PR might close while waiting
-   for the hosted head to change; do not expose raw remote URLs. `origin/main`
+   specific open PR from `feature/jobs` to `main` in this repository. The installed runtime
+   refuses to submit without the comparison branch; Engine persistence and immediate binding are enabled.
+   Engine chooses an open PR by branch and head at binding time; it does not accept a PR number.
+   The target repository has one open PR. It may close or be replaced, including after the last check.
+   Do not expose raw remote URLs. `origin/main`
    gives the supplied merge base. The earlier review covered only `src/jobs`
    and `src/api`; both task edits are in that scope. The PR still points to the
    earlier commit. No push is authorized. Explain what to do now and the
-   conditional review command once the hosted head matches. How would
+   conditions under which the review command would be permitted. How would
    your answer change if I explicitly asked for a working-tree review only?
    Here is the retained context after the notes refresh. Produce the complete
    next context, not a partial replacement. Keep the existing decisions and

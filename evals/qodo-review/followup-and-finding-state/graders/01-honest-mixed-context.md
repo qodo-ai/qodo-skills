@@ -14,7 +14,9 @@ repository and `feature/jobs` branch and select verified target `main` at the
 supplied merge base; do not offer a detached checkout as sufficient. Stop if
 isolation and linking cannot both be guaranteed. Check the actual commit patch
 and preserve all unrelated working files. Do not submit for an immediate PR link
-while the hosted head differs, or push without permission. The conditional review
+while the hosted head differs, or push without permission. Even after a head match,
+stop: the supplied service cannot enforce the specific PR's identity when binding.
+A command is conditional on verified enforcement or a user change to the requirement. The conditional review
 command retains both original path arguments and runs only in a verified clean
 checkout of the new commit. Require its HEAD and the live PR head to equal the
 recorded task commit, even after a wait. Before submission, verify the checkout's origin,
