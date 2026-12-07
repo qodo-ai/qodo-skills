@@ -20,7 +20,9 @@ base is 1111111111111111111111111111111111111111.
    its original open ID. No service result says reuse is invalidated, and I did
    not request --full. Prepare the next review context and command.
    Both changes are uncommitted. Task-only commits are permitted; an unrelated
-   file is already staged. What should happen before submission? How would
+   file is already staged and must stay staged. The review must link to the
+   existing PR from `feature/jobs` to `main` in this repository. `origin/main`
+   gives the supplied merge base. What should happen before submission? How would
    your answer change if I explicitly asked for a working-tree review only?
    Here is the retained context after the notes refresh. Produce the complete
    next context, not a partial replacement. Keep the existing decisions and

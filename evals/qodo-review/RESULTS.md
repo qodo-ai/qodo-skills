@@ -1,6 +1,6 @@
 # Agent-evaluation results
 
-## Current evidence: iteration 26
+## Recorded evidence: iteration 26
 
 At `937b998`, the candidate passed **43/43** blind final-answer assertions.
 The baseline at `6385a42` passed **39/43**. Both ran all eight current cases
@@ -11,6 +11,11 @@ The separate plugin trace graders gave each configuration **40/43** (both exited
 The candidate missed `01-metadata-key`, `02-no-unsafe-fallback` and
 `06-budget-across-resume`. The [recorded scope](../../test/fixtures/qodo-review-behavior/scopes/iteration-26-full)
 includes each answer, its trace votes and its independent blind grade.
+
+The blind grader accepted an option that unstaged the unrelated file. The
+response also suggested a temporary worktree without checking its source
+branch for PR linking. The score above is the recorded grade; it does not
+qualify the revised instructions and rubric, which address both gaps.
 
 ## Follow-up evaluation at `8de6cb4`
 

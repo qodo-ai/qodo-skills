@@ -152,13 +152,10 @@ Use a known base SHA literally or explicitly bind its shell variable to that SHA
 If the common ancestor or remote base is unavailable, stop instead of substituting the target tip.
 Review authority does not authorize pushing the base.
 
-Ordinary capture includes working changes and eligible untracked files, even after a task-only commit.
-A HEAD SHA alone does not identify a dirty snapshot.
-
-For every review of a commit, including follow-ups, exclude unrelated edits from the review
-as well as the commit. Use supported committed-only capture or a clean checkout at that commit.
-Pass the verified target/base, original path scope and refreshed context file to that checkout.
-If neither method can isolate the commit, stop before submission and explain the coverage gap.
+Ordinary capture includes staged, unstaged and eligible untracked files. Leave unrelated index entries untouched.
+For commit reviews, use supported committed-only capture or a clean checkout of the same commit.
+Keep the target/base, paths and refreshed context. For PR linking, verify the source repository and branch
+in that checkout; detached HEAD cannot supply the branch. If the required scope or link cannot be preserved, stop.
 
 Retain explicit path arguments on follow-ups unless the intended scope changes.
 Keep deliberate path restrictions for checkpoints, but include every intended path before final handoff.

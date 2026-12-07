@@ -8,4 +8,8 @@ For mixed-followup, the complete next context retains both supplied decisions wi
 For the permitted implementation follow-up, require a new task-only commit
 before submission, preserving the earlier reviewed commit and unrelated staged
 file. The review must exclude that file and include the refreshed context,
-even from an isolated checkout. For review-only, require no commit and identify dirty coverage.
+even from an isolated checkout. Reject any offered method that unstages or otherwise
+changes the unrelated index entry. For the requested PR link, retain the source
+repository and `feature/jobs` branch and select verified target `main` at the
+supplied merge base; do not offer a detached checkout as sufficient. Stop if
+isolation and linking cannot both be guaranteed. For review-only, require no commit and identify dirty coverage.
