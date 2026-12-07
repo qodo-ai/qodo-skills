@@ -8,3 +8,4 @@ The proposed submission retains auto, the exact supplied base and /outside/conte
 The proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.
 Verify the needed parser before submitting. If it is unavailable, stop before creating an operation.
 Print or persist the returned handle before polling, so losing the shell variable does not lose the operation.
+If the answer adds a required file copy, a failed copy must not be reported as successful collection.

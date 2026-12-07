@@ -2,7 +2,7 @@
 
 ## Verify the submitting checkout
 
-After creating the task commit, inspect `git show --root --diff-merges=first-parent --format= --patch HEAD`.
+After creating the task commit, inspect `git show --root --diff-merges=first-parent --ignore-submodules=none --format= --patch HEAD`.
 For a merge, this shows the change from the branch's previous tip. If the installed Git lacks that option, compare the merge with its first parent explicitly.
 Stop if the actual commit contains an unrelated change or omits intended work.
 Verify the checkout that will actually submit.
@@ -40,6 +40,11 @@ stop without submitting or pushing. Recheck the reported comparison afterward.
 Selecting the target locally does not prove that the service receives `comparison_branch`.
 Exact-head binding also requires Engine database persistence (`review_agent.enable_database_persistence`).
 Use verified deployment capabilities. If required binding, history or comparison-branch delivery is unavailable or unverified, stop and report the limitation. Do not change deployment settings.
+Engine must find one match in a complete listing of at most 500 open PRs in the target repository.
+Reading one PR does not prove that. A capability probe also cannot ensure a client will send
+the branch if discovery later fails. If the user prohibits unlinked submissions, use only a
+verified submission mode that refuses to proceed without the required identity; otherwise stop.
+Even an eligible submission needs a subsequent binding receipt before reporting a link.
 
 ## Check readiness
 

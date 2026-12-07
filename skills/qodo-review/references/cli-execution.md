@@ -53,16 +53,6 @@ explicitly pinned base include `--base` with that exact SHA; for a selected targ
 include `--target` with its verified branch. Do not use the discovery example unchanged
 for either case. Write the context and finish preflight first.
 
-```sh
-command -v jq >/dev/null 2>&1 || { printf '%s\n' 'This async recipe requires jq; use the connected flow if unavailable.' >&2; exit 1; }
-QODO_REVIEW_CONTEXT="${QODO_REVIEW_CONTEXT:-.qodo/session-context.json}"
-[ -f "$QODO_REVIEW_CONTEXT" ] || { printf '%s\n' "Write review context to $QODO_REVIEW_CONTEXT or set its path." >&2; exit 1; }
-if ! submission="$(qodo review --context-file "$QODO_REVIEW_CONTEXT" --async --json)"; then printf '%s\n' "$submission" >&2; exit 1; fi
-if ! id="$(printf '%s\n' "$submission" | jq -er '.operation_id | select(type == "string" and length > 0)')"; then printf '%s\n' "$submission" >&2; exit 1; fi
-printf 'Accepted review operation: %s\n' "$id"
-qodo review status "$id" --json
-```
-
 If an IDE or another client must collect this run, use its documented handoff:
 retain the operation ID and the complete result at the location it watches.
 Terminal output alone does not establish that the client received the result.
@@ -87,17 +77,29 @@ Do not change runtimes or claim complete identity verification to conceal the ga
 | `2` | Working or polling throttled. | Respect `retry_after`, then poll the same operation. |
 | `1` | Failed, canceled, expired or unavailable. | Read the error and follow bounded recovery. Never assume clean. |
 
-This shell loop illustrates collection only. It does not restart a failed review:
+This example submits once, then polls the returned ID. To resume, restore the retained ID,
+initialize a fresh result directory and run the `while` loop without repeating submission.
 
 ```sh
 QODO_REVIEW_TMP="$(mktemp -d "${TMPDIR:-/tmp}/qodo-review.XXXXXX")" || exit 1
 [ -n "$QODO_REVIEW_TMP" ] && [ -d "$QODO_REVIEW_TMP" ] || exit 1
 cleanup_qodo_review() { [ -n "${QODO_REVIEW_TMP:-}" ] && [ -d "$QODO_REVIEW_TMP" ] && rm -r -- "$QODO_REVIEW_TMP"; }
 trap cleanup_qodo_review EXIT; trap 'exit 130' INT; trap 'exit 143' TERM
+command -v jq >/dev/null 2>&1 || { printf '%s\n' 'This async recipe requires jq; use the connected flow if unavailable.' >&2; exit 1; }
+QODO_REVIEW_CONTEXT="${QODO_REVIEW_CONTEXT:-.qodo/session-context.json}"
+[ -f "$QODO_REVIEW_CONTEXT" ] || { printf '%s\n' "Missing context: $QODO_REVIEW_CONTEXT" >&2; exit 1; }
+if ! submission="$(qodo review --context-file "$QODO_REVIEW_CONTEXT" --async --json)"; then printf '%s\n' "$submission" >&2; exit 1; fi
+if ! id="$(printf '%s\n' "$submission" | jq -er '.operation_id | select(type == "string" and length > 0)')"; then printf '%s\n' "$submission" >&2; exit 1; fi
+printf 'Accepted review operation: %s\n' "$id"
 while :; do
   status=0; qodo review status "$id" --json > "$QODO_REVIEW_TMP/result.json" || status=$?
   case "$status" in
-    0) cat "$QODO_REVIEW_TMP/result.json" || exit 1; break ;;
+    0) if ! cat "$QODO_REVIEW_TMP/result.json"; then
+         trap - EXIT
+         printf 'Could not emit result; retained at %s/result.json\n' "$QODO_REVIEW_TMP" >&2
+         exit 1
+       fi
+       break ;;
     2) delay=$(jq -r 'if (.retry_after | type) == "number" and .retry_after > 0 then .retry_after else 15 end' "$QODO_REVIEW_TMP/result.json") || exit 1
        sleep "$delay" ;;
     *) cat "$QODO_REVIEW_TMP/result.json" >&2; exit "$status" ;;
@@ -106,6 +108,8 @@ done
 ```
 
 Retain the result in existing task state before removing any host-owned run artifacts.
+If a required save fails, report the failure, keep the source envelope and operation ID,
+and do not report successful collection or delete the only retained result.
 Clean only the unique directory created for this invocation.
 Never reuse or remove shared `.qodo/review.*` paths.
 
