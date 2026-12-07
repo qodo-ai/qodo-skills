@@ -189,7 +189,7 @@ Use `--async --json` when available. Keep one automatic checkpoint active at mos
 For [connected progress](references/connected-progress.md), keep the process alive. Never combine `--async` with `--progress`.
 
 An accepted operation is not a completed assessment.
-Use the [async recipe](references/cli-execution.md#submit-and-collect): verify the parser first, capture submission JSON, extract its nonempty `.operation_id` and pass it to `review status`. Do not resubmit to poll.
+Use the [async recipe](references/cli-execution.md#submit-and-collect): verify the parser first. Save confirmed JSON. Read a direct review in place; otherwise poll its nonempty `.operation_id` with `review status`.
 Validate returned identities and artifact integrity. Report any unavailable identity check as unverified.
 Reject mismatched operation/snapshot associations and incomplete or noncontiguous result pages.
 If acceptance is uncertain, an operation may exist. Use the returned recovery command with the retained request.

@@ -144,23 +144,25 @@ while [ ! -f "$result" ]; do
   delay=$interval
   if [ -f "$prefix.failed" ]; then
     [ "$retry" = true ] || { printf 'Known status failure retained at %s.failed\n' "$prefix" >&2; exit 1; }
-    # Consume the single retry only after the caller verified an eligible transport failure.
-    ln "$prefix.failed" "$QODO_REVIEW_TMP/transport-retry-used" || exit 1
-    rm "$prefix.failed" || exit 1
-    delay=$(jq -er '.retry_after | select(type=="number" and .>0) | ceil' "$QODO_REVIEW_TMP/transport-retry-used") || delay=15
+    [ ! -e "$QODO_REVIEW_TMP/transport-retry-used" ] || { printf 'Transport retry already used\n' >&2; exit 1; }
+    delay=$(jq -er --argjson interval "$interval" '.retry_after | select(type=="number" and .>0) | [.,$interval] | max | ceil' "$prefix.failed") || delay=$((interval > 15 ? interval : 15))
   elif [ "$retry" = true ]; then
     printf 'No recorded failure eligible for a transport retry\n' >&2; exit 1
   elif [ -f "$prefix.pending" ]; then
     delay=$(jq -er --argjson interval "$interval" 'if (.retry_after | type) == "number" then ([.retry_after, $interval] | max | ceil) else $interval end' "$prefix.pending") || exit 1
   fi
-  retry=false
   sleep "$delay" || exit 1
   (set -C; : > "$raw") || exit 1
-  status=0; qodo review status "$id" --json "$@" > "$raw" || status=$?
+  if [ "$retry" = true ]; then
+    ln "$prefix.failed" "$QODO_REVIEW_TMP/transport-retry-used" || exit 1
+    rm "$prefix.failed" || exit 1
+    retry=false
+  fi
+  status=0; qodo review status "$id" --json "$@" > "$raw" 2>> "$prefix.stderr" || status=$?
   case "$status" in
     0) mv "$raw" "$result" || { printf 'Status succeeded; retry local rename from %s to %s\n' "$raw" "$result" >&2; exit 1; } ;;
     2) mv "$raw" "$prefix.pending" || { printf 'Pending response; retry local rename from %s to %s.pending\n' "$raw" "$prefix" >&2; exit 1; } ;;
-    *) cat "$raw" >&2; mv "$raw" "$prefix.failed" || printf 'Failed poll: error retained at %s\n' "$raw" >&2; exit "$status" ;;
+    *) cat "$prefix.stderr" "$raw" >&2; mv "$raw" "$prefix.failed" || printf 'Failed poll: error retained at %s\n' "$raw" >&2; exit "$status" ;;
   esac
 done
 is_review_result < "$result" || { printf 'Unreadable review result retained at %s\n' "$result" >&2; exit 1; }
@@ -212,6 +214,26 @@ Never reuse or remove shared `.qodo/review.*` paths.
   `--async --retry-submission <id>` when supported.
   Recovery preserves the original request and context.
   Do not append new review-input options or replace it with a newly gathered snapshot.
+  Capture the returned command's JSON in a fresh file in the original private
+  directory; do not run the recipe's `submit` mode for recovery. Only on a
+  confirmed successful exit, install that file as `submission.json` with `ln`
+  (which refuses to replace an existing receipt). For an acceptance collected
+  by another client, use its saved successful JSON receipt the same way. Pass
+  that directory to the collector: it emits a direct review or polls the ID.
+  For example, if the verified recovery command is the one above, run this as
+  a script with the original private directory and the returned recovery ID:
+
+  ```sh
+  [ "$#" -eq 2 ] && [ -d "$1" ] && [ -n "$2" ] || exit 1
+  [ ! -e "$1/submission.json" ] || { printf 'Use the already saved receipt\n' >&2; exit 1; }
+  saved=$(mktemp "$1/recovery.XXXXXX") || exit 1
+  printf 'Recovery response: %s\n' "$saved" >&2 || exit 1
+  qodo review --async --retry-submission "$2" --json > "$saved" || exit 1
+  ln "$saved" "$1/submission.json" || exit 1
+  ```
+
+  If the link fails after the successful call, keep its file and finish the
+  local handoff without sending the request again.
 - Use the script's extended mode only when requested and supported by installed help.
   `--extended` changes the result view, not review effort or execution.
 

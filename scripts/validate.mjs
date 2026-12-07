@@ -286,6 +286,11 @@ for (const skill of catalog.skills ?? []) {
     if (!skillText.includes('(references/cli-execution.md#preflight)') || !executionText.includes('qodo review status "$id" --json')) {
       fail('qodo-review: CLI execution reference must include collection of the accepted operation');
     }
+    const collector = executionText.split('```sh\n').map(block => block.split('\n```')[0])
+      .find(block => block.includes('qodo review status "$id" --json'));
+    if (!collector?.includes('cat "$receipt" || exit 1') || !collector.trimEnd().endsWith('cat "$result" || exit 1')) {
+      fail('qodo-review: the packaged async recipe must emit both direct and polled results and propagate output failure');
+    }
   }
   for (const error of validateSkillDelivery(skillText, deliveryHeading)) fail(`${skill.name}: ${error}`);
 }

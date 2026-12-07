@@ -104,6 +104,10 @@ test('a known transport failure allows one classified retry using the original h
     const run = (...args) => spawnSync('sh', ['-c', `${stub}\n${recipe}`, 'collect', directory, ...args], { encoding: 'utf8' });
     assert.match(run().stderr, /review status original --json/);
     assert.match(run().stderr, /Known status failure retained/);
+    assert.match(readFileSync(join(directory, 'poll.stderr'), 'utf8'), /review status original --json/);
+    const interrupted = spawnSync('sh', ['-c', `${stub}\nsleep() { exit 77; }\n${recipe}`, 'collect', directory, '--retry-transport']);
+    assert.equal(interrupted.status, 77);
+    assert.match(run().stderr, /Known status failure retained/);
     const retry = run('--retry-transport');
     assert.equal(retry.status, 1);
     assert.match(retry.stderr, /wait 9\nreview status original --json/);

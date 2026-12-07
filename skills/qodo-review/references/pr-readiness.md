@@ -2,7 +2,7 @@
 
 ## Verify the submitting checkout
 
-After creating the task commit, inspect `git show --no-ext-diff --no-textconv --root --diff-merges=first-parent --ignore-submodules=none --format= --patch HEAD`.
+Run the checks from the repository root with repository-rooted path arguments. After creating the task commit, inspect `git show --no-relative --no-ext-diff --no-textconv --root --diff-merges=first-parent --ignore-submodules=none --format= --patch HEAD`.
 For a merge, this shows the change from the branch's previous tip. If the installed Git lacks that option, compare the merge with its first parent explicitly.
 Stop if the actual commit contains an unrelated change or omits intended work.
 Record the inspected commit SHA immediately. After any wait or checkout change,
@@ -21,9 +21,13 @@ checkout. For a working-tree review, use supported pathspec exclusions to omit
 unrelated paths and verify the selected diff and eligible untracked files first.
 If required changes and excluded changes cannot be separated, stop.
 Inspect the entire selected base-to-head patch as well as the latest commit:
-`git diff --no-ext-diff --no-textconv --ignore-submodules=none "$base_sha" HEAD --`
+`git diff --no-relative --no-ext-diff --no-textconv --ignore-submodules=none "$base_sha" HEAD --`
 with the exact submission path arguments after `--`. An earlier commit can add
 unrelated work to the review even if the final commit contains only task edits.
+The Git patch describes the selected changes. Verify the collector's eligibility
+filters separately: it can omit tracked binaries and `.qodo/` paths even when
+Git shows them. If required work is filtered or its inclusion cannot be
+verified, report the coverage gap before submitting.
 If that patch includes a submodule pointer, verify that the actual collector
 includes the gitlink change. The preflight override applies only to the displayed
 diff. Compare against the collector's patch or verify its Git options and effective
