@@ -156,7 +156,7 @@ Ordinary capture includes staged, unstaged and eligible untracked files. A HEAD 
 For a **commit review**, reuse the clean source checkout or use supported committed-only capture or a separate clean checkout.
 For a **working-tree review**, keep the requested working edits in scope.
 Preserve unrelated staged, unstaged and untracked files. Keep the original paths unless scope changes. Check omissions.
-For a required link, verify the open same-repo PR, source/target, new HEAD and refreshed base from the submitting checkout; require comparison-branch delivery. See [checkout checks](references/pr-readiness.md#verify-the-submitting-checkout).
+For a required link, verify the open same-repo PR, branches, task SHA and refreshed base from the submitting checkout. Require comparison-branch delivery and binding-time enforcement of any specific PR. Otherwise stop. See [checkout checks](references/pr-readiness.md#verify-the-submitting-checkout).
 Retain the operation ID, base, commit/tree, scope and context.
 
 ### 3. Send honest coding-session context
@@ -182,7 +182,7 @@ Report unavailable or shortened delivery. A stored link or preparation receipt d
 ### 4. Submit once and collect the result
 
 Before each new assessment, including follow-ups (retries retain the original snapshot):
-- **Coding, commits permitted:** Inspect the exact commit patch, including mixed hunks. Commit only task edits; stop if inseparable. Preserve reviewed commits. Then verify the submitting checkout.
+- **Coding, commits permitted:** Commit only task edits; stop if inseparable. Preserve reviewed commits. Inspect the actual commit and the full selected base-to-head patch before submission.
 - **Review-only or no commits:** Keep the requested working scope; check exclusions before submission. Identify dirty results as working-tree reviews. PR association is possible; it does not certify the pushed tree.
 
 Use `--async --json` when available. Keep one automatic checkpoint active at most; collect within retention.

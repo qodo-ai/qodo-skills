@@ -59,8 +59,9 @@ PR if the original closes after preflight. With only branch-based discovery,
 stop before submission and explain why the requested guarantee is unavailable.
 
 For each original finding ID, distinguish presence on the target PR from delivery
-by this run. Verify current delivery only when returned evidence identifies this
-submission or checkpoint, the target PR and the reviewed head. An inventory
+by this run. Verify current delivery only when returned evidence ties the delivery
+event to this submission, the target PR, the reviewed head and the original ID.
+A checkpoint shared with an earlier submission does not distinguish their deliveries. An inventory
 entry without that provenance confirms presence only. Missing evidence leaves
 current handoff unverified; a binding receipt does not establish a hosted scan.
 

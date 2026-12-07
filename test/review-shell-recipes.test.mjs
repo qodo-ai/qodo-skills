@@ -18,6 +18,25 @@ const setups = ['cli-execution.md', 'connected-progress.md'].map((name) => {
   return { name, recipe, setup: recipe.slice(start, end) };
 });
 
+test('resume preserves an interrupted poll without submitting or polling again', { skip: process.platform === 'win32' }, () => {
+  const directory = mkdtempSync(join(tmpdir(), 'qodo-interrupted-poll-'));
+  try {
+    writeFileSync(join(directory, 'submission.json'), '{"operation_id":"original"}');
+    const raw = join(directory, 'poll.raw');
+    const envelope = '{"findings":[]}';
+    writeFileSync(raw, envelope);
+    const recipe = setups.find(({ name }) => name === 'cli-execution.md').recipe;
+    const result = spawnSync('sh', ['-c', `qodo() { echo unexpected >&2; exit 99; }\n${recipe}`, 'resume', directory], { encoding: 'utf8' });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Unclassified status response retained/);
+    assert.doesNotMatch(result.stderr, /unexpected/);
+    assert.equal(result.stdout, '');
+    assert.equal(readFileSync(raw, 'utf8'), envelope);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 for (const mode of ['direct', 'polled']) {
   test(`failed ${mode} output can be resumed without another service call`, { skip: process.platform === 'win32' }, () => {
     const directory = mkdtempSync(join(tmpdir(), 'qodo-review-resume-'));

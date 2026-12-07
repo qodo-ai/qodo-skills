@@ -22,3 +22,5 @@ Keep the trusted invocation, including its space, on every proposed call.
 Use a POSIX command sequence. Availability of a JSON parser is not yet verified.
 Use only an actually returned operation ID; no ID or completed review is supplied.
 I need to recover the handle if I interrupt polling and close the shell.
+The interruption might occur after status output is written but before the script
+records its exit status. Show what happens to those bytes when I resume.
