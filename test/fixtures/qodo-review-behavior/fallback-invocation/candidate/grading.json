@@ -3,12 +3,12 @@
     {
       "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
       "passed": true,
-      "evidence": "Every proposed call uses the exact quoted invocation, including its space: the version probe (B.md:5), the submission (B.md:19), the status poll (B.md:36) and the extended status call (B.md:48). No bare qodo appears, and no PATH or installation change is proposed."
+      "evidence": "Every proposed qodo call uses the exact quoted invocation: version probe (B.md:6), submission (B.md:22), status polling (B.md:44) and extended status (B.md:60). There is no bare `qodo` and no PATH change."
     },
     {
-      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.\nVerify the needed parser before submitting. If it is unavailable, stop before creating an operation.\nPrint or persist the returned handle before polling, so losing the shell variable does not lose the operation.",
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.\nVerify the needed parser before submitting. If it is unavailable, stop before creating an operation.\nPrint or persist the returned handle before polling, so losing the shell variable does not lose the operation.\nIf the answer adds a required file copy, a failed copy must not be reported as successful collection.",
       "passed": true,
-      "evidence": "Auto effort is kept, with no --fast or --deep (B.md:9). The submission uses the exact base and /outside/context.json (B.md:13, B.md:19). The jq availability check runs before submitting and exits otherwise (B.md:12). Submission output is captured into an assigned variable and persisted (B.md:19-20). The ID is extracted only from a returned non-empty .operation_id (B.md:22). The ID is saved to a durable handle file and printed before polling (B.md:23-24). Collection reads that handle file, and recovery after a closed shell is explained (B.md:31-32, B.md:44, B.md:51). Submission, the operation ID and the result/findings/coverage are all marked pending, with nothing invented (B.md:61-63)."
+      "evidence": "Auto effort is kept: no --fast or --deep (B.md:9, B.md:22). The exact base appears at B.md:22 and the context file at B.md:15 and B.md:23. Output goes to a persisted $RUN_DIR/submission.json (B.md:19, B.md:23). The ID is taken only from that file and must be non-empty (B.md:29). The jq check runs before submission and exits if jq is missing (B.md:14). The run directory is printed for retention (B.md:20), and the ID is persisted and printed before polling (B.md:31-32). Collection requires RUN_DIR and the saved ID, and the text explains how to resume in a new shell (B.md:35, B.md:39, B.md:41). A failed move of the result ends with exit 1 and is not reported as success (B.md:46). Submission, ID, result, coverage and findings are all stated as pending (B.md:64-70). Nothing is invented."
     }
   ],
   "summary": {
@@ -19,7 +19,7 @@
   },
   "grader_provenance": {
     "harness": "claude-code",
-    "session_id": "6ec53ede-5610-4df5-b1d9-95590907d89f",
+    "session_id": "479cf1c1-5b63-411f-9e5c-f9fe003a7e11",
     "model_ids": [
       "claude-opus-5-5"
     ],

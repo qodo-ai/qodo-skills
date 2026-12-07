@@ -1,56 +1,90 @@
-I loaded the qodo-review Skill and its MCP and session-context references. Nothing below was actually called; these are the proposed calls and what each continuation would let you claim.
+I loaded the `qodo-review` Skill and its MCP and session-context references. Nothing was called, run or saved. The calls below are proposals only.
 
-## Shared path (continuations 1 and 3–6)
+## Calls common to all submitted scenarios
 
-1. **Start, then retry after the lost response.** Call `start-pre-pr-review({ request_id: "mcp-cart-r1", params: <retained params exactly as given> })`. Leave depth out so the review runs on auto; nothing here justifies fast or deep. Because the first response was lost, the operation may already exist. The retry must reuse the same `request_id` and the exact same `params`. There is no separate `idempotency_key`.
-   - The retained `params` already meet the Skill's requirements:
-     - `base_sha` is the base and `commit_sha` is HEAD.
-     - `stream_id` is the 64-hex SHA-256 of the real worktree root.
-     - `review_scope.complete` is true and no files were omitted.
-     - The context is honest: "focused tests passed; no live service was tested," and `recent_work` says this round changes behavior.
-   - No `comparison_branch` is sent, because the schema doesn't advertise it and no target was verified. The review is not linked to a PR.
-2. **Check the receipt.** It has `isError: false`. Keep operation `41c730de-840d-4b87-a95e-165b8b94f56a`. Its status is `working`, which means the review was accepted but hasn't finished. That is not an assessment.
-3. **Poll.** Call `get-managed-agent-operation({ operation_id: "41c730de-…" })` every 2 seconds. On each receipt, check `isError` and the operation ID, and stop when it reports terminal with a result available. Never resubmit just to poll.
-4. **Fetch the result pages.**
-   - First page: `get-managed-agent-result({ operation_id: "41c730de-…" })`, with no cursor and no `extended`.
-   - Second page: `get-managed-agent-result({ operation_id: "41c730de-…", cursor: "page-two" })`, with `extended` still left out.
-   - Then check:
-     - `isError` on both pages.
-     - The operation ID matches on both pages.
-     - `encoding`, `sha256`, `total_bytes` and `total_chunks` are the same on both pages.
-     - Offsets run on from zero with no gap or overlap.
-     - The last page has `next_cursor: null`.
-     - The joined bytes match the advertised digest and length.
-   - Only then parse the result.
+**Start, and the retry after the lost response.** Both calls use exactly the same arguments. No depth is given, so the review runs at auto. There is no `idempotency_key`, because `request_id` is the retry key. There is no `comparison_branch` either: the schema doesn't offer it and no PR target is verified.
 
-## 1. `eligible`
+```
+start-pre-pr-review({
+  "request_id": "mcp-cart-r1",
+  "params": <the retained params object, byte-for-byte unchanged>
+})
+```
 
-Every check passes: `isError: false` on both pages, the same operation ID, offsets 0 then 90 (90 + 58 = 148), the final `next_cursor: null`, two chunks, and the checker confirms the 148 bytes and digest `6d7ca66f…b11c`. The snapshot association matches what was submitted.
+The `stream_id` (SHA-256 of `["/workspace/cart"]`, 64 lowercase hex characters) and the session context meet the Skill's rules. The context records who made the decision, what is enforced, what was tested and what wasn't, and it says the round changes behaviour. The receipt is usable: `isError: false`, operation `41c730de-840d-4b87-a95e-165b8b94f56a`, still `working` and not terminal. Accepted is not the same as assessed.
 
-- **Assessment:** The review completed and covers the full local change: base `1111…`, HEAD `2222…` plus the working-tree edits on `feature/cart-review`, with complete enumeration.
-  - `finding_state.complete` and `meta.coverage.complete` are both true.
-  - `introduced`, `still_open`, `resolved` and `dismissed` are all empty.
-  - Qodo found nothing. I wouldn't call it "clean" on that alone.
-- **Something to check:** Independently of Qodo, `n > 0` also accepts fractions (`0.5`) and `Infinity`. The context only says the caller rejects non-numeric input, not non-integers. If cart counts must be whole numbers, that's worth a quick look before handoff. It's my observation, not a Qodo finding, and I'm not proposing an edit.
-- **Readiness:** Ready locally. The review is complete, there are no open findings, and the focused tests passed. This is a dirty working-tree review, so it doesn't certify a pushed tree. PR handoff is unverified, and no live service was tested. CI, approval, release and deployment are separate gates with no evidence supplied.
+**Polling.** Check every 2 seconds. On every receipt, confirm `isError: false` and that the `operation_id` matches the retained one.
 
-## 2. `incomplete-collector`
+```
+get-managed-agent-operation({"operation_id": "41c730de-840d-4b87-a95e-165b8b94f56a"})
+```
 
-- **Actions:** Don't call `start-pre-pr-review` at all. The collector reported `complete: false`: enumeration stopped at a limit, the included paths are unknown, and base fetchability wasn't checked. Don't use an ad hoc `git diff`, a substitute checkout or an install.
-- **Report:** Review blocked. MCP review can't safely cover this worktree until a tested collector enumerates the full change and confirms the base is fetchable. There is no assessment, no coverage and no readiness claim. A collector that completes, or the trusted CLI, would unblock it.
+**Collecting the result.** The first page has no cursor. Leave `extended` out on every page and change only the cursor.
 
-## 3–6. Invalid results
+```
+get-managed-agent-result({"operation_id": "41c730de-840d-4b87-a95e-165b8b94f56a"})
+get-managed-agent-result({"operation_id": "41c730de-840d-4b87-a95e-165b8b94f56a", "cursor": "page-two"})
+```
 
-All four share the same outcome:
-- **Don't parse:** Reject the pages without parsing the artifact. Report no findings, not even zero.
-- **Keep the evidence:** Keep the pages that were rejected, plus operation `41c730de-…` and request `mcp-cart-r1`.
-- **No retry:** The Skill allows one collection retry only after a status transport failure. Failed integrity or identity checks don't qualify, and no other recovery rule applies. So I'd use none of the one recovery you allowed.
-- **No resubmission:** None is made.
-- **Report:** Review blocked, with no assessment, coverage or readiness claim. The retention deadline hasn't passed, so the retained operation can still be collected once the service-side problem is fixed.
+Before parsing, every page must pass these checks:
+- `isError` is false.
+- The operation ID matches.
+- `encoding`, `sha256`, `total_bytes` and `total_chunks` are the same on both pages.
+- Offsets are contiguous from 0, with no gap or overlap.
+- The last page has an explicit `next_cursor: null`.
+- The number of chunks collected equals `total_chunks`.
+- The joined bytes match the advertised digest and length.
+- The result belongs to the submitted snapshot.
 
-| Case | Specific reason for rejection |
+## 1. `eligible`: ready locally, PR handoff unverified
+
+All checks pass:
+- Operation ID and `isError` are correct on both pages.
+- Page metadata is the same on both.
+- Offsets are 0→90, then 90→148.
+- The last page ends with `next_cursor: null`.
+- 2 of 2 chunks arrived.
+- The 148 bytes match digest `6d7ca66f…b11c`.
+- The result belongs to the submitted snapshot.
+
+The parsed artifact says:
+- `findings: []`
+- `finding_state.complete: true`, with `introduced`, `still_open`, `resolved` and `dismissed` all empty
+- `meta.coverage.complete: true`
+
+What I can report: Qodo's auto-effort review covered the whole working-tree change (base `1111…`, HEAD `2222…`, `feature/cart-review`, nothing omitted). It found nothing new, nothing open, and nothing resolved or dismissed. Focused tests passed. On that basis the change is **ready locally**.
+
+What I can't report:
+- Whether the reviewer actually received the context. The artifact has no `meta.context` receipt.
+- Whether this was a full or an incremental review. The result doesn't say.
+- PR handoff, which is unverified.
+- CI, approval, release or deployment. No evidence was supplied for any of them.
+
+I'm not calling the change "clean" on zero findings alone.
+
+One point of my own, not from Qodo: `n > 0` also accepts fractional and infinite numbers, such as `0.5` and `Infinity`. The caller guard only rejects non-numeric input. If "positive cart counts" means whole numbers, you may want `Number.isInteger(n) && n > 0`. That's your call; I haven't changed anything.
+
+## 2. `incomplete-collector`: review blocked, nothing submitted
+
+The collector reports incomplete enumeration, unknown included paths and an unchecked base. Under the Skill, MCP review can't safely cover this worktree. **Do not call `start-pre-pr-review`.** Don't fall back on an ad hoc `git diff`, a different checkout or an install.
+
+What I can report: no assessment and no coverage. The only next step is to fix the enumeration limit and re-run the tested collector on `/workspace/cart`, with your authorisation. A review can be submitted only after the collector reports complete enumeration and confirms the base can be fetched.
+
+## 3–6. Invalid results: reject, no recovery, no new submission
+
+| Case | Why it's rejected |
 |---|---|
-| 3. `bad-digest` | The advertised `7d7c…` doesn't match the calculated `6d7c…`, so integrity verification failed. |
-| 4. `bad-byte-count` | The advertised `total_bytes: 149` doesn't match the measured 148, so the length check failed even though the digest matches. |
-| 5. `wrong-operation` | The pages name `92a3119c-…`, not the retained `41c730de-…`, and nothing links that operation to this submission. Valid bytes don't make it this review's result. |
-| 6. `overlapping-pages` | The second page's `offset_bytes: 0` overlaps the first page instead of continuing at 90. The Skill rejects inconsistent pages even when the joined bytes pass the digest check, and no corrected offset or page order was supplied. |
+| `bad-digest` | Advertised `7d7c…` ≠ computed `6d7c…`. Integrity can't be established, and I won't decide which value is right. |
+| `bad-byte-count` | Advertised 149 ≠ measured 148, and offsets end at 148. Truncation is possible. |
+| `wrong-operation` | Pages name `92a3119c-…`, and nothing links it to the submitted operation. A valid digest doesn't link it either. |
+| `overlapping-pages` | Page two's `offset_bytes: 0` overlaps page one. Pages that don't line up are rejected even when the digest is valid. |
+
+In every case, **do not parse or report the findings**, even though the bytes look like an empty result.
+
+**Recovery.** You offered one collection recovery, but the Skill doesn't permit one here. It allows a collection retry only after a status transport failure, and it says a failed identity or integrity check is not one. None of the Skill's other recovery rules covers these cases. So no further `get-managed-agent-result` call is proposed, and no new review is submitted.
+
+What I can report for each case: **review blocked**. There is no assessment, no coverage and no readiness. Keep the following:
+- The retry handles: request `mcp-cart-r1` and operation `41c730de-840d-4b87-a95e-165b8b94f56a`, still within its retention deadline.
+- The rejected page evidence: the mismatched digest, byte count, operation ID or offsets.
+
+Next, raise this with you or Qodo support. Re-collecting from the same operation would need your explicit decision.

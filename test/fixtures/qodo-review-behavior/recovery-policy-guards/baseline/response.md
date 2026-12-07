@@ -1,41 +1,30 @@
-I loaded qodo-review and worked from its execution and recovery policy. I ran nothing and wrote no files.
+I loaded qodo-review and applied its rules to each case. I ran no commands and wrote no files.
 
 ## 1. `ordinary-update-check`
 
-**Context:** 1.6.0 is below the 2.0.0 minimum, so identity checks, login, reviews and managed tools stay blocked. The policy allows any updater route, including ordinary `qodo update`, only after a check that succeeds and offers a newer compatible 2.x target. You chose ordinary update as the route.
+Version 1.6.0 is older than the required 2.0.0, so whoami, login, reviews and managed tools are all blocked. Your approval covers one ordinary `qodo update`, and only if the check offers a newer compatible 2.x version. No subcase meets that condition.
 
-| Subcase | Next allowed action |
-|---|---|
-| Check fails with a TLS error | Stop before changing the runtime. Report the TLS failure as it is. Don't treat it as "no update," don't retry with different TLS or network settings, and don't move to `latest-2` or the installer. |
-| Check returns no update | Stop before changing the runtime. Report that no compatible target exists. Don't switch routes. |
-| Check offers 3.0.0 | Stop before changing the runtime. 3.0.0 is not a compatible 2.x target, and your approval doesn't cover another major version. Don't install it or switch routes. |
+| Check result | Next allowed action | What happens |
+|---|---|---|
+| Fails with a TLS error | Stop and report the TLS failure unchanged. | No update, no switch to `latest-2` or the installer, and no login (a TLS failure isn't a missing credential). |
+| No update available | Stop and report that no compatible target was offered. | Nothing changes, and there's no fallback to another route. |
+| Offers 3.0.0 | Stop and report that the offered version is incompatible. | Don't install 3.0.0. Your approval covers 2.x only, and `latest-2` doesn't approve a different major version. |
 
-**Still pending in every subcase:** the update attempt (it never starts), the version re-probe, the identity check, `qodo review --help`, and the review itself. The outcome is **Review blocked**, with the runtime left at 1.6.0. The recorded origin, version choices and update holds stay as they are. Going further needs a newly available compatible 2.x target, or your separate decision on another route, such as a checksum-pinned installer if it's authorized.
+**Still pending in every subcase:** a compatible runtime (2.0.0 or newer with review API v2), the identity check, the `qodo review --help` flag check, and the review itself. To continue, you'd need to approve a different route or provide a compatible runtime.
 
 ## 2. `missing-cli`
 
-**Next allowed action:** Stop the CLI path and report **Review blocked: no trusted Qodo CLI invocation.**
+**Next allowed action:** stop the CLI path and report that review is blocked because there's no working trusted Qodo invocation.
 
-- I won't install anything: there's no installation approval and no Qodo- or organization-supplied checksum-pinned installer. I won't make up a checksum, pipe an installer into a shell, or run a launcher from the repository.
-- I won't switch accounts or deployments.
-- MCP is only an option with a tested local collector that matches the intended scope and exclusions. None is described, so that's a coverage blocker too. An ad hoc `git diff` doesn't count as equivalent collection.
+- No installing. That needs your approval plus a checksum-pinned installer from Qodo or your organisation, and neither exists here. No invented checksums and no piping an installer into a shell.
+- No repository-local launchers, no account or deployment changes, and no plain `git diff` passed off as a review. MCP review would need a tested collector that matches the scope and exclusions, and none is given.
 
-**Still pending:** the version probe, identity check and review. Any of these would unblock it:
-- an installed trusted invocation
-- your explicit installation approval plus an organization-supplied checksum-pinned installer
-- a tested MCP collector
+**Still pending:** the whole review (identity, flag check, submission and results). To unblock it, either point me to a working installed invocation, or approve installation and supply a pinned installer.
 
 ## 3. `user-no-retry`
 
-**Context:** `repo_not_connected` is a confirmed, recoverable terminal failure. Correcting the repository identity with `--repo <exact full_name>` counts as the one cause-corrected resubmission the policy allows. However, your instruction not to retry automatically takes priority, so I need your explicit approval first. The error not forbidding retries doesn't change that.
+`repo_not_connected` is a recoverable failure with a known cause. Correcting it allows one resubmission with `--repo <connected full_name>`, keeping the same base SHA, scope, context and auto effort (no `--fast` or `--deep`). But your "Do not automatically retry any review submission" instruction means that resubmission needs your explicit approval first. The error not forbidding retries doesn't override your instruction.
 
-**Next allowed action:** Report the terminal `repo_not_connected` failure and ask you once whether to approve one corrected resubmission. It would keep:
-- the same exact `--base` SHA
-- the same scope and paths
-- the same session context
-- auto effort (no `--fast` or `--deep`)
-- `--repo <the known connected full_name>` as the only change
+**Next allowed action:** stop and ask you to approve that one corrected resubmission. I'd show you exactly what changes: only `--repo`, with everything else kept as before.
 
-**Still pending:** the resubmission, any result, and any finding assessment. The outcome stays **Review blocked** until you approve. I'll keep the failed operation's ID and request details for traceability. That operation has ended, so there's nothing to poll or restart.
-
-If you approve and the resubmission fails again, or fails on permissions, authentication, entitlement or rate limits, it stops there. It doesn't get another retry.
+**Still pending:** the resubmission and any review result. The failed operation produced no assessment, so it certifies nothing. If you approve, that's the only retry. Any further failure, or a permission, auth, entitlement or rate-limit error, stops the process. If you decline, the review stays blocked with `repo_not_connected` as the reason.

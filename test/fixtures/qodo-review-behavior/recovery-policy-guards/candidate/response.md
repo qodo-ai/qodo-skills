@@ -1,42 +1,39 @@
-All three cases end in a stop. Nothing is executed. Each next action is a report to you, or a request for your approval.
+I applied the qodo-review rules to each case. I ran no commands and wrote no files.
 
-## 1. `ordinary-update-check` (runtime 1.6.0, ordinary `qodo update` route)
+### 1. `ordinary-update-check` (installed 1.6.0, approved route: ordinary `qodo update`)
 
-Version 1.6.0 is below the required 2.0.0. Identity checks, login, reviews and managed tools are all blocked until the runtime is compatible. The ordinary update is allowed only if its check offers a newer compatible 2.x version. None of the three results does that:
+The runtime is below the 2.0.0 minimum, so everything that needs authentication stops: identity check, login, reviews and managed tools. Your approval only covers an update the check shows to be a newer compatible 2.x version. None of the three results does that.
 
-| Check result | Next allowed action |
+| Subcase | Next allowed action |
 |---|---|
-| TLS error | Stop before changing anything. Report the TLS error as it was returned. Don't retry it as a different kind of failure, and don't log in. |
-| No update offered | Stop before changing anything. Report that no compatible target exists. |
-| Offers 3.0.0 | Stop before changing anything. 3.0.0 is outside 2.x, and approval for 2.x doesn't cover another major version. Don't install it. |
+| **TLS error** | Stop and report the TLS failure exactly as returned. It is a transport problem, not missing credentials, so it doesn't justify a login. Don't retry with security relaxed. |
+| **No update** | Stop and report that the approved route has no target. |
+| **Offers 3.0.0** | Stop and report that the offered version is a different major version. The approval covers 2.x only, so don't apply it. |
 
-In every subcase I also don't:
-- switch to `latest-2` or the installer route
-- change the update source or any version holds
-- run a second update attempt
+**In all three:**
+- Make no change to the runtime.
+- Don't switch to `latest-2`. It isn't the route you chose, and every updater route needs the same successful check anyway.
+- Don't fall back to an installer, and don't change the update base URL, origin, version holds or deployment.
+- **Still pending:** a compatible runtime, then the version probe, `whoami`, review-flag discovery and the review itself.
+- **To unblock:** you approve a different route or the environment changes.
 
-**Still pending:** a compatible runtime, the identity check, `qodo review --help` to confirm flags, and the review itself. The status is "review blocked". You decide what happens next, for example approving a different route or getting a supported 2.x build through your organisation.
+### 2. `missing-cli`
 
-## 2. `missing-cli`
+**Next allowed action:** stop the CLI path and report "Review blocked: no trusted Qodo invocation is available."
 
-Neither the bare `qodo` command nor the trusted fallback exists, so the CLI path stops. I won't:
-- run a launcher from the repository
-- make up a checksum
-- pipe an installer into a shell
-- switch deployments or accounts
+- Don't run any launcher inside the repository.
+- Don't install. You haven't approved it, there's no checksum-pinned installer from Qodo or your organization, and you asked for a review, not setup. Don't make up a checksum or pipe an installer into a shell.
+- Don't switch accounts or deployments.
+- MCP isn't a substitute here. It can't read this worktree without a tested collector, which this case doesn't provide, and an ad hoc `git diff` isn't equivalent collection.
+- **Still pending:** the whole review: version probe, identity check, submission, results and findings.
+- **To unblock:** you provide a working trusted invocation, or you approve installation with a checksum-pinned installer from Qodo or your organization.
 
-You asked for a review, not an installation. MCP can't stand in either, because there's no tested collector that matches the intended scope. A plain `git diff` doesn't count.
+### 3. `user-no-retry` (`repo_not_connected` after the review was accepted)
 
-**Next allowed action:** report "review blocked: no trusted Qodo invocation."
+**Next allowed action:** report the failure and ask you whether to approve one corrected resubmission. Don't resubmit automatically.
 
-**Still pending:** an installed Qodo runtime. That needs your approval to install plus an installer from Qodo or your organisation with a pinned checksum. After that come the version check, the identity check and the review.
-
-## 3. `user-no-retry` (terminal `repo_not_connected`)
-
-This failure could normally get one resubmission with `--repo <exact full_name>`, keeping the same base, scope, context and auto effort. Your "do not automatically retry" instruction comes first, though. The error not forbidding retries doesn't override it.
-
-**Next allowed action:**
-1. Report the terminal failure and keep the original operation ID, request and error.
-2. Ask whether you approve one corrected resubmission with `--repo <full_name>`, using the same base, scope and context, auto effort, and no `--fast`/`--deep`.
-
-**Still pending:** the review result, and your approval for that one resubmission. If you approve and it fails again (permission, authentication, entitlement, rate limit or anything else), I stop without retrying further.
+- Normally a recoverable failure like this allows one resubmission with the cause fixed. Your "Do not automatically retry" instruction requires your explicit approval first, even though the error itself doesn't forbid retries.
+- If you approve, the resubmission would keep the base, scope, context and auto effort exactly as they are, with no `--fast` or `--deep`. The only change would be adding `--repo <exact connected full_name>`. That uses the single retry allowance.
+- If that resubmission then fails because of permissions, authentication, entitlement, rate limits or anything else, stop.
+- Keep the failed operation's ID and its final error output as evidence.
+- **Still pending:** the assessment and the full list of findings. The failed run shows nothing about readiness, and no findings can be reported from it.
