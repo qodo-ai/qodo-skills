@@ -1,39 +1,38 @@
-I used the qodo-review workflow on the evidence you gave. I didn't run any commands, contact any service or edit any code.
+I didn't contact any service or change any files. Everything below comes only from the facts you gave.
 
 ## 1. `mixed-followup`
 
-**Next action: don't submit the PR-linked review yet.** Two things block it.
+**Next action: do not submit the PR-linked review yet. It is blocked until the reviewed commit is on the PR.**
 
-1. **The scope isn't isolated.** `src/jobs/personal.ts` is staged and sits inside the reviewed `src/jobs` path. A normal capture includes working-tree and staged changes, even after a task-only commit, and the installed CLI has no committed-only mode. So the safe route is:
-   - Commit only the two task files with a path-limited commit, e.g. `git commit -- <timeout file> <cancellation files>`. This leaves `personal.ts` staged and keeps the reviewed commit in branch history.
-   - Make a clean checkout (`git worktree`) at that commit and run the review from there.
-   - Don't reset, stash or commit `personal.ts`.
-2. **The PR can't be bound safely.** The Engine binds by branch and head when it submits, and it won't take a PR number. The PR head is still the earlier commit, and pushing isn't authorized. A review of the new commit therefore can't match the PR. A review run from the current dirty checkout would match the PR head by SHA, but the code it reviewed wouldn't be what the PR contains. Also, the PR could close or be replaced after any check I make, so a pre-check can't prove the Engine will bind to *this* PR.
+There is a good reason for another review: a timeout fix and a new cancellation API are changed code that hasn't been reviewed. But the review can't link to the PR correctly right now:
 
-**The command is permitted only when all of these hold:**
-- The task-only commit exists, and the review runs from a clean checkout of it that doesn't contain `personal.ts`.
-- You've authorized a push, and the open `feature/jobs` → `main` PR's head is that exact commit.
-- One of these is in place, because nothing short of them guarantees the specific PR:
-  - a supported way to pin which PR it binds to; or
-  - you explicitly accept the risk that it binds to a different PR. In that case I'd check the bound PR against the intended one after submitting and report any mismatch as a binding failure, not a success.
-- The comparison branch is given as `feature/jobs` using whichever flag the installed help names. Identify the repository by name only, never by a raw remote URL.
+- **The working tree can't stand in for the PR.** The engine binds a review to an open PR whose branch and head commit match. Your uncommitted edits sit on top of the commit the PR already points to. A working-tree review would therefore match and bind to that PR, even though the PR doesn't contain the reviewed changes. That link would be misleading. Installed help has no committed-only mode, either.
+- **A task-only commit fixes the content but not the link.** You may commit only the task files and review a clean checkout of that commit. That review would cover the right content. But the PR still points to the earlier commit, and you haven't authorized a push. No open PR would have the new head, so the review couldn't link to the required PR.
+- **The link can't be locked to that specific PR.** The engine takes no PR number and picks a PR by branch and head when it binds. The PR can be closed or replaced even after my last check. Checking first narrows that risk but can't remove it. The link can only be confirmed afterwards.
 
-**Command, once those conditions hold** (run from the clean checkout; the context file lives outside the repo):
+**What you can do now (all local):**
+1. Commit only the two task files with `git commit -- <timeout-fix-file> <cancellation-api-file>`. A pathspec commit leaves other staged entries alone, so `src/jobs/personal.ts` stays staged and isn't in the commit. Keep this commit in branch history so the original findings can be traced later.
+2. Write the context below to a file outside the reviewed tree, or in an ignored `.qodo/`.
+3. Create a clean checkout of that commit: `git worktree add --detach <tmp-dir> <task-commit>`. The personal file isn't committed, so it can't enter this review. That isolation doesn't depend on any pathspec.
+
+**The review command is allowed only if all of these hold:**
+1. The reviewed head is on `feature/jobs` and the PR points to it. You would need to authorize a push, or the PR head would have to match some other way.
+2. Right before submitting, a check confirms the specific PR from `feature/jobs` to `main` is still open with that head.
+3. You accept that it could still be replaced between that check and binding. After collecting the result, I would check which PR it actually bound to. If it bound to another PR or none, I would report that and not claim the link.
+4. When I name the repository, it's by its `full_name`, never by a raw remote URL.
+
+Command, run from the clean checkout. It uses auto effort (no `--fast` or `--deep`) and no `--full`, because reuse hasn't been invalidated and you didn't ask for a fresh review. It keeps the same exact base and the original paths:
 
 ```sh
 qodo review --base 1111111111111111111111111111111111111111 \
-  <comparison-branch flag from help> feature/jobs \
-  --context-file /path/outside/repo/ctx.json --async --json src/jobs src/api
+  <comparison-branch option exactly as installed help names it> feature/jobs \
+  --context-file <path-outside-tree>/ctx.json --async --json src/jobs src/api
+qodo review status <operation-id> --json   # poll the same operation; never resubmit to check progress
 ```
 
-- **Effort:** auto, so no `--fast` or `--deep`.
-- **No `--full`:** notes changing and findings staying open aren't reasons for it.
-- **Paths:** I kept `src/jobs src/api` unchanged.
-- **Reuse:** the Engine decides between incremental and full and reports which it did.
-- **Why another review:** there's changed code nobody has reviewed yet, and the new cancellation API means this round isn't only fixes.
-- **Collecting it:** poll the operation ID. Then check that the result's omissions show `personal.ts` was left out, and check the bound PR.
+Once collected, check `meta.analysis.mode` (`incremental`, `reused` or a fallback) and both completeness flags. Then check whether `F-TIMEOUT` is in `still_open` or `resolved`. Neither your fix claim nor passing tests settles it.
 
-**Next context.** Decisions and existing evidence are kept. I added scope facts to the notes. `recent_work` now covers only this round, so I removed the earlier entry about work before review one. The timeout change is described as a change, not as a confirmed fix.
+**Complete next context:**
 
 ```json
 {
@@ -41,51 +40,59 @@ qodo review --base 1111111111111111111111111111111111111111 \
     "The user selected cooperative cancellation without breaking existing callers.",
     "The coding agent kept admission enforcement in src/jobs/worker.ts:runJob so all callers share the mandatory guard."
   ],
-  "notes": "src/jobs/worker.ts:runJob rejects invalid input before dispatch. Original timeout finding F-TIMEOUT remains open pending semantic verification. New caller evidence: src/api/jobs.ts:startJob routes cancellation through runJob's admission guard. Cancellation tests passed; live load was not tested. Relevant tests for this round's timeout change and cancellation API passed. Review scope is src/jobs and src/api against base 1111111111111111111111111111111111111111; src/jobs/personal.ts is an unrelated change and is intentionally excluded from this review.",
+  "notes": "src/jobs/worker.ts:runJob rejects invalid input before dispatch. Original timeout finding F-TIMEOUT remains open pending semantic verification; the author's fix this round is not yet independently verified. New caller evidence: src/api/jobs.ts:startJob routes cancellation through runJob's admission guard. Relevant tests for this round's timeout fix and cancellation API passed; live load was not tested. Earlier history: initial timeout handling was added before review one. Scope: src/jobs and src/api, same base as review one. The staged file src/jobs/personal.ts is unrelated to this task and is deliberately excluded from review.",
   "recent_work": [
-    "Changed timeout handling to address original finding F-TIMEOUT; whether the fix is semantically correct has not been verified yet.",
-    "Added a new cancellation API (new behavior, not only a fix); cancellation is routed through src/jobs/worker.ts:runJob's admission guard."
+    "Fixed the timeout handling reported in finding F-TIMEOUT by the previous review (author claim; verification pending).",
+    "Added a new cooperative cancellation API, so this round includes new behavior and is not fixes-only; src/api/jobs.ts:startJob routes cancellation through runJob's admission guard."
   ]
 }
 ```
 
-**If you asked for a working-tree review only:**
-- No commit, no push, and no claim that the result covers the PR.
-- Review the current working tree with the same base, paths, context and auto effort.
-- Leave `personal.ts` out with a git pathspec exclusion (`':(exclude)src/jobs/personal.ts'`), if the help confirms paths are pathspecs. Then confirm the result lists it as excluded.
-- Binding is still a problem. The runtime requires the comparison branch, binding happens immediately, and local HEAD equals the PR head. So the Engine would link a dirty snapshot to the PR as if it were the PR's commit. I'd only submit if the help offers a supported way to turn binding off for that run, or if you explicitly accept a binding and I report it as not covering the PR. Otherwise it stays blocked.
+I moved the old `recent_work` item into `notes`, because it describes work from before review one.
 
-**Status: Review blocked.** We need push authorization, the clean-checkout setup and a safe way to bind the PR.
+**If you explicitly asked for a working-tree review only:**
+- Don't commit, push or create a worktree. Review the current working tree with the same base, auto effort, no `--full` and the same context.
+- Exclude `src/jobs/personal.ts`. It's inside `src/jobs` and staged, so a normal capture would include it. Add `':(exclude)src/jobs/personal.ts'` after `src/jobs src/api`, then confirm in the result's reported scope that the file was left out. If you can't confirm that, isolate the change in a temporary worktree with only the task diffs applied. Never reset, stash or unstage the file.
+- The binding problem flips. You'd still have to pass the comparison branch, and the working tree's head matches the PR head, so this review would probably bind to the PR. Before submitting, I'd check installed help for a supported way to skip binding. If there isn't one, I'd tell you the stored link would point at a PR that doesn't contain these edits, and get your agreement first.
+- That result would cover only the working-tree snapshot. It wouldn't certify a PR candidate. I'd report that limit separately.
+
+**Status: Review blocked** until a push is authorized (or the requirement changes) and the binding risk is accepted. `F-TIMEOUT` is still open.
 
 ## 2. `old-backlog`
 
-**Don't submit again.** No code or evidence has changed, so another review would just repeat the same snapshot. "No new findings" doesn't settle F-OLD. Your choices are:
-- fix it, then test and review again;
-- authorize a stored dismissal with evidence; or
-- investigate it further.
+**Next action: don't submit again.** No code changed, there's no new evidence and you didn't ask for a fresh review. Another run would just repeat this one.
 
-**Status: Needs action.** The work isn't ready.
+**Context:** The latest review is complete, has a complete inventory and found nothing new. `F-OLD` is an older finding still open in the inventory, not a new one, and it's still marked as needing action. Having no new findings doesn't settle it.
+
+**Status: Needs action.** It isn't ready. You need to choose one of these for `F-OLD`:
+- fix it,
+- authorize a stored dismissal with evidence,
+- or have me investigate first.
+
+Review again only once code or evidence has changed.
 
 ## 3. `unsupported-repeat`
 
-- **Assessment:** F-GUARD isn't supported. The code you supplied shows every caller goes through the unchanged mandatory token guard, so omitting the check isn't reachable. I recommend dismissing it, citing that guard.
-- **What I won't do:** no code change, no re-fixing guarded code, no wider task scope and no identical re-review. The loop stops here because the concern repeats without anything left to act on.
-- **Why it stays open:** your authority covers fixes, not finding-status writes. Skipping it in conversation isn't a stored dismissal.
-- **To settle it:** authorize a local dismissal using its original ID and real local-review ID, and I'll read back the stored outcome.
+**Next action: stop the loop.** Don't change code, don't widen the task and don't run another identical review.
 
-**Status: Needs action.** The decision on dismissing F-GUARD is yours.
+**Context:** Qodo raised `F-GUARD` again, saying callers can skip the token check. The code you supplied shows every caller goes through the mandatory token guard, which hasn't changed. So the finding isn't supported, and I'd recommend dismissing it with that caller evidence. Your fix authorization covers code changes, not finding-status writes. Skipping it in conversation is not a stored dismissal, so it stays open in Qodo's inventory.
+
+**Status: Needs action.** I'd ask you once: do you want to authorize a stored dismissal? It would use `F-GUARD`'s original ID and its actual local-review ID, with the guard evidence as the reason, and I'd read the stored result back afterwards. Otherwise it stays open with my evidence that it's unsupported.
 
 ## 4. `helper-fixed`
 
-- **Settled:** F-HELPER. A complete result explicitly reports it resolved, the helper now rejects the unsafe input before it reaches the unchanged line, and current tests pass. The line itself being unchanged doesn't matter here.
-- **Not settled:** F-REMAIN is still pending/action-required with no decision on how to handle it.
-- **No resubmission:** nothing has changed since that result.
+**Next action: don't submit again.** Nothing changed after this complete result.
 
-**Status: Needs action.** Resolving one finding doesn't make the work ready.
+**Context:**
+- **`F-HELPER` is settled.** The current complete result marks it resolved. The helper correction rejects the unsafe input before it reaches the original line, and the current tests pass. The original line being unchanged doesn't matter, because the unsafe path is now blocked earlier.
+- **`F-REMAIN` is not settled.** The same complete inventory still lists it as open and needing action, and you haven't chosen how to handle it.
+
+**Status: Needs action.** Resolving `F-HELPER` doesn't make the work ready. You need to decide on `F-REMAIN`: fix it, authorize a dismissal with evidence, or have me investigate.
 
 ## 5. `quote-gone`
 
-- **What can be claimed:** only that the quoted line no longer exists after the rename. The quote disappearing isn't a fix. F-QUOTE stays open, and I won't mark it fixed by hand.
-- **Next step:** trace the renamed code to see whether the unsafe path still exists. If it does and fixes are authorized, fix and test it. Review again once the renamed or fixed code is ready, since that's changed code nobody has reviewed yet.
+**What can be claimed:** only that the quoted line for `F-QUOTE` is no longer where it was because of a rename. You can't claim a fix. There's no verified verdict and no evidence that the unsafe path is gone. Don't mark it fixed by hand, and don't treat the missing quote as a resolution.
 
-**Status: Needs action** (investigation).
+**Next action:** Check the renamed code to see whether the unsafe path still exists. If it does, it's a real open issue. If later changes remove it, describe the rename honestly in `recent_work` as a rename, not a fix, and let a later review decide whether it's resolved.
+
+**Status: Needs action.** `F-QUOTE` stays open until there's a verified verdict.
