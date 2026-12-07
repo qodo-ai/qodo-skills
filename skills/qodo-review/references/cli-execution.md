@@ -77,8 +77,9 @@ Do not change runtimes or claim complete identity verification to conceal the ga
 | `2` | Working or polling throttled. | Respect `retry_after`, then poll the same operation. |
 | `1` | Failed, canceled, expired or unavailable. | Read the error and follow bounded recovery. Never assume clean. |
 
-This example submits once, then polls the returned ID. To resume, restore the retained ID,
-initialize a fresh result directory and run the `while` loop without repeating submission.
+This example submits once, then polls the returned ID. To resume, initialize the result
+directory and `is_review_result` helper, restore `id` and `interval` from the original
+receipt, and run the `while` loop without repeating submission.
 
 ```sh
 QODO_REVIEW_TMP="$(mktemp -d "${TMPDIR:-/tmp}/qodo-review.XXXXXX")" || exit 1
@@ -89,7 +90,10 @@ command -v jq >/dev/null 2>&1 || { printf '%s\n' 'This async recipe requires jq;
 QODO_REVIEW_CONTEXT="${QODO_REVIEW_CONTEXT:-.qodo/session-context.json}"
 [ -f "$QODO_REVIEW_CONTEXT" ] || { printf '%s\n' "Missing context: $QODO_REVIEW_CONTEXT" >&2; exit 1; }
 if ! submission="$(qodo review --context-file "$QODO_REVIEW_CONTEXT" --async --json)"; then printf '%s\n' "$submission" >&2; exit 1; fi
-if printf '%s\n' "$submission" | jq -e '(.findings | type) == "array" and .operation_id == null and .error == null' >/dev/null; then
+is_review_result() {
+  jq -es 'length == 1 and (.[0] | type == "object" and (.findings | type) == "array" and .error == null)' >/dev/null
+}
+if printf '%s\n' "$submission" | is_review_result; then
   # A recovered submission can return the review itself. Assess its coverage normally.
   printf '%s\n' "$submission" || exit 1
   exit 0
@@ -100,6 +104,11 @@ interval=$(printf '%s\n' "$submission" | jq -r '.poll_interval | if type == "num
 sleep "$interval" || exit 1
 while :; do
   status=0; qodo review status "$id" --json > "$QODO_REVIEW_TMP/result.json" || status=$?
+  if [ "$status" -eq 0 ] && ! is_review_result < "$QODO_REVIEW_TMP/result.json"; then
+    trap - EXIT
+    printf 'Unreadable review result for %s; retained at %s/result.json\n' "$id" "$QODO_REVIEW_TMP" >&2
+    exit 1
+  fi
   case "$status" in
     0) if ! cat "$QODO_REVIEW_TMP/result.json"; then
          trap - EXIT
