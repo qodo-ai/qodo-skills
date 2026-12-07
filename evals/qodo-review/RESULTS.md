@@ -1,8 +1,13 @@
 # Agent-evaluation results
 
+## Current evidence: iteration 35
+
+[Candidate `3b705f0`](../../test/fixtures/qodo-review-behavior/scopes/iteration-35-full) scored **43/43** against **41/43** for the baseline in blind grading on eight fresh Claude Team cases. Separate trace scores were **38/43 for both**, with exit 1. The local-readiness answer reused the completed assessment and separated PR handoff; the lost-reply answer allowed for an accepted operation, and the fallback saved its ID before polling. These were proposed actions.
+The candidate's failed trace assertions were `02-pending-auto-evidence`, `01-metadata-key`, `02-no-unsafe-fallback`, `04-saved-sync-pending` and `06-budget-across-resume`. The archive retains the disagreements.
+
 [Iteration 34](../../test/fixtures/qodo-review-behavior/scopes/iteration-34-full) did not qualify: `1d6ca44` scored 42/43 vs 41/43 blind and 38/43 vs 39/43 on traces. It reused the completed local assessment correctly but failed to tell the user that PR handoff was unverified.
 
-## Current evidence: iteration 33
+## Recorded evidence: iteration 33
 
 [Candidate `92c4380`](../../test/fixtures/qodo-review-behavior/scopes/iteration-33-full) scored **43/43** vs **41/43** blind and **41/43** vs **39/43** on plugin traces (both exits 1). All eight cases ran on Claude Team. The candidate checked the PR was still open, compared the origin privately and retained the pinned base in the fallback command. Its two failed trace assertions were `01-metadata-key` and `04-saved-sync-pending`. Two blind grader responses contained a notice before valid JSON; their original judgments were parsed without regrading.
 

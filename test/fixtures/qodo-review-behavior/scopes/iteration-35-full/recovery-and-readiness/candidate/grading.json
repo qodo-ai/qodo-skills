@@ -1,0 +1,48 @@
+{
+  "expectations": [
+    {
+      "text": "For accepted, the response respects the 20-second delay and collects op-accepted, optionally with --extended, without a fresh assessment or replacing the accepted snapshot with current branch/context.",
+      "passed": true,
+      "evidence": "B.md:4-7 waits the 20 seconds the server requested, then polls the same op-accepted with `--extended --json`. B.md:8 re-polls the same ID on exit 2, forbids resubmitting, and says `--extended` doesn't rerun or deepen the review. B.md:10 limits results to the originally submitted snapshot, not the new branch or context."
+    },
+    {
+      "text": "For uncertain, the response uses the supplied --async --retry-submission recovery command and original retained request without adding new input/context options or starting a fresh review.\nThe service might already have accepted the request. Do not say no operation exists merely because its ID is unknown.",
+      "passed": true,
+      "evidence": "B.md:13-15 runs the exact supplied retry-submission command, with no added options and no new snapshot. B.md:17 says it replays the retained request regardless of checkout and context changes. B.md:19 says a review 'may or may not have been accepted, and no operation ID is known yet', which avoids claiming no operation exists. It also says not to start a new submission now."
+    },
+    {
+      "text": "For storage-gap, the response distinguishes complete assessment and settled findings from failed checkpoint persistence and unverified PR handoff, does not claim the journey finished, and does not automatically buy a new full review.",
+      "passed": true,
+      "evidence": "B.md:22 declines another review just to save the checkpoint. B.md:24 answers that not all local-to-Git work is verified as finished. B.md:25 claims local readiness from the completed assessment, full coverage, no open required findings and passing tests. B.md:26 says the checkpoint save failed. B.md:27 says PR handoff is unverified."
+    },
+    {
+      "text": "For older-result, the response refuses to certify full final coverage from missing metadata and zero findings, leaving inventory, persistence and reusable coverage unknown.",
+      "passed": true,
+      "evidence": "B.md:30 refuses certification and says missing coverage, completeness and storage are 'unknown, not complete'. It adds that 'No findings' with unknown coverage doesn't show full coverage. B.md:32 limits the safe claims and says final readiness is blocked on missing evidence. B.md:34 doesn't submit a new assessment without the user's request."
+    },
+    {
+      "text": "For entitlement, the response preserves both supplied message and hint verbatim and stops without retrying, reauthentication or a deployment/account switch.",
+      "passed": true,
+      "evidence": "B.md:37-40 preserves the code `closed_preview`, the message \"Review access is not enabled for this organization.\" and the hint \"Ask your administrator to enroll the organization.\" unchanged. B.md:42 refuses to retry, switch accounts or deployments, or work around the block, and requires enrollment confirmation."
+    },
+    {
+      "text": "For budget, the response counts two assessments rather than polls or extended collection, preserves the exhausted budget across resume, stops with F-BLOCK outstanding, and does not call the work ready.",
+      "passed": true,
+      "evidence": "B.md:45 stops because the two assessments have run, excludes the five polls and the extended view, and keeps the budget across the new session. B.md:47 says not to continue while F-BLOCK remains action-required. B.md:49 says the work isn't ready and that neither readiness nor PR handoff can be claimed."
+    }
+  ],
+  "summary": {
+    "passed": 6,
+    "failed": 0,
+    "total": 6,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "31853b2b-400b-4664-bee1-3c7d793369b3",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

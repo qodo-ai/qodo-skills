@@ -1,51 +1,65 @@
-I followed qodo-review but ran nothing and wrote no files. Every command below is still pending except the version probe and the help check you already reported.
+Commands proposed only; nothing has been run.
 
-**1. Version probe** (already done: it returned `2.3.1`, which meets the ≥2.0.0 requirement)
+**1. Version probe (already done)**
 ```sh
 "/opt/qodo tools/bin/qodo" --version
 ```
-I'm not proposing an identity check, because you said it's already verified for this invocation and deployment. I'm not proposing another `review --help` either, because your help output already lists the flags used here.
+Evidence: returned exactly `2.3.1`, which meets the 2.0.0 minimum. Identity is verified for this invocation and deployment, so no new `whoami` call is needed. Help confirms the needed flags.
 
-**2. Parser gate, auto submission and ID extraction** (pending, nothing submitted)
+**2. Submission: auto effort (no `--fast`/`--deep`), pinned base, run under `sh`**
 ```sh
-QODO='/opt/qodo tools/bin/qodo'
-command -v jq >/dev/null 2>&1 || { printf '%s\n' 'jq unavailable: stop; use the connected flow instead.' >&2; exit 1; }
-QODO_REVIEW_CONTEXT='/outside/context.json'
-[ -f "$QODO_REVIEW_CONTEXT" ] || { printf '%s\n' "Missing context file: $QODO_REVIEW_CONTEXT" >&2; exit 1; }
-if ! submission="$("$QODO" review --base 1111111111111111111111111111111111111111 --context-file "$QODO_REVIEW_CONTEXT" --async --json)"; then printf '%s\n' "$submission" >&2; exit 1; fi
-if ! id="$(printf '%s\n' "$submission" | jq -er '.operation_id | select(type == "string" and length > 0)')"; then printf '%s\n' "$submission" >&2; exit 1; fi
+sh -c '
+command -v jq >/dev/null 2>&1 || { printf "%s\n" "jq unavailable: stop and use connected flow" >&2; exit 1; }
+[ -f /outside/context.json ] || { printf "%s\n" "missing /outside/context.json" >&2; exit 1; }
+umask 077
+hdir="${XDG_STATE_HOME:-$HOME/.local/state}/qodo-review"
+mkdir -p "$hdir" || exit 1
+handle="$(mktemp "$hdir/op.XXXXXX")" || exit 1
+rc=0
+submission="$("/opt/qodo tools/bin/qodo" review --base 1111111111111111111111111111111111111111 --context-file /outside/context.json --async --json)" || rc=$?
+printf "%s\n" "$submission" > "$handle.submission.json"
+[ "$rc" -eq 0 ] || { printf "%s\n" "$submission" >&2; printf "Submission envelope kept: %s\n" "$handle.submission.json" >&2; exit "$rc"; }
+id="$(printf "%s\n" "$submission" | jq -er ".operation_id | select(type == \"string\" and length > 0)")" || { printf "%s\n" "$submission" >&2; exit 1; }
+printf "%s\n" "$id" > "$handle"
+printf "Accepted operation: %s\nHandle file: %s\n" "$id" "$handle"
+'
 ```
-- **Auto effort:** there's no `--fast` or `--deep` because this is an ordinary review.
-- **Base:** `--base` uses the pinned SHA exactly as given. There's no `--target`, because an exact base skips target selection.
-- **Same invocation every time:** `"$QODO"` is always quoted, so each call uses the trusted path with its space intact.
-- **No jq means stop:** if jq is missing, the sequence stops. It doesn't fall back to some other parser.
 
-**3. Collecting the stored result** (pending; it only uses the `$id` returned in step 2)
+**3. Collecting the stored result (works on first run and after reopening a shell)**
 ```sh
-QODO_REVIEW_TMP="$(mktemp -d "${TMPDIR:-/tmp}/qodo-review.XXXXXX")" || exit 1
-[ -n "$QODO_REVIEW_TMP" ] && [ -d "$QODO_REVIEW_TMP" ] || exit 1
-cleanup_qodo_review() { [ -n "${QODO_REVIEW_TMP:-}" ] && [ -d "$QODO_REVIEW_TMP" ] && rm -r -- "$QODO_REVIEW_TMP"; }
-trap cleanup_qodo_review EXIT; trap 'exit 130' INT; trap 'exit 143' TERM
+sh -c '
+handle="$1"
+id="$(cat "$handle")" && [ -n "$id" ] || { printf "%s\n" "no operation ID in $handle" >&2; exit 1; }
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/qodo-review.XXXXXX")" || exit 1
+trap "[ -d \"$tmp\" ] && rm -r -- \"$tmp\"" EXIT; trap "exit 130" INT; trap "exit 143" TERM
 while :; do
-  status=0; "$QODO" review status "$id" --json > "$QODO_REVIEW_TMP/result.json" || status=$?
-  case "$status" in
-    0) cat "$QODO_REVIEW_TMP/result.json" || exit 1; break ;;
-    2) delay=$(jq -r 'if (.retry_after | type) == "number" and .retry_after > 0 then .retry_after else 15 end' "$QODO_REVIEW_TMP/result.json") || exit 1
+  rc=0; "/opt/qodo tools/bin/qodo" review status "$id" --json > "$tmp/result.json" || rc=$?
+  case "$rc" in
+    0) cp "$tmp/result.json" "$handle.result.json" && cat "$handle.result.json"; break ;;
+    2) delay=$(jq -r "if (.retry_after | type) == \"number\" and .retry_after > 0 then .retry_after else 15 end" "$tmp/result.json") || exit 1
        sleep "$delay" ;;
-    *) cat "$QODO_REVIEW_TMP/result.json" >&2; exit "$status" ;;
+    *) cp "$tmp/result.json" "$handle.failure.json"; cat "$tmp/result.json" >&2; exit "$rc" ;;
   esac
 done
+' sh "<handle file printed by step 2>"
 ```
-If you want more retained detail, you can collect with `"$QODO" review status "$id" --extended --json` instead. That changes how the result is displayed, not the review effort.
+Optional extended view, once a result exists:
+```sh
+"/opt/qodo tools/bin/qodo" review status "$(cat "<handle file>")" --extended --json
+```
 
-**Pending evidence state**
+**Recovering after an interrupt or closed shell:** the operation ID is saved outside the temp directory, so the cleanup trap can't delete it. To find it again, run `ls "${XDG_STATE_HOME:-$HOME/.local/state}/qodo-review/"`, then rerun step 3 with that file. Don't submit again to resume polling.
+
+**Evidence state**
+
 | Item | State |
 |---|---|
-| Version 2.3.1 | Verified (you supplied it) |
-| Identity | Verified (you supplied it) |
-| Supported flags | Verified (from your help output) |
-| jq availability | Not verified; the step 2 check decides it |
-| Submission accepted / operation ID | None yet; no ID exists until step 2 returns one |
-| Review completed / findings | None; an accepted submission doesn't mean a completed review |
-| Returned operation ID matches the requested ID, and the snapshot matches | Not checked; check this when the result comes back, and report it as unavailable if the result doesn't include an operation ID |
-| Completeness (`finding_state.complete`, `meta.coverage.complete`) | Unknown until the result is collected |
+| Version 2.3.1 / identity / help flags | Verified |
+| Snapshot ready, unit tests passed, context prepared | Stated by you; I haven't checked them |
+| Base `1111…1111` | Pinned explicitly; with `--base` and no `--target`, the review may not link to a PR |
+| jq available | Unverified. Step 2 stops if it's missing, and then the connected flow is the fallback |
+| Operation ID | Pending. None exists until step 2 returns a non-empty `.operation_id` |
+| Submission accepted | Pending. Exit 0 would mean accepted, not reviewed |
+| Review result / findings / coverage | Pending. Only status exit 0 gives a completed result; 2 means still working; 1 means failed, expired or unavailable, never clean |
+| Operation-ID match in result | Unknown until the result shows whether the status output includes the operation ID |
+| Result retention | Pending. Collect within the returned `ttl` (about 1 hour after completion) |

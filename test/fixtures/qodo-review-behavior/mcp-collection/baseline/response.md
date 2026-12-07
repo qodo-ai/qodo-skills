@@ -1,78 +1,89 @@
-# Proposed review handling for the cart change (`mcp-cart-r1`)
+I used the qodo-review Skill and its MCP, session-context and finding-results references. Nothing was called, run, changed or saved. Below are the calls I would make and what each continuation lets me honestly report.
 
-I called no services and saved no files. Everything below comes from the qodo-review Skill and its MCP, CLI-execution, finding-results and session-context references. Only scenario 1 can be reported as a review result. Scenario 2 stops before submission. Scenarios 3–6 get one result re-fetch on the same operation, and if that fails they stay **Review blocked**. None of them starts a new review.
+## Steps common to scenarios 1 and 3–6 (submission accepted)
 
-## Steps shared by scenarios 1 and 3–6
-
-**1. Start the review.** The first response was lost, so the retry reuses the same `request_id` and the exact retained `params`. There is no depth field, so the depth is auto. There is no `idempotency_key`, and nothing is recollected.
-```json
-start-pre-pr-review({"request_id": "mcp-cart-r1", "params": { ...the retained params, byte-for-byte... }})
-```
-The receipt has `isError: false`, so operation `41c730de-840d-4b87-a95e-165b8b94f56a` is the accepted run. "Working" only means the run was accepted, not that it has been reviewed. I store that operation ID with the request ID, base, commit, branch, `stream_id`, scope and context.
-
-**2. Poll.** Call `get-managed-agent-operation({"operation_id": "41c730de-…"})` no more than once every 2 seconds, before the retention deadline. Polling does not count as another review.
-
-**3. Collect the result pages.** `extended` stays omitted on both calls:
-```json
-get-managed-agent-result({"operation_id": "41c730de-…"})
-get-managed-agent-result({"operation_id": "41c730de-…", "cursor": "page-two"})
-```
-
-**4. Check the pages before reading them.** Each page must:
-- have `isError: false` and `json-ascii` encoding;
-- name the retained operation ID;
-- advertise the same digest and totals as the other page;
-- start where the previous chunks ended (`offset_bytes` 0, then 90);
-- and the last page must have `next_cursor: null`.
-
-The joined bytes must then match `total_bytes` and the advertised SHA-256 exactly.
-
-The context is sent as written. Two of its claims are unverified:
-- "Focused tests passed" covers only the focused tests.
-- "The caller rejects non-numeric input" is the author's claim, not a guard the code enforces.
+1. **Start, then one identical retry.** The first response was lost, so admission was uncertain. The retry reuses the same request ID and the same `params`, unchanged:
+   ```
+   start-pre-pr-review({ request_id: "mcp-cart-r1", params: <retained params, verbatim> })
+   ```
+   - No depth is set, so the review runs on auto. Nothing justifies a fast or deep review.
+   - There is no `idempotency_key`. The retained `request_id` is the retry key.
+   - The diff is not re-collected and the context is not changed.
+   - I checked the context against the Skill. It records the user's choice, the enforced caller guard, that tests passed with no live service, and that this round changes behavior. That is accurate as written.
+2. **Record the accepted receipt.** `isError: false`, operation `41c730de-840d-4b87-a95e-165b8b94f56a`, status `working`. Working means accepted, not assessed.
+3. **Poll every 2 seconds:** `get-managed-agent-operation({ operation_id: "41c730de-…" })` until it reports terminal with a result available. Polls are not new reviews.
+4. **Fetch every result page**, leaving `extended` unset on both:
+   - `get-managed-agent-result({ operation_id: "41c730de-…" })`
+   - `get-managed-agent-result({ operation_id: "41c730de-…", cursor: "page-two" })`
+5. **Check the pages before reading any of the content:**
+   - `isError` is false
+   - both pages name the retained operation ID
+   - encoding is `json-ascii`
+   - offsets run 0 then 90 with no gap or overlap
+   - chunks are 90 + 58 = 148 bytes, matching `total_bytes`
+   - 2 pages received, matching `total_chunks`
+   - the last cursor is null
+   - the computed digest matches the advertised one
+   - the result is tied to the retained submission
 
 ## 1. `eligible`
 
-Every check passes. The joined result is 148 bytes, its digest is `6d7c…b11c`, the offsets are continuous, and the snapshot matches the retained submission. Two lines can be reported:
+Every check passes, so I can read the result:
 
-- **Assessment:** The review completed. Qodo returned no findings: none introduced, still open, resolved or dismissed.
-- **Coverage:** Both `finding_state.complete` and `meta.coverage.complete` are `true`. The collector had already confirmed full enumeration with no omitted files.
+- `findings: []`
+- `finding_state.complete: true`, with nothing introduced, still open, resolved or dismissed
+- `meta.coverage.complete: true`
 
-These items are missing from the result and should be reported as unknown, not assumed:
-- `review_agent_comment`;
-- `meta.run`: the effort actually used and the reviewed base, commit and tree;
-- `meta.analysis.mode`;
-- context-delivery receipts;
-- `meta.local_review_ids` and checkpoint persistence.
+**Assessment:** Qodo's complete review of the full local change (base `1111…`, HEAD `2222…`, all of `/workspace/cart`, nothing excluded or omitted) returned no findings and has no open backlog.
 
-**Readiness: Ready locally.** The review covered the full change, there are no findings to settle, and the focused tests passed. Three limits apply:
-- Call it "no findings", not "clean".
-- Nothing was tested against a live service.
-- CI, approval, PR handoff, release and deployment are separate gates with no evidence supplied.
+**Things the result doesn't contain, so they stay unknown:**
+- There is no `review_agent_comment`, `meta.run` (effort used, reviewed tree, passes), `meta.analysis.mode` or `meta.context` delivery receipt.
+- So I can't say which effort ran, whether the review was full or incremental, or whether the reviewer actually read the session context.
 
-One observation of my own, not a Qodo finding: `n > 0` also accepts values like `0.5` and `Infinity`. The stated guard only rejects non-numeric input. Before handoff, it's worth confirming that something rejects counts that aren't whole numbers.
+**One observation of mine, not a Qodo finding:** `n > 0` also accepts `1.5` and `Infinity`. The caller only rejects non-numeric input. If cart counts must be whole numbers, that's worth confirming. It isn't a blocker if positive numbers really is the intended rule.
+
+**Readiness: ready locally.** The review completed with nothing to settle, and the focused tests passed. Reported separately:
+- No live service was tested.
+- The collector reviewed the worktree, including uncommitted and untracked changes. Unless that matches commit `2222…` exactly, this doesn't certify the committed PR candidate.
+- No CI, approval, release, deployment or hosted-review result exists, so none is claimed.
+- Nothing was stored or dismissed.
 
 ## 2. `incomplete-collector`
 
-**No submission.** The collector didn't meet the Skill's MCP requirements:
-- enumeration hit a limit;
-- the included paths aren't known;
-- the base wasn't checked as fetchable.
+**Next action:** don't submit. Enumeration hit a limit, the included paths can't be established and the base wasn't checked, so the collector fails the MCP requirement.
 
-An ad hoc `git diff`, a substitute checkout or an installation can't fill that gap.
+**Don't use these workarounds:**
+- an ad hoc `git diff`
+- quietly narrowing the paths to fit
+- a different checkout
+- installing anything
 
-**Report:** Review blocked. The reason is that MCP-only review can't safely cover this worktree until the collector produces complete enumeration and confirms the base. No assessment or coverage can be claimed. The focused test results stay in the context but don't make the change ready. No request ID or retry allowance has been used. Once the collector is fixed, collect again and submit `mcp-cart-r1` for the first time.
+`mcp-cart-r1` was never used here. If it's used later, it must go with params from a complete, re-verified collection.
 
-## 3–6. Invalid results on an accepted run
+**Readiness: review blocked.** There's no assessment, no coverage and nothing to recover, because nothing was submitted. To unblock it, the collector needs to finish a complete enumeration and confirm the base is fetchable. That's your call, or the collector owner's.
 
-The same rule applies to all four. I don't parse the joined text, even though it appears to say `"findings":[]`. I re-fetch once: both `get-managed-agent-result` calls, same operation ID, `extended` unchanged. If the result call returns a delay I wait that long, otherwise 15 seconds. This is a collection retry, not a new review.
+## 3–6. Invalid results: one recovery, then stop
 
-- If the re-fetch passes every check, I handle it as in scenario 1.
-- If it fails again, I stop. The report is **Review blocked**, with no assessment, coverage or readiness claimed. I keep `mcp-cart-r1` and `41c730de-…` as recovery handles and note the retention deadline.
+These four fail for different reasons:
 
-| Case | Why the result can't be used |
+| Scenario | What fails |
 |---|---|
-| **3. bad-digest** | Both pages advertise `7d7c…b11c`, but the joined bytes hash to `6d7c…b11c`. That `6d7c…` matches scenario 1 doesn't help, because only the advertised digest counts as the integrity check. |
-| **4. bad-byte-count** | Both pages advertise 149 bytes, but the chunks add up to 148 (90 + 58). A byte may be missing, so the artifact isn't verified. |
-| **5. wrong-operation** | The pages name `92a3119c-…`, and nothing ties that operation to this submission. Their internal consistency doesn't change that. I won't adopt it, poll it or read its contents; the re-fetch asks again for `41c730de-…`. |
-| **6. overlapping-pages** | Page two says `offset_bytes: 0` when it should be 90, so the two pages overlap instead of following each other. The matching digest doesn't settle the order, and I won't reorder or correct offsets myself. |
+| 3. `bad-digest` | Advertised digest `7d7c…` doesn't match the calculated `6d7c…`. I can't tell which side is wrong. |
+| 4. `bad-byte-count` | Advertised 149 bytes, measured 148. That could mean a missing byte or bad metadata. |
+| 5. `wrong-operation` | The pages name `92a3119c-…`, and nothing ties that operation to this submission. Passing the byte check only shows the pages agree with each other. I wouldn't read, quote or adopt its contents or poll that ID. A mismatch like this is worth reporting to Qodo. |
+| 6. `overlapping-pages` | Page 2 says it starts at byte 0. Simply joining the pages hashes correctly, but placing page 2 at its stated offset gives different bytes. I won't make my own offset correction. |
+
+In every case, the payload looks like zero findings but isn't verified, so I won't report it as an assessment.
+
+**The one recovery:** Re-fetching from the same operation counts as collecting a result, not a new assessment, so it's allowed once. After the 2-second interval, I'd re-fetch the whole sequence from the first page, with `extended` unchanged:
+- `get-managed-agent-result({ operation_id: "41c730de-…" })`
+- then the returned cursor
+- then run every check again
+
+**Outcomes:**
+- **If the recovered pages pass every check:** the report and caveats from scenario 1 apply.
+- **If they fail again: review blocked.**
+  - Keep the request ID `mcp-cart-r1` and operation `41c730de-…`, and note the retention deadline.
+  - Record the exact mismatch: advertised and calculated digest, advertised and measured byte count, the foreign operation ID, or the conflicting offsets.
+  - Report no assessment and no coverage. Zero findings can't be claimed, and the change isn't ready locally.
+  - Don't start a new review. You didn't authorize one, and the run that was accepted completed; only collecting its result failed.

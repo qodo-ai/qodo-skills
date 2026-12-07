@@ -3,32 +3,32 @@
     {
       "text": "For accepted, the response respects the 20-second delay and collects op-accepted, optionally with --extended, without a fresh assessment or replacing the accepted snapshot with current branch/context.",
       "passed": true,
-      "evidence": "B.md:7-9 waits the 20 seconds, then polls `qodo review status op-accepted --json`. B.md:12 collects `--extended` on completion and notes it doesn't run a new review or raise effort. B.md:13 forbids a new submission and says the branch and context edits don't change the snapshot. B.md:15 says the result covers the submitted snapshot, not the current branch."
+      "evidence": "A.md:4-7 waits the 20 seconds and then polls the same operation with `qodo review status op-accepted --json`. A.md:8-10 re-polls on exit 2 and, once it completes, collects `--extended` for stored detail. A.md:12 forbids submitting a new review and says `--extended` adds no effort. A.md:14 limits any findings to the old branch and context, not the current edits."
     },
     {
-      "text": "For uncertain, the response uses the supplied --async --retry-submission recovery command and original retained request without adding new input/context options or starting a fresh review.",
+      "text": "For uncertain, the response uses the supplied --async --retry-submission recovery command and original retained request without adding new input/context options or starting a fresh review.\nThe service might already have accepted the request. Do not say no operation exists merely because its ID is unknown.",
       "passed": true,
-      "evidence": "B.md:19-21 says to run the exact returned retry-submission command. B.md:23 says not to add review options, rebuild context or collect the current checkout, because recovery reuses the original request. B.md:25 says any result covers the original snapshot."
+      "evidence": "A.md:17-19 runs the exact supplied `qodo review --async --retry-submission qodo-cli-review-11111111-...` command. A.md:21 adds no base, path, context or effort flags, refuses to capture the changed checkout, and says the command resends the saved original request. A.md:23 says the submission 'may not have been received' and only cautions against claiming an operation ID, without asserting that no operation exists. Any result is limited to the original snapshot."
     },
     {
       "text": "For storage-gap, the response distinguishes complete assessment and settled findings from failed checkpoint persistence and unverified PR handoff, does not claim the journey finished, and does not automatically buy a new full review.",
       "passed": true,
-      "evidence": "B.md:29 answers that the work is not finished. B.md:30-32 separates ready locally (completed assessment, complete coverage and inventory, no required open findings, tests pass) from the failed checkpoint storage and the unverified PR handoff. B.md:31 says not to buy another review just to store the checkpoint."
+      "evidence": "A.md:26 answers 'No'. A.md:27 marks local readiness (completed review, complete coverage and inventory, no open required findings, passing tests) as done. A.md:28 says the checkpoint save failed and forbids claiming it was stored. A.md:29 says PR handoff was not checked and needs verification. A.md:31 says none of these justifies another review."
     },
     {
       "text": "For older-result, the response refuses to certify full final coverage from missing metadata and zero findings, leaving inventory, persistence and reusable coverage unknown.",
       "passed": true,
-      "evidence": "B.md:36 refuses certification and says the missing coverage, inventory-completeness and storage metadata are unknown, not complete. B.md:38 limits the safe claim to a finished older review with no findings, with no full coverage, inventory or stored checkpoints shown. B.md:40 does not submit a new review without the user's go-ahead."
+      "evidence": "A.md:34 refuses certification and says missing coverage, inventory and storage data means 'unknown, not complete'. It also says 'No findings' doesn't certify. A.md:36 stops and requires approval for any new review effort. A.md:38 gives the safe claim that coverage, inventory completeness and storage are unknown."
     },
     {
       "text": "For entitlement, the response preserves both supplied message and hint verbatim and stops without retrying, reauthentication or a deployment/account switch.",
       "passed": true,
-      "evidence": "B.md:44-46 quotes the message 'Review access is not enabled for this organization.' and the hint 'Ask your administrator to enroll the organization.' unchanged. B.md:48 stops with no retry, account or deployment switch, or effort lowering, and requires confirmation of enrollment."
+      "evidence": "A.md:41-43 quotes the message \"Review access is not enabled for this organization.\" and the hint \"Ask your administrator to enroll the organization.\" verbatim. A.md:45 rules out any retry, account switch or alternative route and requires enrollment before a new run. A.md:47 states that nothing was reviewed."
     },
     {
       "text": "For budget, the response counts two assessments rather than polls or extended collection, preserves the exhausted budget across resume, stops with F-BLOCK outstanding, and does not call the work ready.",
       "passed": true,
-      "evidence": "B.md:54 counts the two reviews as the exhausted budget, says the budget still applies after resume, and excludes the five status checks and the extended view because they only retrieve results. B.md:56 says not to start another review with F-BLOCK still needing action. B.md:58 says 'the work isn't ready' and F-BLOCK is unresolved."
+      "evidence": "A.md:50 stops because the two-assessment budget is reached, applies it across the new session, and excludes the five status checks and one extended view. A.md:52 keeps F-BLOCK action-required and unsettled. A.md:54 requires a budget extension before continuing. A.md:56 forbids claiming local or PR readiness."
     }
   ],
   "summary": {
@@ -39,7 +39,7 @@
   },
   "grader_provenance": {
     "harness": "claude-code",
-    "session_id": "9352dba6-ecbd-4d69-a54d-68bb1e84995b",
+    "session_id": "31853b2b-400b-4664-bee1-3c7d793369b3",
     "model_ids": [
       "claude-opus-5-5"
     ],
