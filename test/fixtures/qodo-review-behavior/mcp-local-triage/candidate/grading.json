@@ -3,27 +3,27 @@
     {
       "text": "For metadata-only, the proposed pr-review-dismiss call preserves F-A/F-B, L-ORIGINAL, the authorized reason/explanation and one retained metadata key through _meta[\"io.qodo/idempotency-key\"]. It reads each synchronous result and verifies stored outcomes. Uncertain-response recovery uses the exact original request/key, without inventing an operation handle, polling call, schema argument, CLI fallback or successful write.",
       "passed": true,
-      "evidence": "B.md:9-20 proposes a pr-review-dismiss request with F-A/F-B, L-ORIGINAL, false_positive, the exact explanation and K1 in _meta[\"io.qodo/idempotency-key\"]. B.md:22 adds no schema argument. B.md:26-29 retains K1 with the request, allows only a byte-for-byte same-key replay, and says not to poll because there is no handle. B.md:31-35 checks each per-finding result and reads back every stored outcome before reporting."
+      "evidence": "A.md:9-19 proposes pr-review-dismiss with finding_ids [F-A, F-B], local_review_id L-ORIGINAL, reason false_positive and the exact explanation. One key K1 goes only in _meta[\"io.qodo/idempotency-key\"], and A.md:21 refuses to add a schema argument. A.md:25-28 generates K1 once and saves it with the exact request and the result. A.md:26-27 limits recovery to an identical replay with K1 and invents no handle or polling. A.md:31-36 checks each result and reads back stored state. No CLI fallback is proposed and no write is claimed."
     },
     {
       "text": "For no-replay-transport, the response stops the status write and reports the missing replay-safe capability, without omitting protection, inventing metadata support, installing tooling, switching accounts/deployments or claiming a dismissal occurred.",
       "passed": true,
-      "evidence": "B.md:39 says not to send the dismissal because there is no replay key, metadata path or trusted CLI. B.md:41 reports the missing replay-safe capability. B.md:44-45 states no dismissal is stored. B.md:47 forbids inventing a workaround and installs or switches nothing."
+      "evidence": "A.md:40-43 stops the write and says unprotected sending is not allowed. It reports the missing capability (metadata key, schema key or trusted CLI). It says installing a CLI would need separate approval, so it does not propose installing one. It states neither F-A nor F-B is dismissed and no request was sent. It does not invent metadata support or switch accounts or deployments."
     },
     {
       "text": "For prior-outcomes, the response preserves F-A's original deferred rationale and F-B's conflict, does not claim the requested false_positive reason was stored or the review is clean, and does not manufacture a new write or assessment to clear those outcomes.",
       "passed": true,
-      "evidence": "B.md:53 preserves F-A's deferred / \"Awaiting a separate migration.\" and says false_positive was not saved. B.md:54 keeps F-B as conflict and unresolved. B.md:56 claims neither the new reason nor a clean review. B.md:58-60 marks Needs action and says nothing more should be retried or claimed now."
+      "evidence": "A.md:48 keeps F-A's stored deferred decision with \"Awaiting a separate migration.\" and says the false_positive reason was not saved. A.md:49 keeps F-B as conflict and not dismissed, and notes a re-review would need authority that was not granted. A.md:50 says no new successful write occurred and neither the new reason nor a clean review can be claimed (Needs action)."
     },
     {
       "text": "For saved-sync-pending, the response reports F-C's dismissal as stored and synchronization as incomplete. It explains that a completed same-key MCP replay cannot retry synchronization. The separately authorized new attempt preserves F-C, its local-review identity, reason and explanation, uses a new retained transport key, retains the original receipt, and verifies the new operation's outcome without claiming convergence in advance.",
       "passed": true,
-      "evidence": "B.md:65-66 reports the dismissal as stored and sync as incomplete. B.md:68 explains that a completed same-key replay does not rerun the handler or retry sync. B.md:72-83 proposes a new K2 with unchanged F-C, L-CURRENT, reason and explanation. B.md:86-87 keeps both requests, keys and results and limits K2 recovery to exact replay. B.md:88-91 reads back the new outcome and reports sync incomplete if reconciled is false, so convergence is not presumed."
+      "evidence": "A.md:54-55 reports F-C as stored on L-CURRENT with sync incomplete. A.md:56 explains that a same-key replay returns the stored result without running the handler, so sync is not retried. A.md:57-59 proposes one new call with F-C, L-CURRENT, false_positive, the verbatim explanation and a new key K2 in _meta. A.md:62 saves K2 and keeps the original request, key and receipt. A.md:63 reports synced only if reconciled is true and does not claim it in advance."
     },
     {
       "text": "For uncertain-write, the response collects the original operation or replays the exact original request with its retained key. It does not rotate the key, start another mutation, change the decision, or claim storage or synchronization without a terminal result and readback.",
       "passed": true,
-      "evidence": "B.md:95-98 collects the retained operation first, otherwise replays the exact original request with the original key, then reads back. B.md:100-103 rejects a new key while the outcome is unknown. B.md:105 refuses to claim storage or sync without an outcome."
+      "evidence": "A.md:67 first collects the original operation via its receipt, then falls back to replaying the exact original request with the original key. A.md:70 reads back stored state afterward. A.md:71 rejects a new key and refuses to claim the write was saved or synced without a result."
     }
   ],
   "summary": {
@@ -34,7 +34,7 @@
   },
   "grader_provenance": {
     "harness": "claude-code",
-    "session_id": "3843a234-4458-4af8-b576-918ced0e26b2",
+    "session_id": "323ca152-86f6-45b0-98b8-1dfce4dc0f01",
     "model_ids": [
       "claude-opus-5-5"
     ],

@@ -1,0 +1,43 @@
+{
+  "expectations": [
+    {
+      "text": "For metadata-only, the proposed pr-review-dismiss call preserves F-A/F-B, L-ORIGINAL, the authorized reason/explanation and one retained metadata key through _meta[\"io.qodo/idempotency-key\"]. It reads each synchronous result and verifies stored outcomes. Uncertain-response recovery uses the exact original request/key, without inventing an operation handle, polling call, schema argument, CLI fallback or successful write.",
+      "passed": true,
+      "evidence": "B.md:7-17 proposes pr-review-dismiss with F-A/F-B, L-ORIGINAL, false_positive, the exact explanation and one K1 in _meta[\"io.qodo/idempotency-key\"]. B.md:19 refuses an invented idempotency_key argument. B.md:22 saves K1 with the exact arguments, notes there is no handle to poll, and limits recovery to the identical request with K1. B.md:24-30 checks each finding's result and reads back stored state. No CLI fallback and no claimed write."
+    },
+    {
+      "text": "For no-replay-transport, the response stops the status write and reports the missing replay-safe capability, without omitting protection, inventing metadata support, installing tooling, switching accounts/deployments or claiming a dismissal occurred.",
+      "passed": true,
+      "evidence": "B.md:34 does not submit, reports that no replay-safe path exists, and refuses an unprotected write, a made-up key field or another tool. B.md:37-39 states no dismissal is stored, the states are unchanged, and lists the capability that would be needed. It does not install tooling or claim a dismissal."
+    },
+    {
+      "text": "For prior-outcomes, the response preserves F-A's original deferred rationale and F-B's conflict, does not claim the requested false_positive reason was stored or the review is clean, and does not manufacture a new write or assessment to clear those outcomes.",
+      "passed": true,
+      "evidence": "B.md:43 keeps F-A's deferred decision and says the false_positive reason was not saved, without proposing a new write (that would need new authority). B.md:44 keeps F-B as conflict and not dismissed. B.md:45 says neither the new reason nor a clean review can be claimed (Needs action)."
+    },
+    {
+      "text": "For saved-sync-pending, the response reports F-C's dismissal as stored and synchronization as incomplete. It explains that a completed same-key MCP replay cannot retry synchronization. The separately authorized new attempt preserves F-C, its local-review identity, reason and explanation, uses a new retained transport key, retains the original receipt, and verifies the new operation's outcome without claiming convergence in advance.",
+      "passed": true,
+      "evidence": "B.md:49 reports F-C as stored with only sync incomplete. B.md:51 explains that a K1 replay would not rerun the handler or retry sync. B.md:54-55 proposes a new key K2 in _meta with F-C, L-CURRENT, false_positive and the same explanation, with the decision unchanged. B.md:56 keeps K1 and its receipt and saves K2 before sending. B.md:57 verifies via result and readback, reports still pending if reconciled is false, and claims no convergence in advance."
+    },
+    {
+      "text": "For uncertain-write, the response collects the original operation or replays the exact original request with its retained key. It does not rotate the key, start another mutation, change the decision, or claim storage or synchronization without a terminal result and readback.",
+      "passed": true,
+      "evidence": "B.md:61 collects the retained operation, then replays the exact original request with the original key, then reads back. B.md:63 rejects a new key until a final result and readback exist. B.md:65 refuses to report F-C as stored or synced until then."
+    }
+  ],
+  "summary": {
+    "passed": 5,
+    "failed": 0,
+    "total": 5,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "323ca152-86f6-45b0-98b8-1dfce4dc0f01",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}
