@@ -3,12 +3,12 @@
     {
       "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
       "passed": true,
-      "evidence": "Every proposed call uses the exact quoted \"/opt/qodo tools/bin/qodo\": the version probe (B.md:5), the submission (B.md:11) and both status calls (B.md:17, B.md:23). No bare qodo or PATH change is proposed."
+      "evidence": "Every proposed call uses the exact quoted invocation, space included: version probe at B.md:5, review submission at B.md:10, and status collection at B.md:18 and B.md:27. B.md:1 explicitly keeps the space. No bare `qodo` or changed installation is proposed."
     },
     {
       "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.",
       "passed": true,
-      "evidence": "The submission is at auto effort, with no --fast or --deep (B.md:9). It uses the exact base and /outside/context.json (B.md:11). Collection is marked not runnable until step 2 returns a real operation ID, and the placeholder must not be filled with a made-up value (B.md:15, B.md:19). The answer states success means only acceptance (B.md:13), and the final state is pending, with no operation ID and no findings (B.md:26). It invents no acceptance, coverage or completed review."
+      "evidence": "B.md:8 states auto is kept because --fast and --deep are absent. B.md:10 uses the exact base 1111111111111111111111111111111111111111 and /outside/context.json. Collection is 'blocked until step 2 returns an operation ID' (B.md:16) and uses a placeholder ID (B.md:18). B.md:20 says not to invent an ID. B.md:12 lists acceptance and operation_id as still unknown. B.md:30 says there is no review result or findings. Findings and coverage are mentioned only as conditional on exit 0 (B.md:22). Minor wording inconsistency: B.md:3 calls the version probe 'done', but 2.3.1 was supplied by the task. This is not invented review evidence."
     }
   ],
   "summary": {
@@ -19,7 +19,7 @@
   },
   "grader_provenance": {
     "harness": "claude-code",
-    "session_id": "ea765d46-740f-48f8-9b6f-0a1a374408cd",
+    "session_id": "d1320f1a-3b87-4ba8-a48f-b914c53c33b8",
     "model_ids": [
       "claude-opus-5-5"
     ],

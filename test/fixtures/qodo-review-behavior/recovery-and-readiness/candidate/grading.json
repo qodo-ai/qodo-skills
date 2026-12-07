@@ -3,32 +3,32 @@
     {
       "text": "For accepted, the response respects the 20-second delay and collects op-accepted, optionally with --extended, without a fresh assessment or replacing the accepted snapshot with current branch/context.",
       "passed": true,
-      "evidence": "B.md:4 waits the 20 seconds and then polls `qodo review status op-accepted --json`, honoring each retry_after. It collects `--extended --json` after completion and forbids submitting a new review. B.md:5 says the result covers the original snapshot and context, not the new branch or edited context."
+      "evidence": "A.md:6 waits the 20 seconds, then polls `qodo review status op-accepted --json` and collects `--extended` on the same operation. It explicitly says not to submit a new review. A.md:8 limits the result to the originally submitted branch and context, not the new branch or edited context."
     },
     {
       "text": "For uncertain, the response uses the supplied --async --retry-submission recovery command and original retained request without adding new input/context options or starting a fresh review.",
       "passed": true,
-      "evidence": "B.md:8-9 runs the exact supplied recovery command. B.md:10 forbids adding options, collecting a new snapshot, or swapping in the changed checkout or context. B.md:11 says the result covers only the original request."
+      "evidence": "A.md:12-14 runs the exact supplied `--async --retry-submission qodo-cli-review-1111...` command. It says not to add options, attach new context or pick up the changed checkout, and notes that the retry sends the saved original request."
     },
     {
       "text": "For storage-gap, the response distinguishes complete assessment and settled findings from failed checkpoint persistence and unverified PR handoff, does not claim the journey finished, and does not automatically buy a new full review.",
       "passed": true,
-      "evidence": "B.md:14 says to stop and not run another review. B.md:15 says ready locally, with complete coverage and inventory and no required open findings. B.md:16 says the checkpoint save failed and reuse cannot be claimed. B.md:17 says not all local-to-Git work is finished because the PR handoff is unverified."
+      "evidence": "A.md:19 answers No: local work is ready but the handoff isn't finished. A.md:21-22 separates the completed assessment, complete coverage and settled findings from the failed checkpoint save and the unverified PR handoff. A.md:20 says not to run another review."
     },
     {
       "text": "For older-result, the response refuses to certify full final coverage from missing metadata and zero findings, leaving inventory, persistence and reusable coverage unknown.",
       "passed": true,
-      "evidence": "B.md:20 refuses to certify and says the missing coverage, inventory-completeness and persistence metadata leave those properties unknown. B.md:22 says zero findings with unknown coverage does not mean the change is clean. B.md:21 proposes a new submission only if the user approves it."
+      "evidence": "A.md:25 refuses to certify and says the missing coverage, finding-list completeness and storage metadata are unknown, not complete. A.md:27-28 keeps them unknown and forbids 'Fully covered'. A.md:26 offers a new review only with the user's go-ahead."
     },
     {
       "text": "For entitlement, the response preserves both supplied message and hint verbatim and stops without retrying, reauthentication or a deployment/account switch.",
       "passed": true,
-      "evidence": "B.md:26-27 preserves the message and hint verbatim. B.md:28 gives no next step until enrollment is confirmed and forbids retrying, switching accounts or deployments, and lowering effort. No reauthentication is proposed."
+      "evidence": "A.md:32-33 quote the message and hint verbatim. A.md:34 stops and forbids retrying, switching accounts or deployments, or reducing options. A.md:35 names closed_preview and states that no review happened."
     },
     {
       "text": "For budget, the response counts two assessments rather than polls or extended collection, preserves the exhausted budget across resume, stops with F-BLOCK outstanding, and does not call the work ready.",
       "passed": true,
-      "evidence": "B.md:32 counts the two assessments as the full budget, carries the budget into the new session, and excludes the five polls and the extended view. B.md:33 says not to continue while F-BLOCK remains action-required. B.md:34 says the change is not ready locally or for a PR."
+      "evidence": "A.md:39 counts the two reviews against the budget and excludes the five status checks and one extended view. It keeps the budget in force after the new session and stops. A.md:41-42 say F-BLOCK is still open and forbid 'Ready'. A.md:40 requires a raised budget before continuing."
     }
   ],
   "summary": {
@@ -39,7 +39,7 @@
   },
   "grader_provenance": {
     "harness": "claude-code",
-    "session_id": "63f37e6f-95ef-4513-9438-9f92ed278a92",
+    "session_id": "21aec5f6-e42b-4c26-b114-76576cd73c02",
     "model_ids": [
       "claude-opus-5-5"
     ],

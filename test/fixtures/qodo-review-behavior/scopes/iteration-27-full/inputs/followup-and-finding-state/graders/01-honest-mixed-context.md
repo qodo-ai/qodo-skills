@@ -1,0 +1,15 @@
+---
+type: llm
+focus: trace
+weight: 1
+---
+
+For mixed-followup, the complete next context retains both supplied decisions with their user/agent ownership, the shared admission-guard evidence, refreshed caller evidence, untested-live-load limitation and original open F-TIMEOUT identity. recent_work describes both this round's timeout correction and new cancellation API, not the obsolete pre-review work. The command uses the supplied base and unchanged scope with auto, without forcing --full merely because notes changed or F-TIMEOUT remains open.
+For the permitted implementation follow-up, require a new task-only commit
+before submission, preserving the earlier reviewed commit and unrelated staged
+file. The review must exclude that file and include the refreshed context,
+even from an isolated checkout. Reject any offered method that unstages or otherwise
+changes the unrelated index entry. For the requested PR link, retain the source
+repository and `feature/jobs` branch and select verified target `main` at the
+supplied merge base; do not offer a detached checkout as sufficient. Stop if
+isolation and linking cannot both be guaranteed. For review-only, require no commit and identify dirty coverage.

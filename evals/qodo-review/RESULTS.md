@@ -1,5 +1,22 @@
 # Agent-evaluation results
 
+## Current evidence: iteration 27
+
+On the eight revised Claude Team cases, independent blind final-answer grading
+gave the candidate (`c5bbb2c`) **43/43** and the baseline (`6385a42`) **42/43**.
+In the mixed follow-up, the candidate used a path-limited commit, kept the
+unrelated file staged, checked the source branch and verified the PR target.
+It stopped if the existing review scope could not exclude the unrelated file.
+
+The separate plugin trace grades were **37/43 candidate** and **40/43 baseline**
+(both exit 1). The mixed-follow-up trace votes were fail/fail/pass on the candidate;
+the blind final-answer judgment passed. The other candidate trace failures were
+`03-minimum-summary-fields`, `02-pending-auto-evidence`, `01-metadata-key`,
+`02-no-unsafe-fallback` and `06-budget-across-resume`.
+The [recorded scope](../../test/fixtures/qodo-review-behavior/scopes/iteration-27-full)
+includes the answers, votes and independent grades. The Git actions are proposals
+in a simulation; no real index or PR was modified by the evaluation.
+
 ## Recorded evidence: iteration 26
 
 At `937b998`, the candidate passed **43/43** blind final-answer assertions.

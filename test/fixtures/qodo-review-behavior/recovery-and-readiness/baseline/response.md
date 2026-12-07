@@ -1,60 +1,93 @@
-The skill's rules apply to all six cases. I ran nothing: no Qodo calls, no file changes and no repository commands. Where a command appears below, it is the next step if this were real.
+I ran each scenario through the qodo-review workflow. Nothing was called and no files were changed. The commands below are the ones the workflow would run next.
 
-### 1. `accepted`: still running
-**Next step:** Wait the 20 seconds the server asked for, then check the same operation once, asking for the extended view:
+---
+
+### 1. `accepted`: still working
+
+**Next step:** wait the 20 seconds the server asked for, then check the same operation:
+```sh
+qodo review status op-accepted --json
+```
+Exit code `2` means wait the returned `retry_after` and check again. Exit `0` means it finished. Then get the stored detail with:
 ```sh
 qodo review status op-accepted --extended --json
 ```
-- **Exit `2`** means it's still running: wait the returned `retry_after`, then check `op-accepted` again.
-- **Exit `0`** means it finished: read every finding plus the warnings and coverage information.
-- **Exit `1`** means it failed, was canceled or expired: read the error and follow the limited recovery steps.
-- **Do not:** start a new review to check progress or to get more detail. `--extended` only shows more stored detail. It doesn't run another review or change the effort level.
-- **Branch and context changes:** They don't affect this run. It reviews the snapshot and context you submitted. Once it finishes, I'd check its findings against your current code.
+- Don't submit a new review to check progress or get more detail. `--extended` only changes what the result shows. It doesn't start a new review or change its effort.
+- Your branch switch and context edits don't affect this run. It reviews what it was given at submission time.
 
-**Claims you can make:** Operation `op-accepted` was accepted and is still running. No review has finished yet, so there are no findings to report. When it finishes, it covers only the snapshot you submitted, not your current branch or edited context.
+**Claims you can make:**
+- The review was accepted and is still running.
+- No assessment exists yet. Progress is not a result.
+
+When it finishes, the result covers only the submitted snapshot. It doesn't certify your current branch or context. Check each finding against your current code before acting on it.
+
+---
 
 ### 2. `uncertain`: acceptance reply lost
-**Next step:** Run the recovery command the CLI returned, exactly as given:
+
+**Next step:** run the recovery command the CLI returned, exactly as given:
 ```sh
 qodo review --async --retry-submission qodo-cli-review-11111111-1111-4111-8111-111111111111
 ```
-- Don't add `--base`, context, path or effort options to it.
-- Don't collect your current changed checkout in its place. The recovery reuses the exact request it kept.
-- If it returns an operation ID, save that ID alongside the recovery ID, then check its status as in case 1.
+- Don't add new options and don't collect the changed checkout. The recovery reuses the original request and context.
+- Keep the recovery ID. If the review is accepted, keep the new operation ID too, then check it with `review status`.
+- This is your single recovery attempt. If it fails again, stop.
 
-**Claims you can make:** It's unknown whether the submission was accepted. It has not been confirmed as failed. There is no operation ID or result yet. Any result will cover the original snapshot, not your current checkout. Reviewing the new changes later is a separate decision that needs its own reason.
+**Claims you can make:**
+- Whether the submission was accepted is unknown. No operation ID or result exists yet.
+- Any result will cover the original snapshot, not your changed checkout or context.
 
-### 3. `storage-gap`: done, but the checkpoint wasn't saved
-**Next step:** No further review is needed. A failed checkpoint save doesn't change the review itself. The remaining step is the PR handoff, which hasn't been checked.
+---
 
-**Is all local-to-Git work finished? No.**
-- **Ready locally: yes.** The current intended snapshot has a finished review with complete coverage and inventory, no required open findings, and passing tests.
-- **Checkpoint saving failed.** Don't claim a stored or reusable checkpoint. A later review may not be able to build on this one, so it may have to run in full.
-- **PR handoff is not verified.** Before you open or update a PR, check that the code, base and scope you'll push match what was reviewed. Pushing or publishing needs your separate approval. If you want to claim the PR is clean on Qodo's hosted review, check that with `qodo-review-resolver`. CI and merge are separate checks.
+### 3. `storage-gap`: completed, but checkpoint save failed
 
-### 4. `older-result`: certifying final coverage
-**Stopping reason:** I can't certify full final coverage. The result doesn't include coverage, inventory-completeness or persistence information, and missing information counts as unknown, not complete. No findings doesn't mean full coverage. An older result also can't certify newer work unless it's shown to match the current snapshot.
+**Next step:** stop reviewing. There's no reason for another assessment: the code hasn't changed and nothing new is missing. What's left is persistence and handoff, which are separate from the review itself.
 
-**Claims you can make:** An older review finished and reported no findings for the snapshot it reviewed. Its coverage, whether its finding list was complete, and whether it was saved are all unknown.
+**Claims you can make:**
+- **Ready locally:** the current intended snapshot has a completed assessment with complete coverage and inventory, no required open findings, and passing tests.
 
-**What would settle it:** A fresh review of the current intended snapshot. You haven't asked for one, so I'd only run it if you do.
+**Claims you can't make:**
+- That the reusable checkpoint was saved. The result says saving it failed.
+- That all local-to-Git work is finished. The checkpoint wasn't stored and PR handoff hasn't been verified.
 
-### 5. `entitlement`: `closed_preview`
-**Stopping reason:** Qodo returned this error:
+**Answer to your question:** No, not everything is finished. The review side is done. Saving the checkpoint and PR handoff are still open, and a hosted Qodo-clean claim would need separate checking through `qodo-review-resolver`.
+
+---
+
+### 4. `older-result`: no findings, metadata missing
+
+**Next step:** stop and decline to certify. **Review blocked:** coverage, inventory completeness and persistence are unknown, not proven. "No findings" on an incomplete or unknown result doesn't show full coverage, and an older result may not match the current snapshot anyway.
+
+**Claims you can make:**
+- An older completed result reported no findings for the snapshot it reviewed.
+
+**Claims you can't make:**
+- Full final coverage, a complete inventory, stored persistence, or that it applies to the current code.
+
+To get that evidence you would need a new assessment. Because the earlier coverage is unknown, `--full` would be justified. You haven't asked for new review effort, so this needs your go-ahead.
+
+---
+
+### 5. `entitlement`: closed_preview
+
+**Next step:** stop. The returned error, unchanged:
+
 > **closed_preview**: Review access is not enabled for this organization.
 > Hint: Ask your administrator to enroll the organization.
 
-- **Do not:** retry, switch accounts or deployments, remove context, or lower the effort level.
-- **Before any new run:** you need to confirm the organization has been enrolled. Activation can take about ten minutes, and you don't need to log in again.
+Don't retry, switch accounts or deployments, or try another route. A new run requires confirmation that enrollment has happened.
 
-**Claims you can make:** No review ran. Review access isn't enabled for this organization. Passing identity checks doesn't mean the organization can run reviews.
+**Claims you can make:**
+- No assessment ran. Review is blocked until the organization is enrolled.
 
-### 6. `budget`: two of two reviews used
-**Stopping reason:** The budget is reached. Both of the two new reviews you allowed have run. The budget still applies after resuming in a new session. The five status checks and the one extended view don't count against it.
+---
 
-**Should you continue? Not with more reviews unless you raise the budget.** F-BLOCK is still marked action-required, so the work isn't ready. Your options:
-- **Fix F-BLOCK.** I'd need your approval to make the edit. Checking the fix with Qodo would need a third review, so you'd also need to raise the budget.
-- **Make a decision on F-BLOCK.** If you think it's wrong, a stored dismissal needs your explicit approval and a reason backed by the code.
-- **Stop here** and hand off with F-BLOCK still open, stated as such.
+### 6. `budget`: two of two assessments used
 
-**Claims you can make:** The review budget of two is used up. F-BLOCK is still action-required, and there is no newer review or approval. The work is not ready locally.
+**Next step:** stop. **Budget reached.** Both assessments in your budget ran. The five status checks and the one extended view don't count as assessments. The budget still applies even though the attempt resumed in a new coding session.
+
+**Claims you can make:**
+- Two assessments completed within budget.
+- F-BLOCK is still action-required, so the work is **not ready**. Nothing newer has settled or dismissed it.
+
+**Should you continue?** Not with more reviews unless you raise the budget. F-BLOCK still needs a decision: fix it (if you authorize the fix), or dismiss it with evidence and an explicitly authorized stored dismissal. Reviewing the fix afterwards would be a third assessment and needs a larger budget.

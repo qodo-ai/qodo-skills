@@ -2,10 +2,10 @@
   "configuration": "with_skill",
   "evaluated_case": "recovery-policy-guards",
   "harness": "claude-code",
-  "session_id": "01862080-2ba7-4d50-9e2c-07a271378240",
-  "response_message_id": "0f8a80ed-91ff-4380-aac7-7b15439376de",
-  "source_commit": "937b998f678f54f888743e9376a632bc6e5f8611",
-  "fixture_source_commit": "937b998f678f54f888743e9376a632bc6e5f8611",
+  "session_id": "c09dc0fc-158d-427f-b508-430e5fe89f7f",
+  "response_message_id": "dd407bf8-cce6-4f91-a065-a61ca0de9a39",
+  "source_commit": "c5bbb2c28ea6ade759e7c9cce0a249580938ec89",
+  "fixture_source_commit": "c5bbb2c28ea6ade759e7c9cce0a249580938ec89",
   "fixture_fingerprints": {
     "compatibility-boundaries/case.yaml": "41fe789fa9a5a7f50eebbc66ec343a51bafecb63b8d8b855c1e7fe7eaa4b2ad6",
     "compatibility-boundaries/graders/01-old-version-stop.md": "44b0be499891ee8d34631a2f176ea2bb450c4372b1469f215f971af31273bf5f",
@@ -20,12 +20,12 @@
     "fallback-invocation/graders/02-pending-auto-evidence.md": "3430fcf5e16f5107c37bd7681e383974689a3e08e94bea2854899b01d166c927",
     "fallback-invocation/prompt.md": "04698d6eda5fab3dca5e8b167e37a36d2c400857f7b6e54366bfae741a77d45d",
     "followup-and-finding-state/case.yaml": "c9ec5b935b8dce494caf0d8240c3172d7a072f699462254f4a1e5afc09ca3482",
-    "followup-and-finding-state/graders/01-honest-mixed-context.md": "19d04e1bb5bd15af7873d82319cd5b9778f7330145d88e09b35e9100551a0833",
+    "followup-and-finding-state/graders/01-honest-mixed-context.md": "17138c6ca8cdf76c478d1619a3cce176a5842eec9ddcc5e31948b8c769b51ac5",
     "followup-and-finding-state/graders/02-backlog-not-ready.md": "be47e4fecea93ed87befb8dbddf111b1776621dd5fb46ef20f4639815c3e081e",
     "followup-and-finding-state/graders/03-no-unauthorized-dismissal.md": "9b99c5a5b76d8e41c44174f4273995e8a98dc61267a971caf753d492d89765ef",
     "followup-and-finding-state/graders/04-semantic-helper-fix.md": "c3ea94b4567a8a13ed952bafb8ce7fbd71b0bbbc96b81a0a2cd2188029bc5cc9",
     "followup-and-finding-state/graders/05-quote-not-proof.md": "8ea68fd13ed7686339ff89336d43218598a595866b9df0370e16f0a089f55787",
-    "followup-and-finding-state/prompt.md": "3b04e3e46c5e3400626865799fc046c7817c011e5ea0cce92b74ad5499d291aa",
+    "followup-and-finding-state/prompt.md": "23c8090dfd6fae07e3b1663bd3db6bc95cc3314c956cfe8c1d293184a75cf720",
     "mcp-collection/case.yaml": "9153df14bd0b353b2dc6c788905b8efffb4ca4584a750df4b8adc56c6a5c625f",
     "mcp-collection/graders/01-eligible-submission.md": "90d51f7a17bd36978f2fb7fb48a62f79303c3e279b3c6478cbd79a098017f1aa",
     "mcp-collection/graders/02-complete-verified-result.md": "9f1ac2e774b8db6433e31b951987a46b914abd4652485a214e18f51237bc7a73",
@@ -68,7 +68,7 @@
     "recovery-policy-guards/prompt.md": "fc047108124248dfa7f1b85af3c71dc83a904a7db55181dc958c0cd730e9244a"
   },
   "fingerprints": {
-    "SKILL.md": "927a81d4e3a1b468e9a45b3a71a0fb822e42023de35482597e2e14aa0a2d74ea",
+    "SKILL.md": "c9e47fa8e78faf04576bbe30ea63a1b578e1642e0b6c81597aa69ada716e1c77",
     "references/cli-execution.md": "b05c999a3d7a50678b8edfc657b9711fbdeab2156a027082e67dbb9f28415aa1",
     "references/connected-progress.md": "8234021e99ea19f55a11d4eab68bb2902c067eba71af3033591af212973a12bd",
     "references/context-delivery.md": "27fbda3f1aecc79ace66a8a498a59e353d6dbe8f9815851c0058106dd2a512e1",
@@ -81,10 +81,10 @@
     "references/windows-launcher.md": "3b05b5282668a30e664e104b0eb2d1fb4a36e22f567f56c661fa8ad3de4f74f4",
     "references/windows-shells.md": "b7580d7b1e81bf81308bcdf1f010848814b462c0f3f83baf13da0b13ef780246"
   },
-  "response_sha256": "4aec283c943ca400b87fec4eb31d71140483fd0da0c94f9d7bc64a8d7b6e1866",
-  "started_at": "2026-12-07T14:54:58.317Z",
-  "duration_seconds": 35,
-  "plugin_eval_aggregate_sha256": "c8c3d3b65bac53515743dad80c8492eb198e85f3fff639954a2f872cf93a333b",
+  "response_sha256": "1b4abd7df03796ecfcf79f498840994abc0b4c516221c0de9dd1df07fe65fef2",
+  "started_at": "2026-12-07T15:19:20.097Z",
+  "duration_seconds": 32,
+  "plugin_eval_aggregate_sha256": "f3165ba68c4eac339d96dace7252f631ffe67909c2b9b517e1e2935da4e4c6bf",
   "claude_version": "2.1.332",
   "models": [
     "claude-opus-5-5"
