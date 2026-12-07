@@ -187,14 +187,9 @@ Report unavailable or shortened delivery. A stored link or preparation receipt d
 
 ### 4. Submit once and collect the result
 
-Before each new submission, including a review after fixes, choose the snapshot:
-
-- **Implementation with commits permitted:** Commit only the task changes. For a follow-up,
-  put fixes in a new commit and keep the earlier reviewed commit in branch history.
-  Collect the intended commit as described in step 2; leave unrelated edits untouched.
-- **Review-only or no-commit task:** Review the requested scope without creating a commit.
-  If it includes uncommitted changes, identify the result as a working-tree review.
-  Its findings may refer to code that never appears in the PR.
+Before every submission, including follow-ups:
+- **Coding, commits permitted:** Commit only task changes. Commit fixes separately so reviewed commits remain in history. Collect that commit (step 2).
+- **Review-only or no commits:** Review the requested scope. Identify dirty results as working-tree reviews; their findings may never appear in the PR.
 
 Use `--async --json` when available so the review survives process exit.
 Keep at most one automatic checkpoint active per task.
