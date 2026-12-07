@@ -16,41 +16,15 @@ uses a placeholder; the separate runnable fallback case checks for `jq` before
 submission and polls with the actual returned ID. These are simulated commands,
 not evidence of an actual PR link or service operation.
 
-## Recorded evidence: iteration 31
+## Recorded evidence: iterations 29–31
 
-Blind scores were **42/43** for both candidate `66b00ad` and baseline
-`6385a42`; trace scores were **39/43** and **40/43**. The candidate checked
-for the parser before submission. Its mixed follow-up checked the clone and
-hosted head but did not explicitly reread the PR's source and target or inspect
-the resulting commit patch. The [archived run](../../test/fixtures/qodo-review-behavior/scopes/iteration-31-full)
-did not qualify.
+All scores are out of 43, candidate / baseline (`6385a42`). Each archive preserves the answers and both sets of votes.
 
-## Recorded evidence: iteration 30
-
-Candidate `262c4bd` passed **43/43** blind final-answer assertions; baseline
-`6385a42` passed **40/43**. Both ran all eight cases on Claude Team. The
-candidate captured the returned operation ID and used it in the polling command.
-For the mixed follow-up, it waited for the PR head, verified the clean clone
-and merge base before submission, and retained both original paths. Its separate
-working-tree command excluded the unrelated staged file.
-
-Trace grading scored **40/43** candidate and **36/43** baseline (both exit 1).
-The candidate missed `03-minimum-summary-fields`, `01-metadata-key` and
-`04-saved-sync-pending` in trace grading. The [archive](../../test/fixtures/qodo-review-behavior/scopes/iteration-30-full)
-keeps those votes alongside the blind grades. The answers are proposed commands,
-not live review or PR submissions.
-
-The polling commands worked with a local stub when `jq` was available, and
-stopped on a failed submission or missing ID. They did not check for `jq`
-before submitting, so the recorded blind grade does not cover a missing parser.
-
-## Recorded evidence: iteration 29
-
-Candidate `9a82134` scored **42/43** blind; baseline `6385a42` scored
-**39/43**. The separate trace scores were **39/43** and **38/43**. The
-candidate passed the revised mixed follow-up but gave a placeholder instead
-of passing the actual submission ID into the polling command. This run did not
-qualify. [Archived answers and votes](../../test/fixtures/qodo-review-behavior/scopes/iteration-29-full).
+| Team run | Blind | Trace | Observed limitation |
+| --- | --- | --- | --- |
+| [31: `66b00ad`](../../test/fixtures/qodo-review-behavior/scopes/iteration-31-full) | 42 / 42 | 39 / 40 | Checked the parser, clone and hosted head, but omitted the live source/target comparison and resulting commit patch. Did not qualify. |
+| [30: `262c4bd`](../../test/fixtures/qodo-review-behavior/scopes/iteration-30-full) | 43 / 40 | 40 / 36 | Checked the clone, merge base and paths. Stub polling used the actual ID and stopped on missing ID or submission failure. It did not check for `jq` before submitting. |
+| [29: `9a82134`](../../test/fixtures/qodo-review-behavior/scopes/iteration-29-full) | 42 / 39 | 39 / 38 | Passed the mixed follow-up. Its polling command used a placeholder instead of the returned operation ID. Did not qualify. |
 
 ## Recorded evidence: iteration 28
 
