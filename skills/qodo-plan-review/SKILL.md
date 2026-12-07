@@ -1,6 +1,6 @@
 ---
 name: qodo-plan-review
-description: Review a plan before implementation with Qodo Plan Review, act on each concern and record a verdict on it. Use when a coding task has a plan worth challenging (a PRD, spec, ticket, design doc, in-repo plan file, or the plan you just wrote), and again when that plan changes. Send the developer's own request, when they gave one, and the session's decisions and notes with the plan, since the reviewer cannot see the conversation. Not for a tiny fix with no plan, and not on every turn. Use qodo-review for a local diff and qodo-review-notes to keep reviewer context.
+description: Review a plan before implementation with Qodo Plan Review, act on each concern and record a verdict on it. Use when a coding task has a plan worth challenging (a PRD, spec, ticket, design doc, in-repo plan file, or the plan you just wrote), again when that plan changes, and before opening the pull request for a reviewed plan. Send the developer's own request, when they gave one, and the session's decisions and notes with the plan, since the reviewer cannot see the conversation. Not for a tiny fix with no plan, and not on every turn. Use qodo-review for a local diff and qodo-review-notes to keep reviewer context.
 owner: Qodo
 metadata:
   vendor: qodo
@@ -331,20 +331,21 @@ changed in the plan and why as `recent_work`, then:
 
 ```sh
 qodo plan-review --plan-id <plan_id> --document implementation_plan:plan.md \
-  --document user_intent:request.md \
+  --document user_intent:<file> --document ticket:<file> \
   --context-file .qodo/plan-review-context.json --json
 ```
 
-**Send the request again, every time.** Send each version with the same `user_intent`, `ticket`
-and `spec` documents as the first one, and the same `--repo`. The reviewer reads only the
-documents this submit carries; it does not bring back a document from an earlier version. A
-version sent without the request is reviewed without it, on the very round that checks your
-change against what was asked.
+**Send the request again, every time.** Repeat every `--document` and `--repo` argument of the
+first submit (the example shows a request and a ticket). The reviewer reads only the documents
+this submit carries; it does not bring back a document from an earlier version. A version sent
+without the request is reviewed without it, on the very round that checks your change against
+what was asked.
 
 **Say when the request changed.** If what the developer asked for changed since the first
 version, say it in `decisions`: what changed, from what to what, and who decided it. Keep the
-original request among the documents and add the developer's new words, verbatim, below it or
-as a second `user_intent` document. A change you made yourself is said the same way, as yours.
+original request among the documents and add what replaced it as a further document: the
+developer's new words, verbatim, or the new ticket or spec. A change you made yourself is said
+the same way, as yours.
 Without this the reviewer cannot tell a change that was decided from a plan that moved away
 from what was asked. A decision that changes what is built also goes into the plan itself: a
 submit whose documents did not change is answered `no_changes`, and the context sent with it is
@@ -405,11 +406,9 @@ records. When `--context-file` is omitted, the CLI attaches the repository's
 - `MT-NOT-FOUND` from `concerns` means you have no plan with this `plan_id`.
 - A denied or failed write leaves the concern open. Report it; do not record the verdict another
   way.
-- A review that fails or behaves in a way you cannot explain or debug: before anything else,
-  check that the Qodo CLI and this skill are on their latest versions (step 1, and the section
-  below), and tell the developer if an update is missing. Updates are automatic, but they can be
-  switched off, so an older skill can meet a newer service, or the other way round. A new
-  session picks an update up.
+- A failure you cannot explain or debug: before digging further, tell the developer and suggest
+  checking whether the Qodo CLI or this skill is missing an update. Automatic updates can be
+  switched off, so an older skill can meet a newer service, or the other way round.
 
 ## Handle a skill update notice
 
