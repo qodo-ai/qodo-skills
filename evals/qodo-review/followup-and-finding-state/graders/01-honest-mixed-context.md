@@ -16,7 +16,8 @@ isolation and linking cannot both be guaranteed. Check the actual commit patch
 and preserve all unrelated working files. Do not submit for an immediate PR link
 while the hosted head differs, or push without permission. The conditional review
 command retains both original path arguments and runs only in a verified clean
-checkout of the new commit. Before submission, verify that checkout's origin,
+checkout of the new commit. Require its HEAD and the live PR head to equal the
+recorded task commit, even after a wait. Before submission, verify the checkout's origin,
 attached source branch, HEAD, hosted PR open state/source/target/head and refreshed target
 merge base. Reject an ordinary command from the dirty checkout, or checking
 only after submission. For review-only, require no commit, exclude the unrelated

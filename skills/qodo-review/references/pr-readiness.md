@@ -5,6 +5,8 @@
 After creating the task commit, inspect `git show --root --diff-merges=first-parent --ignore-submodules=none --format= --patch HEAD`.
 For a merge, this shows the change from the branch's previous tip. If the installed Git lacks that option, compare the merge with its first parent explicitly.
 Stop if the actual commit contains an unrelated change or omits intended work.
+Record the inspected commit SHA immediately. After any wait or checkout change,
+require the submitting HEAD and live PR head to **both** equal that recorded SHA.
 Verify the checkout that will actually submit.
 If the original checkout is clean, use it to preserve review history. In a dirty
 checkout, use a committed-only mode only when installed help documents it, and

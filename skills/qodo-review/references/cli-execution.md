@@ -43,7 +43,7 @@ route selection, target verification, installation authority and the single-atte
 ## Submit and collect
 
 Use auto by omitting depth flags unless the main Skill's selection rules call for another mode.
-`--async` submits a server-side operation and returns its operation ID.
+`--async` normally returns an operation ID. A recovered request can instead return the review result directly.
 Submission exit 0 means accepted, not reviewed.
 The run survives the submitting process exiting.
 
@@ -89,8 +89,15 @@ command -v jq >/dev/null 2>&1 || { printf '%s\n' 'This async recipe requires jq;
 QODO_REVIEW_CONTEXT="${QODO_REVIEW_CONTEXT:-.qodo/session-context.json}"
 [ -f "$QODO_REVIEW_CONTEXT" ] || { printf '%s\n' "Missing context: $QODO_REVIEW_CONTEXT" >&2; exit 1; }
 if ! submission="$(qodo review --context-file "$QODO_REVIEW_CONTEXT" --async --json)"; then printf '%s\n' "$submission" >&2; exit 1; fi
+if printf '%s\n' "$submission" | jq -e '(.findings | type) == "array" and .operation_id == null and .error == null' >/dev/null; then
+  # A recovered submission can return the review itself. Assess its coverage normally.
+  printf '%s\n' "$submission" || exit 1
+  exit 0
+fi
 if ! id="$(printf '%s\n' "$submission" | jq -er '.operation_id | select(type == "string" and length > 0)')"; then printf '%s\n' "$submission" >&2; exit 1; fi
-printf 'Accepted review operation: %s\n' "$id"
+printf 'Accepted review operation: %s\n' "$id" >&2
+interval=$(printf '%s\n' "$submission" | jq -r '.poll_interval | if type == "number" and . > 0 then ceil else 15 end') || exit 1
+sleep "$interval" || exit 1
 while :; do
   status=0; qodo review status "$id" --json > "$QODO_REVIEW_TMP/result.json" || status=$?
   case "$status" in
@@ -100,14 +107,15 @@ while :; do
          exit 1
        fi
        break ;;
-    2) delay=$(jq -r 'if (.retry_after | type) == "number" and .retry_after > 0 then .retry_after else 15 end' "$QODO_REVIEW_TMP/result.json") || exit 1
-       sleep "$delay" ;;
+    2) delay=$(jq -r --argjson interval "$interval" 'if (.retry_after | type) == "number" and .retry_after > 0 then ([.retry_after, $interval] | max | ceil) else $interval end' "$QODO_REVIEW_TMP/result.json") || exit 1
+       sleep "$delay" || exit 1 ;;
     *) cat "$QODO_REVIEW_TMP/result.json" >&2; exit "$status" ;;
   esac
 done
 ```
 
 Retain the result in existing task state before removing any host-owned run artifacts.
+For resumed polling, restore the ID and interval from the original submission receipt. Never choose a receipt by recency.
 If a required save fails, report the failure, keep the source envelope and operation ID,
 and do not report successful collection or delete the only retained result.
 Clean only the unique directory created for this invocation.
