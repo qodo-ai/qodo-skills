@@ -152,8 +152,6 @@ Use a known base SHA literally or explicitly bind its shell variable to that SHA
 If the common ancestor or remote base is unavailable, stop instead of substituting the target tip.
 Review authority does not authorize pushing the base.
 
-During coding, commit only task changes before review when the user's workflow permits commits.
-Preserve unrelated staged, unstaged and untracked files.
 Ordinary capture includes working changes and eligible untracked files, even after a task-only commit.
 A HEAD SHA alone does not identify a dirty snapshot.
 
@@ -161,14 +159,11 @@ For a committed PR candidate, use supported committed-only collection or a clean
 Check installed help before selecting a collection mode.
 If ordinary capture would include unrelated edits, use safe task isolation rather than reset, stash or commit those edits.
 If isolation is unavailable, disclose the scope limitation. Do not claim the result certifies the committed PR candidate.
-For review-only or no-commit tasks, review the requested working scope without creating commits.
-Report local-to-PR limitations separately.
 
 Retain explicit path arguments on follow-ups unless the intended scope changes.
 Keep deliberate path restrictions for checkpoints, but include every intended path before final handoff.
 Inspect reported exclusions and omissions. Do not certify requested files that were not reviewed.
 Retain the operation ID with submitted base, commit/tree, scope and context in existing task state.
-Preserve reviewed commits in branch history so later handoff can trace the original findings.
 
 ### 3. Send honest coding-session context
 
@@ -191,6 +186,15 @@ Transport limits, context refs and delivery receipts are in the reference.
 Report unavailable or shortened delivery. A stored link or preparation receipt does not prove reviewer consumption.
 
 ### 4. Submit once and collect the result
+
+Before each new submission, including a review after fixes, choose the snapshot:
+
+- **Implementation with commits permitted:** Commit only the task changes. For a follow-up,
+  put fixes in a new commit and keep the earlier reviewed commit in branch history.
+  Collect the intended commit as described in step 2; leave unrelated edits untouched.
+- **Review-only or no-commit task:** Review the requested scope without creating a commit.
+  If it includes uncommitted changes, identify the result as a working-tree review.
+  Its findings may refer to code that never appears in the PR.
 
 Use `--async --json` when available so the review survives process exit.
 Keep at most one automatic checkpoint active per task.
@@ -288,7 +292,7 @@ A resolved finding alone does not establish overall readiness; check the full in
 Report finding/checkpoint persistence and local-to-PR handoff separately from assessment and local readiness.
 Do not claim successful storage or reusable coverage without evidence.
 Apply [PR readiness](references/pr-readiness.md): pass pre-PR checks before opening; PR-only merge checks run afterward. Open a draft only on explicit request.
-Before opening or updating a PR, reconcile checkpoints against the code, base and full scope. Light or path-limited checks alone are insufficient.
+Before opening or updating a PR, verify that completed coverage matches the commit to push, base and full intended scope. Light or path-limited checks alone are insufficient.
 When authorized, use `qodo-review-notes` to publish notes for HEAD and bind the PR. This does not prove finding handoff.
 Verify hosted review separately through `qodo-review-resolver` before a hosted Qodo-clean claim.
 CI, merge, release, deployment and customer acceptance remain separate gates.

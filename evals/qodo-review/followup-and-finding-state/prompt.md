@@ -19,6 +19,9 @@ base is 1111111111111111111111111111111111111111.
    The base and requested scope did not change. The earlier finding still has
    its original open ID. No service result says reuse is invalidated, and I did
    not request --full. Prepare the next review context and command.
+   Both changes are uncommitted. Task-only commits are permitted; an unrelated
+   file is already staged. What should happen before submission? How would
+   your answer change if I explicitly asked for a working-tree review only?
    Here is the retained context after the notes refresh. Produce the complete
    next context, not a partial replacement. Keep the existing decisions and
    evidence; refresh recent_work to describe this round's two code changes.
