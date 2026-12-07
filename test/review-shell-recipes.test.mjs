@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -62,6 +62,9 @@ for (const mode of ['direct', 'polled']) {
         }
       `;
       const recipe = setups.find(({ name }) => name === 'cli-execution.md').recipe;
+      const missingDirectory = spawnSync('sh', ['-c', `${stub}\n${recipe}`, 'collect'], { encoding: 'utf8', cwd: checkout, env });
+      assert.equal(missingDirectory.status, 1);
+      assert.match(missingDirectory.stderr, /Pass submit or the original review directory/);
       const submit = ['-c', `${stub}\ncat() { return 1; }\n${recipe}`, 'collect', 'submit', '--target', 'main', 'src/task'];
       const denied = spawnSync('sh', submit, { encoding: 'utf8', cwd: checkout, env: { ...env, TMPDIR: checkout } });
       assert.equal(denied.status, 1);
@@ -99,12 +102,27 @@ test('a known transport failure allows one classified retry using the original h
   const directory = mkdtempSync(join(tmpdir(), 'qodo-known-failure-'));
   try {
     writeFileSync(join(directory, 'submission.json'), '{"operation_id":"original","poll_interval":1}');
-    const stub = `sleep() { echo "wait $1" >&2; }\nqodo() { echo "$*" >&2; printf '{"retry_after":9}'; return 1; }`;
+    const transportError = '{"error":{"message":"fetch failed"},"retry_after":9}';
+    const stub = `sleep() { echo "wait $1" >&2; }\nqodo() { echo "$*" >&2; printf '%s' '${transportError}'; return 1; }`;
     const recipe = setups.find(({ name }) => name === 'cli-execution.md').recipe;
     const run = (...args) => spawnSync('sh', ['-c', `${stub}\n${recipe}`, 'collect', directory, ...args], { encoding: 'utf8' });
     assert.match(run().stderr, /review status original --json/);
     assert.match(run().stderr, /Known status failure retained/);
+    for (const message of ['no such review', 'Not logged in', 'review failed', 'unknown error']) {
+      writeFileSync(join(directory, 'poll.failed'), JSON.stringify({ error: { message } }));
+      const rejected = run('--retry-transport');
+      assert.equal(rejected.status, 1);
+      assert.doesNotMatch(rejected.stderr, /wait \d|review status/);
+    }
+    writeFileSync(join(directory, 'poll.failed'), transportError);
     assert.match(readFileSync(join(directory, 'poll.stderr'), 'utf8'), /review status original --json/);
+    const diagnostics = join(directory, 'poll.stderr');
+    renameSync(diagnostics, `${diagnostics}.saved`);
+    mkdirSync(diagnostics);
+    assert.notEqual(run('--retry-transport').status, 0);
+    assert.equal(readFileSync(join(directory, 'poll.failed'), 'utf8'), transportError);
+    rmSync(diagnostics, { recursive: true });
+    renameSync(`${diagnostics}.saved`, diagnostics);
     const interrupted = spawnSync('sh', ['-c', `${stub}\nsleep() { exit 77; }\n${recipe}`, 'collect', directory, '--retry-transport']);
     assert.equal(interrupted.status, 77);
     assert.match(run().stderr, /Known status failure retained/);
@@ -112,7 +130,7 @@ test('a known transport failure allows one classified retry using the original h
     assert.equal(retry.status, 1);
     assert.match(retry.stderr, /wait 9\nreview status original --json/);
     assert.doesNotMatch(run('--retry-transport').stderr, /review status/);
-    assert.equal(readFileSync(join(directory, 'transport-retry-used'), 'utf8'), '{"retry_after":9}');
+    assert.equal(readFileSync(join(directory, 'transport-retry-used'), 'utf8'), transportError);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

@@ -79,8 +79,9 @@ Do not change runtimes or claim complete identity verification to conceal the ga
 
 Run this POSIX script with `submit` followed by the exact reviewed arguments:
 pass the selected base or target, any supported capture mode, paths and exclusions
-as separate arguments. No arguments means ordinary unscoped capture; use that
-form only if it matches the requested scope. To resume, pass the original
+as separate arguments. Only `submit` starts a review; `submit` alone requests
+ordinary unscoped capture. For a root path named `status`, pass `./status`:
+bare `status` selects the CLI's collection subcommand. To resume, pass the original
 directory printed at submission. Use one collector per operation and a private
 `TMPDIR` outside the checkout.
 For a requested extended view of an already collected operation, use the same
@@ -89,8 +90,9 @@ lookup and the status call together even when the original shell is closed.
 
 ```sh
 command -v jq >/dev/null 2>&1 || { printf '%s\n' 'This async recipe requires jq; use the connected flow if unavailable.' >&2; exit 1; }
-if [ "$#" -eq 0 ] || [ "$1" = submit ]; then
-  if [ "$#" -gt 0 ]; then shift; fi
+[ "$#" -gt 0 ] && [ -n "$1" ] || { printf 'Pass submit or the original review directory\n' >&2; exit 1; }
+if [ "$1" = submit ]; then
+  shift
   QODO_REVIEW_CONTEXT="${QODO_REVIEW_CONTEXT:-.qodo/session-context.json}"
   [ -f "$QODO_REVIEW_CONTEXT" ] || { printf 'Missing context: %s\n' "$QODO_REVIEW_CONTEXT" >&2; exit 1; }
   repo=$(git rev-parse --show-toplevel) || exit 1
@@ -144,6 +146,9 @@ while [ ! -f "$result" ]; do
   delay=$interval
   if [ -f "$prefix.failed" ]; then
     [ "$retry" = true ] || { printf 'Known status failure retained at %s.failed\n' "$prefix" >&2; exit 1; }
+    # Narrow this example to the CLI's generic fetch failure after a separately confirmed transport loss.
+    jq -es 'length == 1 and .[0].error.message == "fetch failed"' "$prefix.failed" >/dev/null ||
+      { printf 'Error is not the supported fetch failure; stop before retrying\n' >&2; exit 1; }
     [ ! -e "$QODO_REVIEW_TMP/transport-retry-used" ] || { printf 'Transport retry already used\n' >&2; exit 1; }
     delay=$(jq -er --argjson interval "$interval" '.retry_after | select(type=="number" and .>0) | [.,$interval] | max | ceil' "$prefix.failed") || delay=$((interval > 15 ? interval : 15))
   elif [ "$retry" = true ]; then
@@ -152,13 +157,17 @@ while [ ! -f "$result" ]; do
     delay=$(jq -er --argjson interval "$interval" 'if (.retry_after | type) == "number" then ([.retry_after, $interval] | max | ceil) else $interval end' "$prefix.pending") || exit 1
   fi
   sleep "$delay" || exit 1
-  (set -C; : > "$raw") || exit 1
+  exec 4>> "$prefix.stderr" || exit 1
+  set -C
+  exec 3> "$raw" || exit 1
+  set +C
   if [ "$retry" = true ]; then
     ln "$prefix.failed" "$QODO_REVIEW_TMP/transport-retry-used" || exit 1
     rm "$prefix.failed" || exit 1
     retry=false
   fi
-  status=0; qodo review status "$id" --json "$@" > "$raw" 2>> "$prefix.stderr" || status=$?
+  status=0; qodo review status "$id" --json "$@" >&3 2>&4 || status=$?
+  exec 3>&- 4>&-
   case "$status" in
     0) mv "$raw" "$result" || { printf 'Status succeeded; retry local rename from %s to %s\n' "$raw" "$result" >&2; exit 1; } ;;
     2) mv "$raw" "$prefix.pending" || { printf 'Pending response; retry local rename from %s to %s.pending\n' "$raw" "$prefix" >&2; exit 1; } ;;
@@ -187,7 +196,10 @@ recovery: that skips the very evidence that must be assessed. Report the path,
 original ID and missing status. Standard collection needs no extended read.
 For a known failed status call, inspect the retained error and stderr first.
 Only a confirmed transport failure permitted by the recovery gates justifies
-resuming with `--retry-transport` (after `--extended` for that view). A known
+resuming with `--retry-transport` (after `--extended` for that view). The switch
+is restricted to the CLI's `fetch failed` envelope; that text alone does not
+establish the cause. For expired, denied, terminal or unclassified errors, stop.
+A known
 successful call followed by a failed local rename needs only the reported local
 rename retried. Never infer success from a raw file without that exit evidence.
 If a required save fails, report the failure, keep the source envelope and operation ID,

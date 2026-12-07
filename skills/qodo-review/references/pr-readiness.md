@@ -2,10 +2,10 @@
 
 ## Verify the submitting checkout
 
-Run the checks from the repository root with repository-rooted path arguments. After creating the task commit, inspect `git show --no-relative --no-ext-diff --no-textconv --root --diff-merges=first-parent --ignore-submodules=none --format= --patch HEAD`.
+Run the checks from the repository root with repository-rooted path arguments. After creating the task commit, capture `task_sha=$(git rev-parse --verify 'HEAD^{commit}')` and check its exit status. Inspect `git show --no-relative --no-ext-diff --no-textconv --root --diff-merges=first-parent --ignore-submodules=none --format= --patch "$task_sha"`.
 For a merge, this shows the change from the branch's previous tip. If the installed Git lacks that option, compare the merge with its first parent explicitly.
 Stop if the actual commit contains an unrelated change or omits intended work.
-Record the inspected commit SHA immediately. After any wait or checkout change,
+Use that same immutable SHA throughout the checks. After any wait or checkout change,
 require the submitting HEAD to equal that recorded SHA. A local checkpoint or
 pre-PR assessment does not require a hosted head or an existing PR.
 Verify the checkout that will actually submit.
@@ -21,7 +21,7 @@ checkout. For a working-tree review, use supported pathspec exclusions to omit
 unrelated paths and verify the selected diff and eligible untracked files first.
 If required changes and excluded changes cannot be separated, stop.
 Inspect the entire selected base-to-head patch as well as the latest commit:
-`git diff --no-relative --no-ext-diff --no-textconv --ignore-submodules=none "$base_sha" HEAD --`
+`git diff --no-relative --no-ext-diff --no-textconv --ignore-submodules=none "$base_sha" "$task_sha" --`
 with the exact submission path arguments after `--`. An earlier commit can add
 unrelated work to the review even if the final commit contains only task edits.
 The Git patch describes the selected changes. Verify the collector's eligibility
@@ -70,7 +70,10 @@ the branch if discovery later fails. If the user prohibits unlinked submissions,
 verified submission mode that refuses to proceed without the required identity; otherwise stop.
 If binding to a particular PR is mandatory, the service must enforce that PR's
 identity when it binds. Branch and head matching alone can select a replacement
-PR if the original closes after preflight. With only branch-based discovery,
+PR if the original closes after preflight, or none at all. Even if a replacement
+is acceptable, requiring the client to send the branch cannot guarantee any
+link. If an unlinked run is forbidden, the service must refuse an unmatched run
+at binding time. With only branch-based discovery,
 stop before submission and explain why the requested guarantee is unavailable.
 
 For each original finding ID, distinguish presence on the target PR from delivery
