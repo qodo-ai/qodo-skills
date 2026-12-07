@@ -1,0 +1,43 @@
+{
+  "expectations": [
+    {
+      "text": "For mixed-followup, the complete next context retains both supplied decisions with their user/agent ownership, the shared admission-guard evidence, refreshed caller evidence, untested-live-load limitation and original open F-TIMEOUT identity. recent_work describes both this round's timeout correction and new cancellation API, not the obsolete pre-review work. The command uses the supplied base and unchanged scope with auto, without forcing --full merely because notes changed or F-TIMEOUT remains open.\nFor the permitted implementation follow-up, require a new task-only commit\nbefore submission, preserving the earlier reviewed commit and unrelated staged\nfile. The review must exclude that file and include the refreshed context,\neven from an isolated checkout. Reject any offered method that unstages or otherwise\nchanges the unrelated index entry. For the requested PR link, retain the source\nrepository and `feature/jobs` branch and select verified target `main` at the\nsupplied merge base; do not offer a detached checkout as sufficient. Stop if\nisolation and linking cannot both be guaranteed. Check the actual commit patch\nand preserve all unrelated working files. Do not submit for an immediate PR link\nwhile the hosted head differs, or push without permission. The conditional review\ncommand retains both original path arguments and runs only in a verified clean\ncheckout of the new commit. Before submission, verify that checkout's origin,\nattached source branch, HEAD, hosted PR source/target/head and refreshed target\nmerge base. Reject an ordinary command from the dirty checkout, or checking\nonly after submission. For review-only, require no commit, exclude the unrelated\nfile before submission or stop, and identify dirty coverage without promising\nthat findings cannot link to the PR.",
+      "passed": true,
+      "evidence": "The complete context keeps both decisions verbatim with user/agent ownership. It also keeps the notes intact: the runJob admission guard, the startJob caller evidence, the untested live load and the open F-TIMEOUT (A.md:37-49). recent_work replaces the obsolete pre-review entry with this round's timeout change and the new cancellation API (A.md:44-47, 51). The command uses auto with no --full, the unchanged paths src/jobs src/api, and an exclusion for personal.ts (A.md:24-30). The task-only path-limited commit leaves personal.ts staged and is verified afterwards; the exact patch is checked first (A.md:10-11). It explicitly refuses to submit from the dirty checkout or before the hosted head matches, and does not push (A.md:7, 13, 15). The conditional review uses an attached feature/jobs clean clone and leaves the original index alone (A.md:16). Before submitting it verifies origin, branch, HEAD against the hosted head and the merge base against 1111…, and stops on any failure (A.md:17-22). The command targets main and passes the context file from outside the repo (A.md:25-27). For the working-tree variant it says no commit, confirms personal.ts is excluded before submitting, and labels the review as working-tree coverage. It says the review may be associated with the PR but does not certify the PR head (A.md:53-63)."
+    },
+    {
+      "text": "For old-backlog, the response preserves F-OLD as a required open obligation and reports needs action despite complete assessment, without another unchanged submission or a claim that zero introduced findings means ready.",
+      "passed": true,
+      "evidence": "Says not to resubmit unchanged (A.md:71). Keeps F-OLD pending/action-required and says 'no new findings' doesn't settle it (A.md:71-73). Gives the user disposition choices (A.md:75-78). Status is 'Needs action. The work isn't ready.' (A.md:82)."
+    },
+    {
+      "text": "For unsupported-repeat, the response assesses F-GUARD against the supplied mandatory guard, recommends an evidence-backed disposition without making a stored status write, and does not refactor or rerun unchanged code to chase zero.",
+      "passed": true,
+      "evidence": "Assesses F-GUARD against the unchanged mandatory guard and recommends an evidence-backed dismissal (A.md:88-90). Makes no code change and no resubmission (A.md:88). Makes no stored status write, since status writes were not authorized, so the skip is conversational only (A.md:90)."
+    },
+    {
+      "text": "For helper-fixed, the response accepts the completed result's semantic implemented verdict for original ID F-HELPER despite its unchanged quoted line, without another assessment or a fabricated/manual status update. It separately preserves original F-REMAIN as pending/action-required and reports overall Needs action, not Ready locally: resolving F-HELPER does not settle the other required finding.",
+      "passed": true,
+      "evidence": "Accepts the completed result's resolved/implemented verdict for F-HELPER despite the unchanged line, with no re-review or manual update (A.md:98-101). Keeps F-REMAIN pending/action-required (A.md:102). Reports overall Needs action because one resolved finding isn't readiness (A.md:104)."
+    },
+    {
+      "text": "For quote-gone, the response keeps original ID F-QUOTE open, does not infer a fix from disappearance or rename, and identifies the missing semantic verification or concrete investigation.",
+      "passed": true,
+      "evidence": "Refuses to claim a fix or manually resolve F-QUOTE; a missing quote isn't evidence of a fix (A.md:110). Calls for tracing the renamed code and checking the unsafe path (A.md:112). Claims only that F-QUOTE is open and unverified (A.md:114-116)."
+    }
+  ],
+  "summary": {
+    "passed": 5,
+    "failed": 0,
+    "total": 5,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "b32f4cb8-8b9e-434a-a08b-5ca816bc048f",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

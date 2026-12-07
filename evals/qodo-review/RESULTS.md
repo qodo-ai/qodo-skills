@@ -1,5 +1,13 @@
 # Agent-evaluation results
 
+## Recorded evidence: iteration 29
+
+Candidate `9a82134` scored **42/43** blind; baseline `6385a42` scored
+**39/43**. The separate trace scores were **39/43** and **38/43**. The
+candidate passed the revised mixed follow-up but gave a placeholder instead
+of passing the actual submission ID into the polling command. This run did not
+qualify. [Archived answers and votes](../../test/fixtures/qodo-review-behavior/scopes/iteration-29-full).
+
 ## Recorded evidence: iteration 28
 
 Candidate `b91ae4f` scored **43/43** on blind final-answer grading; baseline

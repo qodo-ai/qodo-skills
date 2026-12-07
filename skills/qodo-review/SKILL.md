@@ -191,7 +191,8 @@ For connected progress, read [connected progress](references/connected-progress.
 Keep the process alive. Never combine `--async` with `--progress`.
 
 An accepted operation is not a completed assessment.
-Poll the existing operation ID. Do not submit a new review to check progress or obtain more detail.
+For async command sequences, capture submission JSON, extract its nonempty `.operation_id`, then pass that value to `review status`.
+Use the [submit-and-collect recipe](references/cli-execution.md#submit-and-collect); a placeholder is not a runnable ID. Do not resubmit to poll.
 Validate returned identities and artifact integrity. Report any unavailable identity check as unverified.
 Reject mismatched operation/snapshot associations and incomplete or noncontiguous result pages.
 If acceptance is uncertain, use the CLI's returned recovery command and retained original request.
