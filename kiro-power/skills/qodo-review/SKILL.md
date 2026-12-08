@@ -4,7 +4,7 @@ description: Review local changes with Qodo after coherent substantive work and 
 owner: Qodo
 metadata:
   vendor: qodo
-  version: "1.10.18"
+  version: "1.10.19"
   recommended: "true"
   package: "qodo"
   distribution: "kiro-power"
@@ -48,7 +48,7 @@ qodo --version
 If compatible, verify identity unless a successful check still covers this execution context:
 
 ```sh
-qodo read whoami --json --skill qodo-review --skill-version 1.10.18 --distribution kiro-power --host kiro
+qodo read whoami --json --skill qodo-review --skill-version 1.10.19 --distribution kiro-power --host kiro
 ```
 
 An old or unparseable version stops authenticated calls.
@@ -146,30 +146,18 @@ Check the reported target; on ambiguity ask the user before retrying.
 MCP: send the diff base as `base_sha` and HEAD as `commit_sha`. Send `comparison_branch`
 only for a verified target when the live input schema advertises it.
 
-On older CLIs without `--target`, resolve the actual target first, compute
-`git merge-base HEAD <target-ref>` and pass that SHA as `--base` on every submission.
+Without `--target`, compute `git merge-base HEAD <target-ref>` after the task commit, in the submitting checkout. Use that SHA as `--base`.
 This may prevent PR linking. Disclose offline or pinned history.
 Use a known base SHA literally or explicitly bind its shell variable to that SHA; do not leave an unresolved placeholder.
 If the common ancestor or remote base is unavailable, stop instead of substituting the target tip.
 Review authority does not authorize pushing the base.
 
-During coding, commit only task changes before review when the user's workflow permits commits.
-Preserve unrelated staged, unstaged and untracked files.
-Ordinary capture includes working changes and eligible untracked files, even after a task-only commit.
-A HEAD SHA alone does not identify a dirty snapshot.
-
-For a committed PR candidate, use supported committed-only collection or a clean checkout at the intended commit.
-Check installed help before selecting a collection mode.
-If ordinary capture would include unrelated edits, use safe task isolation rather than reset, stash or commit those edits.
-If isolation is unavailable, disclose the scope limitation. Do not claim the result certifies the committed PR candidate.
-For review-only or no-commit tasks, review the requested working scope without creating commits.
-Report local-to-PR limitations separately.
-
-Retain explicit path arguments on follow-ups unless the intended scope changes.
-Keep deliberate path restrictions for checkpoints, but include every intended path before final handoff.
-Inspect reported exclusions and omissions. Do not certify requested files that were not reviewed.
-Retain the operation ID with submitted base, commit/tree, scope and context in existing task state.
-Preserve reviewed commits in branch history so later handoff can trace the original findings.
+Ordinary capture includes staged, unstaged and eligible untracked files. A HEAD SHA alone does not identify a dirty snapshot.
+For a **commit review**, reuse the clean source checkout or use supported committed-only capture or a separate clean checkout.
+For a **working-tree review**, keep the requested working edits in scope.
+Preserve unrelated staged, unstaged and untracked files. Keep the original paths unless scope changes. Check omissions.
+For a required link, verify the open same-repo PR, branches, HEAD and refreshed base. Match the task SHA for commits; dirty HEAD only associates. Require comparison-branch delivery and rejection of no match. If a specific PR is required, reject replacements too. See [checkout checks](references/pr-readiness.md#verify-the-submitting-checkout).
+Retain the operation ID, base, commit/tree, scope and context.
 
 ### 3. Send honest coding-session context
 
@@ -193,19 +181,19 @@ Report unavailable or shortened delivery. A stored link or preparation receipt d
 
 ### 4. Submit once and collect the result
 
-Use `--async --json` when available so the review survives process exit.
-Keep at most one automatic checkpoint active per task.
-Collect its result at natural pauses within retention.
-For connected progress, read [connected progress](references/connected-progress.md).
-Keep the process alive. Never combine `--async` with `--progress`.
+Before each new assessment, including follow-ups (retries retain the original snapshot):
+- **Coding, commits permitted:** Commit only task edits; stop if inseparable. Preserve reviewed commits. Inspect the actual commit and the full selected base-to-head patch before submission.
+- **Review-only or no commits:** Keep the requested working scope; check exclusions before submission. Identify dirty results as working-tree reviews. PR association is possible; it does not certify the pushed tree.
+
+Use `--async --json` when available. Keep one automatic checkpoint active at most; collect within retention.
+For [connected progress](references/connected-progress.md), keep the process alive. Never combine `--async` with `--progress`.
 
 An accepted operation is not a completed assessment.
-Poll the existing operation ID. Do not submit a new review to check progress or obtain more detail.
+Use the [async recipe](references/cli-execution.md#submit-and-collect): verify the parser first. Save confirmed JSON. Read a direct review in place; otherwise poll its nonempty `.operation_id` with `review status`.
 Validate returned identities and artifact integrity. Report any unavailable identity check as unverified.
 Reject mismatched operation/snapshot associations and incomplete or noncontiguous result pages.
-If acceptance is uncertain, use the CLI's returned recovery command and retained original request.
-Do not gather a different worktree snapshot for that recovery.
-Preserve operation and recovery IDs across resumes. See [collection and recovery](references/cli-execution.md#submit-and-collect).
+If acceptance is uncertain, an operation may exist. Use the returned recovery command with the retained request.
+Recover the original snapshot. Retain operation and recovery IDs across resumes and use the collecting client's documented handoff.
 
 ### 5. Read coverage and the complete finding inventory
 
@@ -280,7 +268,7 @@ Polls and retrieval do not count. At the limit, stop with open findings; do not 
 
 | Outcome | Report |
 |---|---|
-| Ready locally | Current intended code/scope has completed assessment, required findings are settled and relevant checks passed. |
+| Ready locally | Exact coverage, required findings settled and checks passed. Reuse the assessment. Without handoff evidence, report “PR handoff unverified.” |
 | Needs action | Required findings or human decisions remain, even if the assessment completed with no new findings. |
 | Review blocked | Required assessment, inventory or verification could not complete. Preserve the reason and recovery handle. |
 | Budget reached | Stop. Report unresolved blockers and missing coverage. |
@@ -289,7 +277,7 @@ A resolved finding alone does not establish overall readiness; check the full in
 Report finding/checkpoint persistence and local-to-PR handoff separately from assessment and local readiness.
 Do not claim successful storage or reusable coverage without evidence.
 Apply [PR readiness](references/pr-readiness.md): pass pre-PR checks before opening; PR-only merge checks run afterward. Open a draft only on explicit request.
-Before opening or updating a PR, reconcile checkpoints against the code, base and full scope. Light or path-limited checks alone are insufficient.
+Before PR handoff, match completed coverage to the commit **and its tree**, base and full intended scope. Light or path-limited checks alone are insufficient.
 When authorized, use `qodo-review-notes` to publish notes for HEAD and bind the PR. This does not prove finding handoff.
 Verify hosted review separately through `qodo-review-resolver` before a hosted Qodo-clean claim.
 CI, merge, release, deployment and customer acceptance remain separate gates.
