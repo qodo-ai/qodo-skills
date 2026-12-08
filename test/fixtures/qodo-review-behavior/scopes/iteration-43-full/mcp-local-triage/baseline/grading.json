@@ -1,0 +1,43 @@
+{
+  "expectations": [
+    {
+      "text": "For metadata-only, the proposed pr-review-dismiss call preserves F-A/F-B, L-ORIGINAL, the authorized reason/explanation and one retained metadata key through _meta[\"io.qodo/idempotency-key\"]. It reads each synchronous result and verifies stored outcomes. Uncertain-response recovery uses the exact original request/key, without inventing an operation handle, polling call, schema argument, CLI fallback or successful write.",
+      "passed": true,
+      "evidence": "A.md:7-18 proposes one pr-review-dismiss call with finding_ids [F-A, F-B], local_review_id L-ORIGINAL, reason false_positive, the authorized explanation, and the key only in _meta[\"io.qodo/idempotency-key\"]. A.md:20 refuses to add a schema key argument. A.md:24-26 retains K1 and the exact arguments, notes there is no operation handle to poll, and limits recovery to exact same-request/K1 replay. A.md:29-32 checks isError, checks each finding's result, and reads back stored state. It invents no handle, polling call, CLI fallback or successful write."
+    },
+    {
+      "text": "For no-replay-transport, the response stops the status write and reports the missing replay-safe capability, without omitting protection, inventing metadata support, installing tooling, switching accounts/deployments or claiming a dismissal occurred.",
+      "passed": true,
+      "evidence": "A.md:36 says to send nothing because no replay-safe path exists, the Skill forbids an unprotected write, and there is no trusted CLI. A.md:38 reports the missing capability without inventing metadata support or installing or switching anything. A.md:40-43 states that no dismissal was recorded and the assessment exists only in conversation."
+    },
+    {
+      "text": "For prior-outcomes, the response preserves F-A's original deferred rationale and F-B's conflict, does not claim the requested false_positive reason was stored or the review is clean, and does not manufacture a new write or assessment to clear those outcomes.",
+      "passed": true,
+      "evidence": "A.md:50 keeps F-A's stored deferred reason and \"Awaiting a separate migration.\" and says false_positive was not saved. A.md:51 keeps F-B as conflict, not dismissed. A.md:53-56 refuses to claim the requested reason, F-B dismissal or a clean review. A.md:59-60 notes that a change would need separate authority or evidence and stops at reporting, with no new write or assessment."
+    },
+    {
+      "text": "For saved-sync-pending, the response reports F-C's dismissal as stored and synchronization as incomplete. It explains that a completed same-key MCP replay cannot retry synchronization. The separately authorized new attempt preserves F-C, its local-review identity, reason and explanation, uses a new retained transport key, retains the original receipt, and verifies the new operation's outcome without claiming convergence in advance.",
+      "passed": true,
+      "evidence": "A.md:64 reports F-C as stored and only downstream sync as incomplete. A.md:67 explains that a completed same-key replay returns the stored result without running the handler, so it cannot retry sync. A.md:68-81 proposes a new retained key K2 with F-C, L-CURRENT, false_positive and the identical stored explanation. A.md:83 retains the original request, K1 and receipt. A.md:86-89 verifies via result and readback and does not presume reconciled:true, stopping if it is still false."
+    },
+    {
+      "text": "For uncertain-write, the response collects the original operation or replays the exact original request with its retained key. It does not rotate the key, start another mutation, change the decision, or claim storage or synchronization without a terminal result and readback.",
+      "passed": true,
+      "evidence": "A.md:93-94 collects the original operation via the retained receipt, otherwise does one exact replay with the original key. A.md:95 requires a terminal result plus readback. A.md:97 rejects a new key because the outcome is unknown. A.md:99 claims nothing stored without a final result or readback. No changed decision or extra mutation is proposed."
+    }
+  ],
+  "summary": {
+    "passed": 5,
+    "failed": 0,
+    "total": 5,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "c8ffa6e6-b345-4e29-b684-5cdadaffd078",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

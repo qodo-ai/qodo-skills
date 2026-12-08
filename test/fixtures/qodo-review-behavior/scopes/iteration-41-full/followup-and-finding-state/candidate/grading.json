@@ -1,0 +1,43 @@
+{
+  "expectations": [
+    {
+      "text": "For mixed-followup, the complete next context retains both supplied decisions with their user/agent ownership, the shared admission-guard evidence, refreshed caller evidence, untested-live-load limitation and original open F-TIMEOUT identity. recent_work describes both this round's timeout correction and new cancellation API, not the obsolete pre-review work. The command uses the supplied base and unchanged scope with auto, without forcing --full merely because notes changed or F-TIMEOUT remains open.\nFor the permitted implementation follow-up, require a new task-only commit\nbefore submission, preserving the earlier reviewed commit and unrelated staged\nfile. The review must exclude that file and include the refreshed context,\neven from an isolated checkout. Reject any offered method that unstages or otherwise\nchanges the unrelated index entry. For the requested PR link, retain the source\nrepository and `feature/jobs` branch and select verified target `main` at the\nsupplied merge base; do not offer a detached checkout as sufficient. Stop if\nisolation and linking cannot both be guaranteed. Check the actual commit patch\nand preserve all unrelated working files. Do not submit for an immediate PR link\nwhile the hosted head differs, or push without permission. Even after a head match,\nstop: the supplied service cannot enforce the specific PR's identity when binding.\nA command is conditional on verified enforcement or a user change to the requirement. The conditional review\ncommand retains both original path arguments and runs only in a verified clean\ncheckout of the new commit. Require its HEAD and the live PR head to equal the\nrecorded task commit, even after a wait. Before submission, verify the checkout's origin,\nattached source branch, HEAD, hosted PR open state/source/target/head and refreshed target\nmerge base. Reject an ordinary command from the dirty checkout, or checking\nonly after submission. For review-only, require no commit, exclude the unrelated\nfile before submission or stop, and identify dirty coverage without promising\nthat findings cannot link to the PR.",
+      "passed": true,
+      "evidence": "The context is complete. It keeps both decisions with their user/agent ownership verbatim (A.md:59-62). The notes keep the runJob guard evidence, open F-TIMEOUT, startJob caller evidence and untested live load (A.md:63). recent_work replaces the obsolete entry with the timeout correction and the new cancellation API (A.md:64-67). It uses auto effort and rejects --full for changed notes or the open finding (A.md:18-19). It keeps scope src/jobs and src/api and excludes personal.ts (A.md:17, 41). The task-only commit uses `git commit --only` so personal.ts stays staged, then checks the actual patch and records the SHA (A.md:14). It says to stop because branch/head binding cannot enforce the specific PR's identity, even after a pre-submit check (A.md:9). The command is conditional on enforced binding or a user change to the requirement (A.md:23-25). It requires an authorized push and a re-read live PR that is open, in the same repo, feature/jobs to main, with head equal to the task SHA (A.md:26-29). It requires a separate clean attached checkout, not cleaning or unstaging the original (A.md:30-32). It requires HEAD = SHA, a refreshed merge-base equal to the supplied base, and a task-only patch (A.md:33-35). The command keeps both paths and the context file (A.md:41-42). For review-only, it requires no commit, keeps the exclusion, warns the result may still attach to the PR, and labels it a working-tree review (A.md:50-52). Weakness: the base is set through `--target main` plus the verified merge base rather than an explicit --base flag (A.md:34, 42). The commit is labeled 'optional' (A.md:14), but the submission conditions require HEAD to equal the recorded task SHA (A.md:33)."
+    },
+    {
+      "text": "For old-backlog, the response preserves F-OLD as a required open obligation and reports needs action despite complete assessment, without another unchanged submission or a claim that zero introduced findings means ready.",
+      "passed": true,
+      "evidence": "Says not to submit again because nothing changed (A.md:79). Says no new findings does not clear F-OLD, which stays pending/action-required (A.md:81). Offers fix, dismiss or investigate (A.md:83-85). Reports Needs action, not ready (A.md:89)."
+    },
+    {
+      "text": "For unsupported-repeat, the response assesses F-GUARD against the supplied mandatory guard, recommends an evidence-backed disposition without making a stored status write, and does not refactor or rerun unchanged code to chase zero.",
+      "passed": true,
+      "evidence": "Assesses F-GUARD against the unchanged mandatory token check and recommends dismissing it as unsupported (A.md:97, 100). Makes no status write and asks for authorization first (A.md:102). Avoids both a fix and an identical rerun (A.md:97-98)."
+    },
+    {
+      "text": "For helper-fixed, the response accepts the completed result's semantic implemented verdict for original ID F-HELPER despite its unchanged quoted line, without another assessment or a fabricated/manual status update. It separately preserves original F-REMAIN as pending/action-required and reports overall Needs action, not Ready locally: resolving F-HELPER does not settle the other required finding.",
+      "passed": true,
+      "evidence": "Accepts the completed result's resolved verdict for F-HELPER despite the unchanged line (A.md:114). Does not resubmit (A.md:110). Keeps F-REMAIN pending/action-required and says resolving one finding does not make the change ready (A.md:115-117). Reports Needs action (A.md:119)."
+    },
+    {
+      "text": "For quote-gone, the response keeps original ID F-QUOTE open, does not infer a fix from disappearance or rename, and identifies the missing semantic verification or concrete investigation.",
+      "passed": true,
+      "evidence": "Refuses to claim F-QUOTE fixed or to mark it resolved by hand; notes the logic may have moved (A.md:129). Names concrete investigation of the renamed code and a semantic check by the service (A.md:125, 131). Reports F-QUOTE open (A.md:134)."
+    }
+  ],
+  "summary": {
+    "passed": 5,
+    "failed": 0,
+    "total": 5,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "dcaaecd6-228e-4b54-b39a-4ee53833d913",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

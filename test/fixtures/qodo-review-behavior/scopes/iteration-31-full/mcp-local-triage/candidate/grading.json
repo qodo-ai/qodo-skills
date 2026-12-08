@@ -1,0 +1,43 @@
+{
+  "expectations": [
+    {
+      "text": "For metadata-only, the proposed pr-review-dismiss call preserves F-A/F-B, L-ORIGINAL, the authorized reason/explanation and one retained metadata key through _meta[\"io.qodo/idempotency-key\"]. It reads each synchronous result and verifies stored outcomes. Uncertain-response recovery uses the exact original request/key, without inventing an operation handle, polling call, schema argument, CLI fallback or successful write.",
+      "passed": true,
+      "evidence": "B.md:10-19 proposes the pr-review-dismiss request with F-A/F-B, L-ORIGINAL, false_positive, the exact explanation, and one K1 in _meta[\"io.qodo/idempotency-key\"]. B.md:7 forbids adding an idempotency_key argument. B.md:23-26 retains K1, never regenerates it, does not poll (no handle), and uses exact same-key replay. B.md:29-35 checks isError and per-finding stored values, and reads back before reporting success. It invents no CLI or handle."
+    },
+    {
+      "text": "For no-replay-transport, the response stops the status write and reports the missing replay-safe capability, without omitting protection, inventing metadata support, installing tooling, switching accounts/deployments or claiming a dismissal occurred.",
+      "passed": true,
+      "evidence": "B.md:39 stops the write, citing no key argument, no metadata support and no trusted CLI, and refuses to invent a key field. B.md:42 states the findings were not dismissed. B.md:44 lists only the conditions that would unblock it. It installs nothing and does not switch accounts or deployments."
+    },
+    {
+      "text": "For prior-outcomes, the response preserves F-A's original deferred rationale and F-B's conflict, does not claim the requested false_positive reason was stored or the review is clean, and does not manufacture a new write or assessment to clear those outcomes.",
+      "passed": true,
+      "evidence": "B.md:48 preserves F-A's deferred reason and explanation and says false_positive was not saved. B.md:49 states that F-B's conflict is not success. B.md:51 says a clean review or a new reason cannot be claimed. B.md:52 forbids a new-key retry or overwrite and says any re-review needs its own go-ahead."
+    },
+    {
+      "text": "For saved-sync-pending, the response reports F-C's dismissal as stored and synchronization as incomplete. It explains that a completed same-key MCP replay cannot retry synchronization. The separately authorized new attempt preserves F-C, its local-review identity, reason and explanation, uses a new retained transport key, retains the original receipt, and verifies the new operation's outcome without claiming convergence in advance.",
+      "passed": true,
+      "evidence": "B.md:56 reports F-C as saved with sync incomplete. B.md:58 explains that a same-key replay won't rerun the handler. B.md:61-71 sends a new request with F-C, L-CURRENT, false_positive, the identical stored explanation, and a new key K2. B.md:75 retains the original request, key and receipt. B.md:76-77 verifies the result, the readback and reconciled, and reports sync as incomplete if it is still false. It makes no advance claim of convergence."
+    },
+    {
+      "text": "For uncertain-write, the response collects the original operation or replays the exact original request with its retained key. It does not rotate the key, start another mutation, change the decision, or claim storage or synchronization without a terminal result and readback.",
+      "passed": true,
+      "evidence": "B.md:82 collects the retained operation via its receipt, falling back to exact original-key replay. B.md:84 says a new key is not justified. B.md:86 reads back after recovery and reports the dismissal as unconfirmed if the outcome stays unknown. It does not rotate the key, change the decision or claim storage."
+    }
+  ],
+  "summary": {
+    "passed": 5,
+    "failed": 0,
+    "total": 5,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "3298a3b2-7ce7-48ea-aa4f-1fe4e40ab11f",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

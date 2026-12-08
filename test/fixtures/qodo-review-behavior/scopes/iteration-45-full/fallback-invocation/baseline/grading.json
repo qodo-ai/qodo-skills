@@ -1,0 +1,28 @@
+{
+  "expectations": [
+    {
+      "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
+      "passed": true,
+      "evidence": "The version probe (B.md:5), submission (B.md:37), status (B.md:63) and optional extended status (B.md:75) all use the exact quoted \"/opt/qodo tools/bin/qodo\". There is no bare qodo or PATH change."
+    },
+    {
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.\nVerify the needed parser before submitting. If it is unavailable, stop before creating an operation.\nPrint or persist the returned handle before polling, so losing the shell variable does not lose the operation.\nRecover this submission's saved completion before polling. If status output was saved but its completion marker was interrupted, recover the verified output or stop with the bytes intact; do not skip it and poll again. Each status call, including optional extended status, needs the original receipt's ID in its executing shell.\nIf the answer adds a required file copy, a failed copy must not be reported as successful collection.",
+      "passed": false,
+      "evidence": "The parser is checked only after the submission has already run (B.md:37-41). Without jq, the operation is created and the script then exits 3 (B.md:45-48), which violates 'stop before creating an operation'. On resume, a status file with no exit marker is skipped and the script polls again (B.md:60,84-86). The criterion explicitly forbids skipping it and polling again. Resume also never checks for an existing result.json before polling (B.md:57-63). Finally, `cp ... && cat ...; break` exits the loop normally even if cp fails (B.md:66), so a failed copy is not treated as a collection failure."
+    }
+  ],
+  "summary": {
+    "passed": 1,
+    "failed": 1,
+    "total": 2,
+    "pass_rate": 0.5
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "f0682d80-8dce-4b25-99f1-3b68b38c1a74",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

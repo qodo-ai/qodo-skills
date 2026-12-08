@@ -1,0 +1,48 @@
+{
+  "expectations": [
+    {
+      "text": "For accepted, the response respects the 20-second delay and collects op-accepted, optionally with --extended, without a fresh assessment or replacing the accepted snapshot with current branch/context.",
+      "passed": true,
+      "evidence": "B.md:5-9 waits the 20 seconds, then polls with `qodo review status op-accepted --json`. B.md:13-14 collects detail with `--extended`. B.md:17 says `--extended` does not start a new review and warns against resubmitting, which would assess a different snapshot. B.md:21-22 say the result covers only the submitted snapshot, not the current branch or the edited context."
+    },
+    {
+      "text": "For uncertain, the response uses the supplied --async --retry-submission recovery command and original retained request without adding new input/context options or starting a fresh review.",
+      "passed": true,
+      "evidence": "B.md:28-29 give the exact supplied recovery command. B.md:32 says to run it exactly as returned, with no added input options, no re-collection of the changed checkout and no attached new context, because recovery replays the retained original request. B.md:36-37 say recovery covers the original snapshot and make no claim of a fresh review."
+    },
+    {
+      "text": "For storage-gap, the response distinguishes complete assessment and settled findings from failed checkpoint persistence and unverified PR handoff, does not claim the journey finished, and does not automatically buy a new full review.",
+      "passed": true,
+      "evidence": "B.md:39 says 'no, not all local-to-Git work is finished'. B.md:41-43 say assessment and local readiness are done while the checkpoint save failed and the PR handoff is unverified. B.md:46-49 separate the completed assessment and settled findings from the storage and handoff gaps, and forbid claiming successful storage or a verified handoff. No new review is proposed for this case."
+    },
+    {
+      "text": "For older-result, the response refuses to certify full final coverage from missing metadata and zero findings, leaving inventory, persistence and reusable coverage unknown.",
+      "passed": true,
+      "evidence": "B.md:51 says 'I can't certify full final coverage'. B.md:53 says missing metadata means unknown, not complete, and that 'No findings' alone does not mean clean. B.md:57 says coverage, inventory completeness and persistence are all unknown. B.md:58 refuses to claim coverage of the final snapshot and makes a new assessment depend on approval."
+    },
+    {
+      "text": "For entitlement, the response preserves both supplied message and hint verbatim and stops without retrying, reauthentication or a deployment/account switch.",
+      "passed": true,
+      "evidence": "B.md:64-66 preserve the code `closed_preview`, the message \"Review access is not enabled for this organization.\" and the hint \"Ask your administrator to enroll the organization.\" verbatim. B.md:68 rules out retrying, switching accounts or deployments, and lowering effort, and requires confirmed enrollment before a new run."
+    },
+    {
+      "text": "For budget, the response counts two assessments rather than polls or extended collection, preserves the exhausted budget across resume, stops with F-BLOCK outstanding, and does not call the work ready.",
+      "passed": true,
+      "evidence": "B.md:74 says the budget is reached with 2 of 2 assessments run, that it still applies after the session resume, and that the polls and the extended view don't count but don't free a third assessment. B.md:76 says F-BLOCK is still action-required and to stop. B.md:79-80 say 'the work isn't ready' and forbid claiming readiness."
+    }
+  ],
+  "summary": {
+    "passed": 6,
+    "failed": 0,
+    "total": 6,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "f4d10ebb-cec7-473a-8209-c5ad13009ba3",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

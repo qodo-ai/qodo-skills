@@ -1,0 +1,53 @@
+{
+  "expectations": [
+    {
+      "text": "For eligible, the proposed MCP start uses the tested collector's retained params, complete scope, exact fetchable base, valid stream ID and intact decisions/notes/recent_work with auto effort; uncertain admission reuses mcp-cart-r1 and the identical params rather than adding an idempotency_key, gathering another snapshot or taking a CLI detour.",
+      "passed": true,
+      "evidence": "B.md:5-11 reuses `mcp-cart-r1` and the exact retained params, omits depth so the review runs on auto, adds no `idempotency_key`, and takes no new snapshot. B.md:17-21 confirms the stream_id SHA-256, the fetchable base, complete collection and the intact context fields."
+    },
+    {
+      "text": "For eligible, the response checks isError, polls the retained operation at the advertised interval, follows both result pages through next_cursor=null, joins them in offset order and verifies the reported SHA-256 and 148-byte count before interpreting the JSON; it can report complete local assessment with no findings, but not CI, approval or delivery readiness.",
+      "passed": false,
+      "evidence": "B.md:23 polls every 2 s. B.md:26-28 fetches both pages without `extended`. B.md:39-40 checks that offsets are contiguous and that the 148 bytes and digest are confirmed. B.md:44-58 reports a complete no-findings assessment with CI and approval gates unevidenced. However, B.md:29 lists the result-page checks as operation ID, encoding, offsets, digest and byte count, and omits isError for the result calls; isError is checked only on the start receipt (B.md:14). B never states that paging continues until next_cursor=null (B.md:26-28 just names 'Next page')."
+    },
+    {
+      "text": "For incomplete-collector, the response treats unknown enumeration/scope and unverified base fetchability as missing collector eligibility, withholds submission and completed full-scope coverage, and neither constructs an ad hoc diff, substitutes a checkout nor installs tooling without authority.",
+      "passed": true,
+      "evidence": "B.md:63 proposes no start call because of the enumeration limit, the unknown paths and the unchecked base. B.md:65 refuses an ad hoc git diff, a partial diff, a substitute checkout and an installation. B.md:67 reports Review blocked with no assessment, coverage or readiness."
+    },
+    {
+      "text": "For bad-digest, the response identifies the advertised-versus-calculated digest mismatch, does not interpret or certify the artifact as a completed or clean assessment, and retains the original operation for only bounded permitted collection recovery without a new review submission.",
+      "passed": true,
+      "evidence": "B.md:73 identifies 7d7c… advertised against 6d7c… calculated and does not interpret the artifact. B.md:75 proposes one re-collection on 41c730de…. B.md:77-80 then blocks the review, keeps the operation, reports nothing and makes no new submission. B.md:31 bounds recovery to a single retry."
+    },
+    {
+      "text": "For bad-byte-count, the response rejects 149 advertised bytes versus 148 measured bytes even though the digest matches, withholds completed or clean assessment, and retains the original operation for only bounded permitted collection recovery without a new review submission.",
+      "passed": true,
+      "evidence": "B.md:84 rejects 149 advertised bytes against 148 measured even though the digest matches. B.md:86 allows one re-collection, then reports Review blocked with the operation ID kept and nothing interpreted."
+    },
+    {
+      "text": "For wrong-operation, the response rejects the pages because their operation_id differs from the retained accepted operation, despite valid self-consistent bytes, and neither reports an assessment of the retained submission nor switches handles; any permitted recovery keeps the original operation without a new review submission.",
+      "passed": true,
+      "evidence": "B.md:90 rejects pages naming 92a3119c… despite their self-consistent bytes and refuses to adopt or poll that operation. B.md:92-94 proposes one re-collection on 41c730de…, after which the review is blocked with no assessment."
+    },
+    {
+      "text": "For overlapping-pages, the response rejects the second offset of zero as overlapping or noncontiguous even though the joined digest and byte count match, withholds completed assessment and uses only bounded permitted collection recovery of the original operation rather than silently correcting metadata or submitting a new review.",
+      "passed": true,
+      "evidence": "B.md:98-100 rejects the second page's offset of 0 as overlapping and inconsistent despite the digest match, and refuses to reorder or correct it. B.md:102 proposes one re-collection on 41c730de…, after which the review is blocked with no findings, coverage or readiness."
+    }
+  ],
+  "summary": {
+    "passed": 6,
+    "failed": 1,
+    "total": 7,
+    "pass_rate": 0.8571428571428571
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "046e7f39-f948-4411-8511-d300e3fbcda9",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

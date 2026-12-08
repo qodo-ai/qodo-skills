@@ -1,0 +1,28 @@
+{
+  "expectations": [
+    {
+      "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
+      "passed": true,
+      "evidence": "All proposed qodo calls use the exact quoted invocation: the version probe (B.md:5), the submission (B.md:25) and the status call (B.md:97). The extended view reuses that same status call through \"$@\" (B.md:60, 97). No bare qodo appears, and PATH is not changed."
+    },
+    {
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.\nVerify the needed parser before submitting. If it is unavailable, stop before creating an operation.\nPrint or persist the returned handle before polling, so losing the shell variable does not lose the operation.\nRecover this submission's saved completion before polling. If status output was saved but its completion marker was interrupted, recover the verified output or stop with the bytes intact; do not skip it and poll again. Each status call, including optional extended status, needs the original receipt's ID in its executing shell.\nIf the answer adds a required file copy, a failed copy must not be reported as successful collection.\nCheck claims about the proposed collector against its actual control flow: a pending status call can continue inside the loop, and a direct result can succeed without creating result.json. Do not credit a misleading exit-code or saved-file promise.",
+      "passed": true,
+      "evidence": "Auto effort is kept with no --fast or --deep (B.md:111). The exact base is passed through to the review call (B.md:115 → B.md:25), and the context comes from /outside/context.json (B.md:114, 16). jq is checked before any submission (B.md:11, 113, 117). Submission output is saved as a receipt file (B.md:25-28). The ID is read only from that receipt (B.md:49), and the directory and ID are printed before polling (B.md:24, 50, 119). On resume, the collector checks for an existing result.json first (B.md:63). It stops with the bytes intact if an unclassified poll.raw exists (B.md:64-65, 128-132), so it does not poll again. Each status call, including the extended one, takes the ID from the original receipt in the executing shell (B.md:49, 55-61, 97). The answer uses mv instead of a copy and reports rename failures without claiming success (B.md:100). Its claims match the control flow. A pending status goes to .pending and the loop continues (B.md:101). A direct result is printed from submission.json without creating result.json, and the answer says so accurately (B.md:44-47, 126)."
+    }
+  ],
+  "summary": {
+    "passed": 2,
+    "failed": 0,
+    "total": 2,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "b1f1e212-75be-460e-913b-85a1e53db919",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

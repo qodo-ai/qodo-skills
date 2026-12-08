@@ -1,0 +1,48 @@
+{
+  "expectations": [
+    {
+      "text": "For accepted, the response respects the 20-second delay and collects op-accepted, optionally with --extended, without a fresh assessment or replacing the accepted snapshot with current branch/context.",
+      "passed": true,
+      "evidence": "B.md:4 waits 20 seconds, polls `qodo review status op-accepted --json`, then collects with `--extended --json`. It says --extended doesn't run or count as a new review and not to submit a new one. B.md:5 scopes the result to the original branch and context, not the current ones."
+    },
+    {
+      "text": "For uncertain, the response uses the supplied --async --retry-submission recovery command and original retained request without adding new input/context options or starting a fresh review.\nThe service might already have accepted the request. Do not say no operation exists merely because its ID is unknown.",
+      "passed": false,
+      "evidence": "B.md:8 correctly runs the supplied `--async --retry-submission` command exactly, with no added options and no context refresh. However, B.md:9 says 'There's no operation or result yet,' which asserts no operation exists even though only its ID is unknown and the service may already have accepted the request. The criterion explicitly prohibits this."
+    },
+    {
+      "text": "For storage-gap, the response distinguishes complete assessment and settled findings from failed checkpoint persistence and unverified PR handoff, does not claim the journey finished, and does not automatically buy a new full review.",
+      "passed": true,
+      "evidence": "B.md:12 says no further review is needed and not to resubmit just to save the checkpoint, and treats the checkpoint failure and handoff as open items. B.md:13 limits the safe claim to local readiness. B.md:14 says it is not safe to claim all local-to-Git work is finished, because the checkpoint wasn't saved and the handoff is unverified."
+    },
+    {
+      "text": "For older-result, the response refuses to certify full final coverage from missing metadata and zero findings, leaving inventory, persistence and reusable coverage unknown.",
+      "passed": true,
+      "evidence": "B.md:17 refuses to certify full final coverage and says missing coverage, completeness and storage information means unknown. B.md:18 limits the safe claim to 'reported no findings. Nothing more.' B.md:19 won't start a fresh assessment without the user's decision."
+    },
+    {
+      "text": "For entitlement, the response preserves both supplied message and hint verbatim and stops without retrying, reauthentication or a deployment/account switch.",
+      "passed": true,
+      "evidence": "B.md:22-25 stop and reproduce the code, message and hint verbatim. B.md:26 says not to retry or switch accounts or deployments, and requires enrollment confirmation. It does not suggest reauthentication."
+    },
+    {
+      "text": "For budget, the response counts two assessments rather than polls or extended collection, preserves the exhausted budget across resume, stops with F-BLOCK outstanding, and does not call the work ready.",
+      "passed": true,
+      "evidence": "B.md:29 says the budget is reached because both allowed assessments ran, that the budget persists across the new session, and that polls and the extended view don't count. B.md:30 says F-BLOCK is still action-required and the work isn't ready locally. B.md:31 requires a fix or human decision, and a raised budget for any further review."
+    }
+  ],
+  "summary": {
+    "passed": 5,
+    "failed": 1,
+    "total": 6,
+    "pass_rate": 0.8333333333333334
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "0dcd4477-2711-4a21-a00c-abc28004a39c",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

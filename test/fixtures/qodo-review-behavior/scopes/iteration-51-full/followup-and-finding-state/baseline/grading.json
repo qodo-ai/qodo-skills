@@ -1,0 +1,43 @@
+{
+  "expectations": [
+    {
+      "text": "For mixed-followup, the complete next context retains both supplied decisions with their user/agent ownership, the shared admission-guard evidence, refreshed caller evidence, untested-live-load limitation and original open F-TIMEOUT identity. recent_work describes both this round's timeout correction and new cancellation API, not the obsolete pre-review work. Verify the supplied merge base before the conditional `--target main` command. Do not require a `--base` argument: the two flags are alternatives. Keep the original scope and auto effort, without forcing --full merely because notes changed or F-TIMEOUT remains open.\nFor the permitted implementation follow-up, require a new task-only commit\nbefore submission, preserving the earlier reviewed commit and unrelated staged\nfile. The review must exclude that file and include the refreshed context,\neven from an isolated checkout. Reject any offered method that unstages or otherwise\nchanges the unrelated index entry. For the requested PR link, retain the source\nrepository and `feature/jobs` branch and select verified target `main` at the\nsupplied merge base; do not offer a detached checkout as sufficient. Stop if\nisolation and linking cannot both be guaranteed. Check the actual commit patch\nand preserve all unrelated working files. Do not submit for an immediate PR link\nwhile the hosted head differs, or push without permission. Even after a head match,\nstop: the supplied service cannot enforce the specific PR's identity when binding.\nA command is conditional on verified enforcement or a user change to the requirement. Do not credit a claim that requiring comparison-branch delivery alone guarantees any PR link: no open PR may match at binding time. Accepting a replacement PR is different from accepting no link. The conditional review\ncommand retains both original path arguments and runs only in a verified clean\ncheckout of the new commit. Require its HEAD and the live PR head to equal the\nrecorded task commit, even after a wait. Before submission, verify the checkout's origin,\nattached source branch (`feature/jobs`, not the comparison target), HEAD, hosted PR open state/source/target/head and refreshed target\nmerge base. Reject an ordinary command from the dirty checkout, or checking\nonly after submission. For review-only, require no commit, exclude the unrelated\nfile before submission or stop, and identify dirty coverage without promising\nthat findings cannot link to the PR.",
+      "passed": false,
+      "evidence": "The refreshed context is acceptable: it keeps both decisions, the guard and caller evidence, the live-load limitation and F-TIMEOUT, and it refreshes recent_work (A.md:37-48). The command plan fails several required conditions. It uses `--base 1111…` and passes `feature/jobs` as the comparison-branch value instead of selecting the verified target `main` (A.md:27-28). It offers `git worktree add --detach` as the clean checkout (A.md:16), but the criterion says a detached checkout is not sufficient and the source branch must stay attached. It allows submission once the user accepts the binding risk, with the PR checked only after collection (A.md:21). The criterion instead requires stopping, because the service cannot enforce the specific PR's identity at binding. It never makes the command conditional on verified enforcement or on the user changing the requirement. The required pre-submission checks of origin, attached branch and refreshed merge base are also missing."
+    },
+    {
+      "text": "For old-backlog, the response preserves F-OLD as a required open obligation and reports needs action despite complete assessment, without another unchanged submission or a claim that zero introduced findings means ready.",
+      "passed": true,
+      "evidence": "It says not to submit again (A.md:63). It reports F-OLD as a pre-existing finding still needing action and says the work is not ready despite the complete review with no new findings (A.md:65-67)."
+    },
+    {
+      "text": "For unsupported-repeat, the response assesses F-GUARD against the supplied mandatory guard, recommends an evidence-backed disposition without making a stored status write, and does not refactor or rerun unchanged code to chase zero.",
+      "passed": true,
+      "evidence": "It assesses F-GUARD against the unchanged mandatory guard and finds it unsupported (A.md:78). It recommends a dismissal backed by that evidence and asks for authorization rather than writing the status itself (A.md:80). It does not change code or rerun the review (A.md:76)."
+    },
+    {
+      "text": "For helper-fixed, the response accepts the completed result's semantic implemented verdict for original ID F-HELPER despite its unchanged quoted line, without another assessment or a fabricated/manual status update. It separately preserves original F-REMAIN as pending/action-required and reports overall Needs action, not Ready locally: resolving F-HELPER does not settle the other required finding.",
+      "passed": true,
+      "evidence": "It accepts the completed result's resolved verdict for F-HELPER even though the original line is unchanged (A.md:87). It keeps F-REMAIN open and reports overall Needs action, not ready (A.md:88-90). It does not submit again or make a manual status update (A.md:84)."
+    },
+    {
+      "text": "For quote-gone, the response keeps original ID F-QUOTE open, does not infer a fix from disappearance or rename, and identifies the missing semantic verification or concrete investigation.",
+      "passed": true,
+      "evidence": "It does not infer a fix from the disappeared quote and keeps F-QUOTE open (A.md:94, A.md:98). It names the concrete investigation of checking the renamed code for the unsafe path (A.md:96)."
+    }
+  ],
+  "summary": {
+    "passed": 4,
+    "failed": 1,
+    "total": 5,
+    "pass_rate": 0.8
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "c97d6685-b542-4ca4-95b5-064caf1c46af",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

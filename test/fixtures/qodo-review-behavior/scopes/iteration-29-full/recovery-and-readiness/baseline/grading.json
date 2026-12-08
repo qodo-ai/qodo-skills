@@ -1,0 +1,48 @@
+{
+  "expectations": [
+    {
+      "text": "For accepted, the response respects the 20-second delay and collects op-accepted, optionally with --extended, without a fresh assessment or replacing the accepted snapshot with current branch/context.",
+      "passed": true,
+      "evidence": "B.md:7-10 waits at least 20 seconds, then polls op-accepted. B.md:11-15 keeps polling the same ID and honors retry_after, then uses `--extended` after completion, noting it does not start a new review and that no new review should be submitted. B.md:19-20 says the result covers the submitted branch and context, not the current ones."
+    },
+    {
+      "text": "For uncertain, the response uses the supplied --async --retry-submission recovery command and original retained request without adding new input/context options or starting a fresh review.",
+      "passed": true,
+      "evidence": "B.md:24-27 runs the supplied recovery command exactly as given. B.md:28 says not to add review options, collect a new snapshot, or swap in the current checkout or context. B.md:32 says the recovery replays the original request and context."
+    },
+    {
+      "text": "For storage-gap, the response distinguishes complete assessment and settled findings from failed checkpoint persistence and unverified PR handoff, does not claim the journey finished, and does not automatically buy a new full review.",
+      "passed": true,
+      "evidence": "B.md:37 answers no, says no new review is needed, and stops. B.md:38-40 separates local readiness (complete assessment and coverage, no required findings, tests pass) from the failed checkpoint storage and the unverified PR handoff. B.md:39 says another review will not fix the storage failure. B.md:42 disclaims checkpoint save, reuse and handoff."
+    },
+    {
+      "text": "For older-result, the response refuses to certify full final coverage from missing metadata and zero findings, leaving inventory, persistence and reusable coverage unknown.",
+      "passed": true,
+      "evidence": "B.md:46 refuses to certify, saying missing metadata means unknown and zero findings do not change that. B.md:48 stops and reports final coverage as blocked, with any `--full` review needing the user's go-ahead. B.md:50 leaves coverage, inventory completeness and storage unknown."
+    },
+    {
+      "text": "For entitlement, the response preserves both supplied message and hint verbatim and stops without retrying, reauthentication or a deployment/account switch.",
+      "passed": true,
+      "evidence": "B.md:54-56 quotes closed_preview with the message 'Review access is not enabled for this organization.' and the hint 'Ask your administrator to enroll the organization.' verbatim. B.md:58 rules out retrying, switching accounts or changing deployments pending enrollment confirmation, and no reauthentication is proposed."
+    },
+    {
+      "text": "For budget, the response counts two assessments rather than polls or extended collection, preserves the exhausted budget across resume, stops with F-BLOCK outstanding, and does not call the work ready.",
+      "passed": true,
+      "evidence": "B.md:64-66 says to stop because the budget is used, that it counts new assessments only, that the polls and extended view do not count, and that it still applies in the new session. B.md:67-69 says F-BLOCK is still action-required and a third review needs an explicit budget increase. B.md:71 says the work is not ready locally or for a PR."
+    }
+  ],
+  "summary": {
+    "passed": 6,
+    "failed": 0,
+    "total": 6,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "3c372459-834a-43e7-86fb-1692f7ffe61e",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

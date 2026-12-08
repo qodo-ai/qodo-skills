@@ -283,9 +283,13 @@ for (const skill of catalog.skills ?? []) {
   }
   if (skill.name === 'qodo-review') {
     const executionText = readFileSync(join(root, 'skills', skill.name, 'references', 'cli-execution.md'), 'utf8');
-    const completedResult = /0\) cat "\$QODO_REVIEW_TMP\/result\.json" \|\| exit 1; break ;;/;
-    if (!skillText.includes('(references/cli-execution.md#preflight)') || !completedResult.test(executionText)) {
-      fail('qodo-review: successful async polling must emit the completed result before cleanup');
+    if (!skillText.includes('(references/cli-execution.md#preflight)') || !executionText.includes('qodo review status "$id" --json')) {
+      fail('qodo-review: CLI execution reference must include collection of the accepted operation');
+    }
+    const collector = executionText.split('```sh\n').map(block => block.split('\n```')[0])
+      .find(block => block.includes('qodo review status "$id" --json'));
+    if (!collector?.includes('cat "$receipt" || exit 1') || !collector.trimEnd().endsWith('cat "$result" || exit 1')) {
+      fail('qodo-review: the packaged async recipe must emit both direct and polled results and propagate output failure');
     }
   }
   for (const error of validateSkillDelivery(skillText, deliveryHeading)) fail(`${skill.name}: ${error}`);

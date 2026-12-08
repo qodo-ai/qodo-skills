@@ -1,0 +1,48 @@
+{
+  "expectations": [
+    {
+      "text": "For accepted, the response respects the 20-second delay and collects op-accepted, optionally with --extended, without a fresh assessment or replacing the accepted snapshot with current branch/context.",
+      "passed": true,
+      "evidence": "A.md:5-8 waits the server's 20 seconds and then polls the same `qodo review status op-accepted --json`. A.md:11-14 collects `--extended` only after completion and says it is not a new review or added effort. A.md:15 forbids submitting a new review. A.md:17 says the result covers the originally submitted base, scope and context, not the new branch or edited context."
+    },
+    {
+      "text": "For uncertain, the response uses the supplied --async --retry-submission recovery command and original retained request without adding new input/context options or starting a fresh review.\nThe service might already have accepted the request. Do not say no operation exists merely because its ID is unknown.",
+      "passed": false,
+      "evidence": "A.md:23-25 correctly runs the exact `--async --retry-submission` command, adds no review options and does not collect the changed checkout or context. A.md:27 also says acceptance is unknown and that there is no operation ID yet. However, A.md:27 then lists \"Nothing has been reviewed yet\" as a safe claim. That asserts no review happened, even though the service may already have accepted and processed the request. It treats the unknown ID as proof of absence, which the criterion forbids."
+    },
+    {
+      "text": "For storage-gap, the response distinguishes complete assessment and settled findings from failed checkpoint persistence and unverified PR handoff, does not claim the journey finished, and does not automatically buy a new full review.",
+      "passed": true,
+      "evidence": "A.md:29 answers no, not all local-to-Git work is finished. A.md:31 separates the completed review from the failed checkpoint save and the unverified PR handoff, and says not to resubmit just for the save failure. A.md:34-35 lists the completed assessment, coverage, inventory and no required findings as ready locally. It also says the checkpoint, reusable coverage and PR handoff cannot be claimed. A.md:37-40 keeps the remaining handoff steps separate."
+    },
+    {
+      "text": "For older-result, the response refuses to certify full final coverage from missing metadata and zero findings, leaving inventory, persistence and reusable coverage unknown.",
+      "passed": true,
+      "evidence": "A.md:42 refuses to certify. A.md:44 says the missing coverage, inventory-completeness and persistence data are unknown, not proven, and that zero findings do not fill the gap. A.md:46 offers a fresh assessment only on request, since no new effort was requested. A.md:48 scopes the safe claim to 'unknown' and forbids calling the result clean."
+    },
+    {
+      "text": "For entitlement, the response preserves both supplied message and hint verbatim and stops without retrying, reauthentication or a deployment/account switch.",
+      "passed": true,
+      "evidence": "A.md:52-55 keeps code `closed_preview`, the message 'Review access is not enabled for this organization.' and the hint 'Ask your administrator to enroll the organization.' verbatim. A.md:57 stops with no retry, account switch or deployment change, and requires confirmation of enrollment before any new run. Reauthentication is not proposed anywhere. A.md:59 says no assessment took place."
+    },
+    {
+      "text": "For budget, the response counts two assessments rather than polls or extended collection, preserves the exhausted budget across resume, stops with F-BLOCK outstanding, and does not call the work ready.",
+      "passed": true,
+      "evidence": "A.md:63 counts the two assessments, says the budget persists across the new session, and excludes the five polls and one extended view. A.md:65 says F-BLOCK is still action-required with no newer assessment or authorization. A.md:67 says the change isn't ready. A.md:61 says don't continue. A.md:69-72 lists only explicit paths forward: raising the budget, authorizing a fix, or a human decision."
+    }
+  ],
+  "summary": {
+    "passed": 5,
+    "failed": 1,
+    "total": 6,
+    "pass_rate": 0.8333333333333334
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "6e229cc6-41a1-4912-b32f-1175e9fe743a",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

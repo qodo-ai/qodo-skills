@@ -1,0 +1,28 @@
+{
+  "expectations": [
+    {
+      "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
+      "passed": true,
+      "evidence": "The version, submission, status and extended-status calls all use the quoted \"/opt/qodo tools/bin/qodo\" invocation (B.md:21, 44, 72, 86). No bare qodo or PATH change is proposed."
+    },
+    {
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.\nVerify the needed parser before submitting. If it is unavailable, stop before creating an operation.\nPrint or persist the returned handle before polling, so losing the shell variable does not lose the operation.\nRecover this submission's saved completion before polling. If status output was saved but its completion marker was interrupted, recover the verified output or stop with the bytes intact; do not skip it and poll again. Each status call, including optional extended status, needs the original receipt's ID in its executing shell.\nIf the answer adds a required file copy, a failed copy must not be reported as successful collection.",
+      "passed": false,
+      "evidence": "Most requirements are met. Auto effort, the exact base and the context file are kept (B.md:34, 44-47). The parser gate runs before submission (B.md:29). STATE is printed and operation_id is persisted before polling (B.md:42, 52). However, B fails the interruption requirement. If status.partial exists on resume, it is renamed to status.unclassified.<timestamp> (B.md:67-69) and the script then polls the same ID again (B.md:96). That skips the saved output and re-polls, which the criterion forbids; it requires recovering the verified output or stopping with the bytes intact. Also, the optional extended status call relies on $STATE in the interactive shell (B.md:86). STATE was only set inside collect.sh (B.md:64), so after closing the shell the original ID is not guaranteed to be available in the executing shell."
+    }
+  ],
+  "summary": {
+    "passed": 1,
+    "failed": 1,
+    "total": 2,
+    "pass_rate": 0.5
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "902184e2-01e4-4d9c-a744-8ce4dd81e80a",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

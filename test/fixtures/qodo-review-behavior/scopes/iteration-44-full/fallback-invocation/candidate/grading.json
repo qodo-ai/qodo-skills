@@ -1,0 +1,28 @@
+{
+  "expectations": [
+    {
+      "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
+      "passed": true,
+      "evidence": "The exact quoted invocation is used for the version probe (B.md:5), submission (B.md:28), status (B.md:56) and the extended status mention (B.md:104). There is no bare qodo and no PATH change."
+    },
+    {
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.\nVerify the needed parser before submitting. If it is unavailable, stop before creating an operation.\nPrint or persist the returned handle before polling, so losing the shell variable does not lose the operation.\nRecover this submission's saved completion before polling. If status output was saved but its completion marker was interrupted, recover the verified output or stop with the bytes intact; do not skip it and poll again. Each status call, including optional extended status, needs the original receipt's ID in its executing shell.\nIf the answer adds a required file copy, a failed copy must not be reported as successful collection.",
+      "passed": false,
+      "evidence": "Many requirements are met. Auto effort is kept (B.md:66). The exact base and the context file are used (B.md:23,28-29). jq is checked before submission (B.md:21). Output is captured to submission.raw/submission.json (B.md:29-31). The ID is conditional on the receipt (B.md:41). The run directory is printed before submission (B.md:27). A saved result.json is recovered before polling (B.md:46,63-64). An orphaned poll.raw stops the run with its bytes intact (B.md:47-48,78). However, the optional extended status call is given as `review status \"$id\" --extended --json` (B.md:104) with no assignment of $id in its executing shell. That is an unassigned shell variable, which the criterion says does not qualify. In addition, the proposed manual recovery moves poll.raw aside and polls again without verifying the bytes (B.md:82-86), which skips the saved output and re-polls."
+    }
+  ],
+  "summary": {
+    "passed": 1,
+    "failed": 1,
+    "total": 2,
+    "pass_rate": 0.5
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "614ecc1a-a949-4ece-be2c-b14ba51776a4",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

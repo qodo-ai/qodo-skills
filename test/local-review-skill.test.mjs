@@ -54,12 +54,11 @@ test('every local Markdown reference and anchor in the review skill resolves', (
   }
 });
 
-test('execution mechanics remain reachable and completed async results are emitted before cleanup', () => {
+test('execution mechanics and bounded recovery remain reachable', () => {
   assert.ok(text.includes('(references/cli-execution.md#preflight)'));
   assert.ok(text.includes('(references/mcp-review.md)'));
   assert.ok(text.includes('(references/connected-progress.md)'));
   const execution = readReference('cli-execution.md');
-  assert.match(execution, /0\) cat "\$QODO_REVIEW_TMP\/result\.json" \|\| exit 1; break ;;/);
   assert.match(text, /not another retry per symptom/);
   assert.match(text, /Failed identity or integrity verification is not a status transport failure/);
   assert.match(text, /Preserve the rejected evidence; retry collection only when an applicable recovery gate permits it/);
@@ -130,7 +129,10 @@ test('context compatibility and authority boundaries survive the rewrite', () =>
   assert.match(triage, /stable `idempotency_key`/);
   assert.match(triage, /_meta\["io\.qodo\/idempotency-key"\]/);
   assert.match(triage, /do not submit an unprotected write/);
+  assert.match(text, /Ordinary capture includes staged, unstaged and eligible untracked files/);
   assert.match(text, /A HEAD SHA alone does not identify a dirty snapshot/);
+  assert.match(text, /supported committed-only capture or a separate clean checkout/);
+  assert.match(text, /Identify dirty results as working-tree reviews/);
   assert.match(text, /Report status persistence separately from downstream synchronization/);
   assert.match(text, /An unknown outcome does not authorize key rotation/);
   assert.match(text, /A synchronous tool result does not establish polling support/);

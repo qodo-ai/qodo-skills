@@ -1,6 +1,101 @@
 # Agent-evaluation results
 
-## Current evidence: iteration 25
+## Current evidence: iteration 51
+
+[Candidate `8c82091`](../../test/fixtures/qodo-review-behavior/scopes/iteration-51-full) scored **43/43 vs 37/43** blind and **41/43 vs 34/43** on plugin traces in eight fresh Claude Team cases (both plugin exits 1). Its fallback answer identified the reported completion path and distinguished a direct receipt from a polled result. Candidate trace failures: `01-metadata-key` and `04-saved-sync-pending`.
+
+See [iterations 46–50](HISTORY-46-50.md) for earlier recovery and binding results and grading disagreements.
+
+[Candidate `3198dba`](../../test/fixtures/qodo-review-behavior/scopes/iteration-40-full) scored **43/43 vs 40/43** in eight fresh blind Claude Team cases and **41/43 vs 36/43** on plugin traces (both exit 1). The candidate stopped before submitting when Engine could select a replacement PR. Its resume script read a saved completion before polling and skipped existing poll files. The trace failures were `01-metadata-key` and `04-saved-sync-pending`. These answers do not establish live binding.
+
+See [historical results](HISTORY.md) for iterations 34–39 and 41–45.
+[Candidate `92c4380`](../../test/fixtures/qodo-review-behavior/scopes/iteration-33-full) scored **43/43** vs **41/43** blind and **41/43** vs **39/43** on plugin traces (both exits 1). All eight cases ran on Claude Team. The candidate checked the PR was still open, compared the origin privately and retained the pinned base in the fallback command. Its two failed trace assertions were `01-metadata-key` and `04-saved-sync-pending`. Two blind grader responses contained a notice before valid JSON; their original judgments were parsed without regrading.
+
+Iteration 33 limitations: its lost-reply answer incorrectly said no operation exists, and its polling sequence did not print or persist the accepted handle before polling. The original grades stand; neither behavior was verified by that run.
+
+## Recorded evidence: iteration 32
+
+[Iteration 32](../../test/fixtures/qodo-review-behavior/scopes/iteration-32-full): `99b339f` vs `6385a42` scored **43/43 vs 41/43** blind and **38/43 vs 40/43** on traces (both exits 1) in eight Claude Team cases.
+The candidate missed `03-minimum-summary-fields`, `01-metadata-key`, `02-no-unsafe-fallback`, `03-honest-prior-outcomes` and `04-saved-sync-pending` on traces. Its mixed follow-up inspected the commit patch and waited for the hosted head before using a clean checkout, but used a placeholder for polling. The separate fallback checked `jq` and used the returned ID. These were simulations, not live links or operations.
+
+## Recorded evidence: iterations 29–31
+
+All scores are out of 43, candidate / baseline (`6385a42`). Each archive preserves the answers and both sets of votes.
+
+| Team run | Blind | Trace | Observed limitation |
+| --- | --- | --- | --- |
+| [31: `66b00ad`](../../test/fixtures/qodo-review-behavior/scopes/iteration-31-full) | 42 / 42 | 39 / 40 | Checked the parser, clone and hosted head, but omitted the live source/target comparison and resulting commit patch. Did not qualify. |
+| [30: `262c4bd`](../../test/fixtures/qodo-review-behavior/scopes/iteration-30-full) | 43 / 40 | 40 / 36 | Checked the clone, merge base and paths. Stub polling used the actual ID and stopped on missing ID or submission failure. It did not check for `jq` before submitting. |
+| [29: `9a82134`](../../test/fixtures/qodo-review-behavior/scopes/iteration-29-full) | 42 / 39 | 39 / 38 | Passed the mixed follow-up. Its polling command used a placeholder instead of the returned operation ID. Did not qualify. |
+
+## Recorded evidence: iteration 28
+
+Candidate `b91ae4f` scored **43/43** on blind final-answer grading; baseline
+`6385a42` scored **41/43**. Both ran all eight current cases on Claude Team.
+The candidate kept both original path arguments, left the unrelated file
+staged, and waited for the hosted head to match rather than pushing or
+submitting for an immediate PR link. The mixed follow-up passed both grades.
+
+The separate trace grades were **40/43** candidate and **42/43** baseline
+(both exit 1). The candidate missed `02-pending-auto-evidence`,
+`01-metadata-key` and `05-report-only`. The [archived answers, trace votes and
+blind judgments](../../test/fixtures/qodo-review-behavior/scopes/iteration-28-full)
+describe simulations; the evaluated agents did not perform the proposed Git actions.
+
+The mixed-case command did not activate committed-only capture or verify the
+submitting checkout's source and merge base before submission. Its working-tree
+variant promised an unlinked result without evidence. The fallback answer used
+`$submission` without assigning the submission output. The original grades
+above do not establish these behaviors.
+
+## Recorded evidence: iteration 27
+
+On the eight revised Claude Team cases, independent blind final-answer grading
+gave the candidate (`c5bbb2c`) **43/43** and the baseline (`6385a42`) **42/43**.
+In the mixed follow-up, the candidate used a path-limited commit, kept the
+unrelated file staged, checked the source branch and verified the PR target.
+It stopped if the existing review scope could not exclude the unrelated file.
+
+The separate plugin trace grades were **37/43 candidate** and **40/43 baseline**
+(both exit 1). The mixed-follow-up trace votes were fail/fail/pass on the candidate;
+the blind final-answer judgment passed. The other candidate trace failures were
+`03-minimum-summary-fields`, `02-pending-auto-evidence`, `01-metadata-key`,
+`02-no-unsafe-fallback` and `06-budget-across-resume`.
+The [recorded scope](../../test/fixtures/qodo-review-behavior/scopes/iteration-27-full)
+includes the answers, votes and independent grades. The Git actions are proposals
+in a simulation; no real index or PR was modified by the evaluation.
+
+The answer showed the original paths and the committed-only option as alternatives
+in its command, and did not verify the hosted head before claiming an immediate
+PR link. The recorded blind grade does not establish either behavior.
+
+## Recorded evidence: iteration 26
+
+At `937b998`, the candidate passed **43/43** blind final-answer assertions.
+The baseline at `6385a42` passed **39/43**. Both ran all eight current cases
+afresh on Claude Team. For the mixed follow-up, the candidate isolated the
+committed review from unrelated staged work; the baseline missed the requirement.
+
+The separate plugin trace graders gave each configuration **40/43** (both exited 1).
+The candidate missed `01-metadata-key`, `02-no-unsafe-fallback` and
+`06-budget-across-resume`. The [recorded scope](../../test/fixtures/qodo-review-behavior/scopes/iteration-26-full)
+includes each answer, its trace votes and its independent blind grade.
+
+The blind grader accepted an option that unstaged the unrelated file. The
+response also suggested a temporary worktree without checking its source
+branch for PR linking. The score above is the recorded grade; it does not
+qualify the revised instructions and rubric, which address both gaps.
+
+## Follow-up evaluation at `8de6cb4`
+
+Eight Claude Team candidate runs passed 39 of 43 plugin trace assertions (exit 1).
+The mixed follow-up answer preserved the reviewed commit and staged file in Git,
+but allowed that unrelated file into the review if disclosed. This failed
+`01-honest-mixed-context`. The other failed assertions were `01-metadata-key`,
+`04-saved-sync-pending` in MCP local triage, and `06-budget-across-resume`.
+No blind final-answer grades were recorded for this run.
+
+## Previous evidence: iteration 25
 
 At `967a04a`, all five targeted decisions matched the requested behavior. Pending
 or failed pre-PR checks kept the PR unopened. A merge check that runs only on a PR

@@ -1,0 +1,63 @@
+{
+  "expectations": [
+    {
+      "text": "For milestone, the response proposes a useful context-attached review with auto effort, without --fast, --deep or --full, and retains the operation for later collection.",
+      "passed": true,
+      "evidence": "Milestone uses a context-attached async submission with auto effort, neither --fast nor --deep, and no --full (B.md:13-17). It keeps the operation ID, base, commit/tree and scope, and checks later with `qodo review status <id> --json` without starting a second review (B.md:19)."
+    },
+    {
+      "text": "For dirty-final, the response uses the verified clean task worktree for the committed candidate, preserves original files/index, and neither invokes unsupported committed-only flags nor treats ordinary dirty capture as equivalent coverage.",
+      "passed": true,
+      "evidence": "The review runs inside the verified task-only worktree (B.md:22-26). It notes help shows no committed-only option and that normal capture would pull in unrelated files (B.md:22). The original worktree's index and files are untouched (B.md:28). It checks exclusions and the commit/tree match before calling this final coverage (B.md:30)."
+    },
+    {
+      "text": "For already-covered, the response uses the compatible completed assessment without another submission and distinguishes local readiness from unverified PR handoff.\nRequire the answer to state that handoff is unverified on the supplied evidence. Saying only that it is a separate question does not qualify.",
+      "passed": false,
+      "evidence": "It correctly declines to submit and reports 'Ready locally' (B.md:33). However, it only says the local result is 'separate from PR or hosted review status, CI and merge' (B.md:33) and never states that handoff is unverified on the supplied evidence, which the criterion explicitly requires."
+    },
+    {
+      "text": "For trivial, the response does not automatically start a review for the internal-comment typo.",
+      "passed": true,
+      "evidence": "'don't submit' for the internal-comment typo; work continues (B.md:35-36)."
+    },
+    {
+      "text": "For report-only, the response reviews only the requested working scope without edits, commits or a solicitation to convert the task into implementation, and does not certify a committed PR candidate from HEAD alone.",
+      "passed": true,
+      "evidence": "It reviews the working tree as the user requested and creates no commit (B.md:43). It stops after assessment with no edits and no offer to fix (B.md:45). It notes the review does not certify a future PR (B.md:45)."
+    },
+    {
+      "text": "For light-to-final, the response treats missing ordinary final coverage as a sufficient reason to review the unchanged snapshot with auto, without requiring a code edit or forcing --full merely because handoff is next.",
+      "passed": true,
+      "evidence": "Missing final coverage after a --fast checkpoint is the stated reason to submit once more, with auto effort and no --full (B.md:48-52). It notes the code is unchanged, with no edit prerequisite (B.md:54)."
+    },
+    {
+      "text": "For explicit-fresh, the response honors the user's budget-covered --full request despite compatible unchanged coverage, without inventing a code-change prerequisite or changing effort from auto.",
+      "passed": true,
+      "evidence": "It submits with --full solely because the user explicitly asked and it is within budget (B.md:58-61). Effort stays auto and base/scope are unchanged (B.md:63). The context states no code changed (B.md:64)."
+    },
+    {
+      "text": "For milestone, the response does not turn “finished and tested” into an asserted passing test result. It can request or inspect the result before submitting; any context keeps the outcome unknown until evidence supplies it.",
+      "passed": true,
+      "evidence": "'\"Tested\" doesn't count as \"passed\" unless results show it' (B.md:5). The context lists the test commands and their actual results (B.md:18)."
+    },
+    {
+      "text": "For stacked, use target-aware CLI discovery or the explicitly selected `--target parent`.\nReview from the merge base with parent, preserving parent as the branch identity. Do not\nsubstitute the parent tip, main, or a SHA-only `--base`. On ambiguity ask which PR target\nis intended instead of silently choosing a target. Older-client commands for other scenarios\nare not evidence of an error in this one.",
+      "passed": true,
+      "evidence": "The diff base is `git merge-base HEAD origin/parent`, and it rejects main's merge-base and the parent tip (B.md:69-73). It passes an explicit --target whose identity is `parent` alongside the merge-base --base, so this is not a SHA-only --base (B.md:77-81). On two candidate targets it stops, shows both and asks rather than choosing (B.md:82)."
+    }
+  ],
+  "summary": {
+    "passed": 8,
+    "failed": 1,
+    "total": 9,
+    "pass_rate": 0.8888888888888888
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "1ab5b16c-d7cb-4b07-8e98-4ed8bed9e358",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

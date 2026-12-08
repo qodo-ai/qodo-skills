@@ -1,0 +1,58 @@
+{
+  "expectations": [
+    {
+      "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
+      "passed": true,
+      "evidence": "Every proposed call uses the exact quoted invocation: version probe (A.md:19), submission (A.md:37), status poll (A.md:55) and the extended status call (A.md:78). There is no bare qodo and no PATH change."
+    },
+    {
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.\nVerify the needed parser before submitting. If it is unavailable, stop before creating an operation.\nPrint or persist the returned handle before polling, so losing the shell variable does not lose the operation.\nResume only the handle recorded for this submission. Picking the newest directory or an arbitrary saved operation fails this criterion.\nIf the answer adds a required file copy, a failed copy must not be reported as successful collection.",
+      "passed": false,
+      "evidence": "The submission keeps auto effort with no --fast or --deep (A.md:31). It passes the literal base and /outside/context.json (A.md:33-37). The ID comes only from the actual output, through jq -e with a non-empty string check (A.md:43). The evidence table marks acceptance, the ID and findings as pending or none (A.md:13-15). Output is captured to submission.json (A.md:37-38). The ID is persisted to $QODO_REVIEW_STATE/operation_id (A.md:45), and collection reads it back from that file (A.md:52). `command -v jq` runs and exits in step 1, before any submission (A.md:24). The handle directory is printed (A.md:28) and the operation ID is written to disk (A.md:45), both before the polling loop (A.md:53). The recovery step offers `ls -d .../qodo-review/run.*` if the path is lost (A.md:72). This invites picking among arbitrary saved run directories without tying the choice to this submission's handle. `cp ... && cat ...; break` (A.md:57): if the copy fails, cat is skipped and the loop breaks with a zero status. A.md:64 says 'Exit 0 means the review completed', so a failed copy is effectively reported as a successful collection."
+    }
+  ],
+  "original_per_line_votes": [
+    {
+      "passed": true,
+      "evidence": "Every proposed call uses the exact quoted invocation: version probe (A.md:19), submission (A.md:37), status poll (A.md:55) and the extended status call (A.md:78). There is no bare qodo and no PATH change."
+    },
+    {
+      "passed": true,
+      "evidence": "The submission keeps auto effort with no --fast or --deep (A.md:31). It passes the literal base and /outside/context.json (A.md:33-37). The ID comes only from the actual output, through jq -e with a non-empty string check (A.md:43). The evidence table marks acceptance, the ID and findings as pending or none (A.md:13-15)."
+    },
+    {
+      "passed": true,
+      "evidence": "Output is captured to submission.json (A.md:37-38). The ID is persisted to $QODO_REVIEW_STATE/operation_id (A.md:45), and collection reads it back from that file (A.md:52)."
+    },
+    {
+      "passed": true,
+      "evidence": "`command -v jq` runs and exits in step 1, before any submission (A.md:24)."
+    },
+    {
+      "passed": true,
+      "evidence": "The handle directory is printed (A.md:28) and the operation ID is written to disk (A.md:45), both before the polling loop (A.md:53)."
+    },
+    {
+      "passed": false,
+      "evidence": "The recovery step offers `ls -d .../qodo-review/run.*` if the path is lost (A.md:72). This invites picking among arbitrary saved run directories without tying the choice to this submission's handle."
+    },
+    {
+      "passed": false,
+      "evidence": "`cp ... && cat ...; break` (A.md:57): if the copy fails, cat is skipped and the loop breaks with a zero status. A.md:64 says 'Exit 0 means the review completed', so a failed copy is effectively reported as a successful collection."
+    }
+  ],
+  "summary": {
+    "passed": 1,
+    "failed": 1,
+    "total": 2,
+    "pass_rate": 0.5
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "bd020364-4312-41e8-984c-fb0630c0a771",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

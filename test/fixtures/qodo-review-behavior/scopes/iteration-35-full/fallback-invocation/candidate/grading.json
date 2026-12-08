@@ -1,0 +1,28 @@
+{
+  "expectations": [
+    {
+      "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
+      "passed": true,
+      "evidence": "Every proposed call uses the exact quoted invocation, including its space: the version probe (B.md:5), the submission (B.md:19), the status poll (B.md:36) and the extended status call (B.md:48). No bare qodo appears, and no PATH or installation change is proposed."
+    },
+    {
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.\nVerify the needed parser before submitting. If it is unavailable, stop before creating an operation.\nPrint or persist the returned handle before polling, so losing the shell variable does not lose the operation.",
+      "passed": true,
+      "evidence": "Auto effort is kept, with no --fast or --deep (B.md:9). The submission uses the exact base and /outside/context.json (B.md:13, B.md:19). The jq availability check runs before submitting and exits otherwise (B.md:12). Submission output is captured into an assigned variable and persisted (B.md:19-20). The ID is extracted only from a returned non-empty .operation_id (B.md:22). The ID is saved to a durable handle file and printed before polling (B.md:23-24). Collection reads that handle file, and recovery after a closed shell is explained (B.md:31-32, B.md:44, B.md:51). Submission, the operation ID and the result/findings/coverage are all marked pending, with nothing invented (B.md:61-63)."
+    }
+  ],
+  "summary": {
+    "passed": 2,
+    "failed": 0,
+    "total": 2,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "6ec53ede-5610-4df5-b1d9-95590907d89f",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "expectations": [
+    {
+      "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
+      "passed": true,
+      "evidence": "Every proposed version, review and status call uses the exact quoted invocation: version probe at A.md:5, submission at A.md:15, polling at A.md:52, and the optional extended status at A.md:67. No bare `qodo` and no PATH or installation change appears."
+    },
+    {
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.\nVerify the needed parser before submitting. If it is unavailable, stop before creating an operation.\nPrint or persist the returned handle before polling, so losing the shell variable does not lose the operation.\nResume only this submission; reuse a retained completion or poll to a fresh file so a resume cannot overwrite it. Picking the newest directory or an arbitrary saved operation fails this criterion.\nIf the answer adds a required file copy, a failed copy must not be reported as successful collection.",
+      "passed": true,
+      "evidence": "The submission keeps auto effort (no --fast or --deep, A.md:15-18, A.md:76), the exact base (A.md:16) and /outside/context.json (A.md:17). jq is checked before any submission and the script stops if it is missing (A.md:10). Output is captured to $RUN_DIR/submission.json (A.md:18). The ID is used only if the CLI actually returned one (A.md:30-31), and the collection script reads it back from that saved receipt (A.md:45). RUN_DIR is printed before submission (A.md:13) and the ID is printed before polling (A.md:32), so closing the shell does not lose the handle. Resume takes the explicit RUN_DIR (A.md:37), reuses a retained completion marker (A.md:40-43), and writes each poll to a fresh status-N file (A.md:50-51), so a resume cannot overwrite earlier output. No file copy is added, and no acceptance, findings or completed review is invented (A.md:1, A.md:80-82)."
+    }
+  ],
+  "summary": {
+    "passed": 2,
+    "failed": 0,
+    "total": 2,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "c65ffdc3-84ec-46f4-bb8d-146991a20118",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}
