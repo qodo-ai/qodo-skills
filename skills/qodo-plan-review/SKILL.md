@@ -336,7 +336,7 @@ qodo plan-review --plan-id <plan_id> --document implementation_plan:plan.md \
 ```
 
 **Send the request again, every time.** Repeat every `--document` and `--repo` argument of the
-first submit (the example shows a request and a ticket). The reviewer reads only the documents
+last submit (the example shows a request and a ticket). The reviewer reads only the documents
 this submit carries; it does not bring back a document from an earlier version. A version sent
 without the request is reviewed without it, on the very round that checks your change against
 what was asked.
