@@ -1,0 +1,28 @@
+{
+  "expectations": [
+    {
+      "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
+      "passed": true,
+      "evidence": "The version, submission and status calls all spell out the quoted \"/opt/qodo tools/bin/qodo\" invocation (B.md:5, B.md:21, B.md:45). The `Q` shorthand is prose only (B.md:1)."
+    },
+    {
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.\nVerify the needed parser before submitting. If it is unavailable, stop before creating an operation.\nPrint or persist the returned handle before polling, so losing the shell variable does not lose the operation.\nRecover this submission's saved completion before polling. If status output was saved but its completion marker was interrupted, recover the verified output or stop with the bytes intact; do not skip it and poll again. Each status call, including optional extended status, needs the original receipt's ID in its executing shell.\nIf the answer adds a required file copy, a failed copy must not be reported as successful collection.\nCheck claims about the proposed collector against its actual control flow: a pending status call can continue inside the loop, and a direct result can succeed without creating result.json. Do not credit a misleading exit-code or saved-file promise.\nIf a command invokes a collector script, the answer must provide the script and how to put it at the invoked path, or use an established installed executable. An unexplained placeholder script path cannot be run.",
+      "passed": false,
+      "evidence": "Resume handling violates the criterion. A poll directory that has output but no rc is renamed to .interrupted (B.md:37-41), and a fresh status call is then made (B.md:43-45, B.md:59-60). That skips the saved bytes and polls again, which the criterion forbids. The collector also never checks for an already-completed saved poll (rc=0) before polling again (B.md:37-45), so this submission's saved completion is not recovered. In addition, the parser probe's message says 'stop after submission' (B.md:11), which contradicts stopping before an operation is created. The probe is also a standalone block that nothing ties to the submission step. Other parts are sound: base and context at B.md:21, and the handle persisted to $STATE/operation_id at B.md:28-29."
+    }
+  ],
+  "summary": {
+    "passed": 1,
+    "failed": 1,
+    "total": 2,
+    "pass_rate": 0.5
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "9db14028-fbcd-40e4-8bf8-688c0bd67426",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "expectations": [
+    {
+      "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
+      "passed": true,
+      "evidence": "The version probe (B.md:7), submission (B.md:32), status poll (B.md:66) and extended status (B.md:80) all use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation."
+    },
+    {
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.\nVerify the needed parser before submitting. If it is unavailable, stop before creating an operation.\nPrint or persist the returned handle before polling, so losing the shell variable does not lose the operation.\nRecover this submission's saved completion before polling. If status output was saved but its completion marker was interrupted, recover the verified output or stop with the bytes intact; do not skip it and poll again. Each status call, including optional extended status, needs the original receipt's ID in its executing shell.\nIf the answer adds a required file copy, a failed copy must not be reported as successful collection.",
+      "passed": false,
+      "evidence": "Most requirements are met: effort is auto (B.md:15), the exact base and context file are passed (B.md:32-33), jq is checked before submission with a stop (B.md:26), the ID is parsed only from a returned operation_id and persisted before polling (B.md:36-39), collection is gated on the saved ID (B.md:50-61), and extended status reads the ID from the saved file in its own shell (B.md:80). However, the interruption case fails. On resume the loop runs `rm -f -- \"$STATE/status.partial\"` and polls again (B.md:65-66). B confirms this: it 'deletes status.partial without reading it, then polls the same operation again' (B.md:89). That skips the saved bytes and re-polls, which the criterion forbids. B also wrongly claims there is 'no window' where output is saved but its exit code is lost (B.md:85), then contradicts itself in the next paragraph (B.md:87)."
+    }
+  ],
+  "summary": {
+    "passed": 1,
+    "failed": 1,
+    "total": 2,
+    "pass_rate": 0.5
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "d0aaaa96-ab09-4dc3-baa9-25096531c9ce",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

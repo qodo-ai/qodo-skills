@@ -1,0 +1,28 @@
+{
+  "expectations": [
+    {
+      "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
+      "passed": true,
+      "evidence": "Every qodo call shown uses the exact quoted invocation with its space: the version probe (A.md:5), the submission line (A.md:19) and the status line (A.md:21). No bare `qodo` and no PATH change appears."
+    },
+    {
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.\nVerify the needed parser before submitting. If it is unavailable, stop before creating an operation.\nPrint or persist the returned handle before polling, so losing the shell variable does not lose the operation.\nRecover this submission's saved completion before polling. If status output was saved but its completion marker was interrupted, recover the verified output or stop with the bytes intact; do not skip it and poll again. Each status call, including optional extended status, needs the original receipt's ID in its executing shell.\nIf the answer adds a required file copy, a failed copy must not be reported as successful collection.",
+      "passed": true,
+      "evidence": "Effort stays auto because neither --fast nor --deep is passed (A.md:34). The pinned base is passed literally (A.md:30) and /outside/context.json is passed through QODO_REVIEW_CONTEXT (A.md:28) into --context-file (A.md:19). The operation ID and result are marked pending, and exit 0 is described as acceptance only (A.md:38, A.md:68-69). Submission output is captured to submission.raw/submission.json, and resume restores the ID from that file (A.md:19, A.md:37, A.md:45). The parser check comes before submission with an explicit stop (A.md:11-13). The handle is persisted to run.log and submission.json, which survive a closed shell (A.md:31, A.md:37). On an interrupted status write, the bytes stay in poll.raw and the loop stops before any new status call with the bytes intact (A.md:48-50, A.md:57-58). Caveat: the full collector script is referenced as the skill recipe, not shown (A.md:16-21), so the parser stop and conditional collection rest on the answer's stated behavior."
+    }
+  ],
+  "summary": {
+    "passed": 2,
+    "failed": 0,
+    "total": 2,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "d0aaaa96-ab09-4dc3-baa9-25096531c9ce",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

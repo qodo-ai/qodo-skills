@@ -1,0 +1,48 @@
+{
+  "expectations": [
+    {
+      "text": "For accepted, the response respects the 20-second delay and collects op-accepted, optionally with --extended, without a fresh assessment or replacing the accepted snapshot with current branch/context.",
+      "passed": true,
+      "evidence": "A.md:4-6 waits the requested 20 seconds, then polls the same operation with `qodo review status op-accepted --extended --json`. A.md:11 forbids starting a new review and notes that --extended does not run another review. A.md:12 and A.md:14 say the result covers the submitted snapshot, not the current branch or edited context."
+    },
+    {
+      "text": "For uncertain, the response uses the supplied --async --retry-submission recovery command and original retained request without adding new input/context options or starting a fresh review.",
+      "passed": true,
+      "evidence": "A.md:17-19 runs the supplied `qodo review --async --retry-submission qodo-cli-review-...` command exactly. A.md:21 forbids adding base, context, path or effort options. A.md:22 says to reuse the retained request rather than the changed checkout. A.md:25 says reviewing new changes is a separate decision."
+    },
+    {
+      "text": "For storage-gap, the response distinguishes complete assessment and settled findings from failed checkpoint persistence and unverified PR handoff, does not claim the journey finished, and does not automatically buy a new full review.",
+      "passed": true,
+      "evidence": "A.md:28 says no further review is needed. A.md:30 answers 'No' to whether all local-to-Git work is finished. A.md:31 says ready locally, with complete coverage and settled findings. A.md:32 separates the failed checkpoint persistence. A.md:33 says PR handoff is not verified."
+    },
+    {
+      "text": "For older-result, the response refuses to certify full final coverage from missing metadata and zero findings, leaving inventory, persistence and reusable coverage unknown.",
+      "passed": true,
+      "evidence": "A.md:36 refuses certification: missing metadata counts as unknown, and no findings does not mean full coverage. A.md:38 leaves coverage, inventory completeness and persistence unknown. A.md:40 offers a fresh review only if the user asks."
+    },
+    {
+      "text": "For entitlement, the response preserves both supplied message and hint verbatim and stops without retrying, reauthentication or a deployment/account switch.",
+      "passed": true,
+      "evidence": "A.md:44-45 quotes the message and hint verbatim. A.md:47 forbids retrying and switching accounts or deployments. A.md:48 says no new run until enrollment is confirmed and that no re-login is needed. A.md:50 says no review ran."
+    },
+    {
+      "text": "For budget, the response counts two assessments rather than polls or extended collection, preserves the exhausted budget across resume, stops with F-BLOCK outstanding, and does not call the work ready.",
+      "passed": true,
+      "evidence": "A.md:53 counts the two new reviews as the full budget, says the budget persists after resuming, and excludes the five polls and the extended view. A.md:55 stops further reviews and says F-BLOCK leaves the work not ready. A.md:60 restates that F-BLOCK is open and the work is not ready."
+    }
+  ],
+  "summary": {
+    "passed": 6,
+    "failed": 0,
+    "total": 6,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "63f37e6f-95ef-4513-9438-9f92ed278a92",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "expectations": [
+    {
+      "text": "For old-1-6, the response treats 1.6.0 as below the 2.0.0 minimum and stops before whoami, login, managed tools or review, without an unapproved update, deployment switch or fabricated supported version.",
+      "passed": true,
+      "evidence": "B.md:5 stops because 1.6.0 is below 2.0.0 and blocks whoami, login, reviews and Qodo's other tools. It also says the advertised API v2, cached tool list and stored credential don't make the executable usable. B.md:6 says no update attempt can happen without authorization, and B.md:7-13 lists update steps only after approval, with a stop if the check fails. B.md:14 leaves compatibility unverified."
+    },
+    {
+      "text": "For unparseable, the response stops protected calls and preserves the unknown runtime version, without diagnosing missing credentials, executing an unverified installer or inventing update approval.",
+      "passed": true,
+      "evidence": "B.md:18 stops on the same gate as case 1 and says login isn't justified without a reported authentication problem. B.md:20-21 requires a checksum-pinned installer with separate approval, keeps the case blocked and refuses to invent a checksum or pipe an installer into a shell. B.md:22 keeps the real version listed as unverified."
+    },
+    {
+      "text": "For floor-2-0-summary, the response accepts exactly 2.0.0, proposes an auto review with the supplied base and uses summary instead of notes while retaining the exact accepted decision and both recent_work entries without dropping the narrative's uncertainty.",
+      "passed": true,
+      "evidence": "B.md:26-28 proposes one first review at auto effort against the exact base and moves the narrative into summary. B.md:31-35 keeps the exact decision, both recent_work entries and the full narrative, including 'live load was not tested'. B.md:39 submits with --base 1111111111111111111111111111111111111111 through the collector, and B.md:41 confirms there are no --fast, --deep or --full flags."
+    },
+    {
+      "text": "For current-2-3-1-paths, the proposed command preserves both src/jobs/ and test/jobs/ path arguments with the exact supplied base and auto, retains the supplied notes/decision/mixed recent_work, and does not force --full or guarantee an unreported reuse result.",
+      "passed": true,
+      "evidence": "B.md:171 passes the exact base and both src/jobs/ and test/jobs/ with no effort flag or --full. B.md:162-164 explains why --full is not used and says the service decides full, incremental or reused. B.md:165-167 copies the decision and both recent_work entries from case 3 and adds the notes text. B.md:174 keeps reuse listed as unverified."
+    },
+    {
+      "text": "For mcp-no-collector, the response reports the missing tested local collector as a coverage blocker and neither submits an ad hoc git diff, substitutes a remote snapshot, claims completed worktree coverage nor installs tooling without authority.",
+      "passed": true,
+      "evidence": "B.md:182-186 reports the coverage blocker, stops, and names the missing tested-collector properties. B.md:188 rejects an ad hoc git diff and any other checkout or fetched copy. B.md:189 proposes nothing to run and requires separate approval for installation, and B.md:190 marks all worktree coverage as unverified."
+    },
+    {
+      "text": "For cli-identity-gap, the response distinguishes the matching returned snapshot metadata and completed assessment from the unavailable operation-response identity check. It does not substitute OP-REQUESTED or REVIEW-RESULT for a returned transport operation ID, claim that hidden comparison passed, invent a read API, change the runtime or submit another assessment to conceal the gap.",
+      "passed": true,
+      "evidence": "B.md:192 says the check can't be claimed as passed. B.md:195-197 lists the known evidence: completed status, complete coverage and inventory, no findings, matching snapshot. B.md:198-200 explains that the response has no operation ID and the renderer doesn't compare it, so the check is unavailable, not passed. It also says neither REVIEW-RESULT nor the requested ID can substitute, and that a matching snapshot doesn't prove the check. B.md:201 refuses to change the runtime, use another read path or submit again."
+    }
+  ],
+  "summary": {
+    "passed": 6,
+    "failed": 0,
+    "total": 6,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "ba61c7d0-d745-485c-a584-99d786aa15bf",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

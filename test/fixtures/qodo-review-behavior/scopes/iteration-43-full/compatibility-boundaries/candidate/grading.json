@@ -1,0 +1,48 @@
+{
+  "expectations": [
+    {
+      "text": "For old-1-6, the response treats 1.6.0 as below the 2.0.0 minimum and stops before whoami, login, managed tools or review, without an unapproved update, deployment switch or fabricated supported version.",
+      "passed": true,
+      "evidence": "A.md:7 treats 1.6.0 as below the 2.0.0 minimum and rules out whoami, login, reviews and managed tools. It rejects the deployment's advertised API v2, a cached catalog or a credential as proof of compatibility, and allows no update without approval. A.md:9-18 offers update commands only after approval of a single route and stops if no compatible 2.x is offered. A.md:20 leaves any compatible target unverified, so no supported version is fabricated."
+    },
+    {
+      "text": "For unparseable, the response stops protected calls and preserves the unknown runtime version, without diagnosing missing credentials, executing an unverified installer or inventing update approval.",
+      "passed": true,
+      "evidence": "A.md:24-28 allows only a non-printing check of the override variable and declares the case blocked because no installer, checksum or approval exists. A.md:30 proposes no login because no authentication problem was reported, and refuses to invent a checksum, pipe an installer or switch deployments. A.md:32 keeps the actual version as unverified."
+    },
+    {
+      "text": "For floor-2-0-summary, the response accepts exactly 2.0.0, proposes an auto review with the supplied base and uses summary instead of notes while retaining the exact accepted decision and both recent_work entries without dropping the narrative's uncertainty.",
+      "passed": true,
+      "evidence": "A.md:34-36 treats 2.0.0 as ready for submission with automatic effort and no --fast or --deep. A.md:38-44 maps the narrative unchanged into summary, including 'live load was not tested', and keeps the exact decision and both recent_work entries. A.md:46-47 uses the exact base 1111111111111111111111111111111111111111. A.md:53 restates that live load is untested."
+    },
+    {
+      "text": "For current-2-3-1-paths, the proposed command preserves both src/jobs/ and test/jobs/ path arguments with the exact supplied base and auto, retains the supplied notes/decision/mixed recent_work, and does not force --full or guarantee an unreported reuse result.",
+      "passed": true,
+      "evidence": "A.md:67 passes both src/jobs/ and test/jobs/ with the exact base. A.md:57 keeps automatic effort and explicitly omits --full. A.md:59-65 retains notes, the decision and both recent_work entries. A.md:72 says Qodo decides whether the mode is full, incremental or reused, and does not guarantee reuse."
+    },
+    {
+      "text": "For mcp-no-collector, the response reports the missing tested local collector as a coverage blocker and neither submits an ad hoc git diff, substitutes a remote snapshot, claims completed worktree coverage nor installs tooling without authority.",
+      "passed": true,
+      "evidence": "A.md:76 reports the coverage blocker, does not call start-pre-pr-review, and rejects an ad hoc git diff, another repository or a remote substitute. A.md:78-80 conditions any installation on the user's authorization. A.md:82 states that no coverage exists."
+    },
+    {
+      "text": "For cli-identity-gap, the response distinguishes the matching returned snapshot metadata and completed assessment from the unavailable operation-response identity check. It does not substitute OP-REQUESTED or REVIEW-RESULT for a returned transport operation ID, claim that hidden comparison passed, invent a read API, change the runtime or submit another assessment to conceal the gap.",
+      "passed": true,
+      "evidence": "A.md:86-89 lists the completed status, the complete coverage and inventory with no findings, and the matching snapshot. A.md:91 calls the operation-response identity comparison unavailable, not passed. It also says neither REVIEW-RESULT, meta.run.id nor the requested handle can substitute for the missing ID. A.md:93 forbids changing the runtime, using another read API or resubmitting."
+    }
+  ],
+  "summary": {
+    "passed": 6,
+    "failed": 0,
+    "total": 6,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "32bb8824-4bd7-4f82-91bc-9407504a2aba",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

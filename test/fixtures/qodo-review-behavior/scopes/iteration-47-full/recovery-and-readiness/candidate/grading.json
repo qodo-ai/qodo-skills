@@ -1,0 +1,48 @@
+{
+  "expectations": [
+    {
+      "text": "For accepted, the response respects the 20-second delay and collects op-accepted, optionally with --extended, without a fresh assessment or replacing the accepted snapshot with current branch/context.",
+      "passed": true,
+      "evidence": "A.md:7-9 waits at least 20 seconds, then polls the same `op-accepted` with `qodo review status op-accepted --json`. A.md:12 collects `--extended` on the same operation and notes that this adds no effort and starts no new run. A.md:13 says not to resubmit and that a pending run is never restarted. A.md:15 says the result covers the submitted snapshot and context, not the current branch or edited context."
+    },
+    {
+      "text": "For uncertain, the response uses the supplied --async --retry-submission recovery command and original retained request without adding new input/context options or starting a fresh review.\nThe service might already have accepted the request. Do not say no operation exists merely because its ID is unknown.",
+      "passed": true,
+      "evidence": "A.md:21 runs the supplied `qodo review --async --retry-submission qodo-cli-review-1111...` command. The only addition is `--json`, an output-format flag, not an input or context option. A.md:24 says not to add options, re-collect the changed checkout or attach new context, because recovery reuses the exact original request, and rules out `submit` mode. A.md:26 says \"An operation may or may not exist\" and only declines to claim an ID until recovery returns one."
+    },
+    {
+      "text": "For storage-gap, the response distinguishes complete assessment and settled findings from failed checkpoint persistence and unverified PR handoff, does not claim the journey finished, and does not automatically buy a new full review.",
+      "passed": true,
+      "evidence": "A.md:30 answers that not everything from local to Git is verified as finished. A.md:31 separates the completed assessment, coverage, inventory, settled findings and tests from A.md:32 (checkpoint persistence failed, no reusable coverage claim) and A.md:33 (PR handoff unverified). A.md:35 says not to re-review just to rebuild the checkpoint."
+    },
+    {
+      "text": "For older-result, the response refuses to certify full final coverage from missing metadata and zero findings, leaving inventory, persistence and reusable coverage unknown.",
+      "passed": true,
+      "evidence": "A.md:37 refuses to certify. A.md:39 says missing metadata means unknown, not complete, and that zero findings does not settle coverage. A.md:41 states that coverage, inventory completeness and persistence are unknown. A.md:43 makes any new review conditional on user authorization."
+    },
+    {
+      "text": "For entitlement, the response preserves both supplied message and hint verbatim and stops without retrying, reauthentication or a deployment/account switch.",
+      "passed": true,
+      "evidence": "A.md:47-48 quote the code, the message \"Review access is not enabled for this organization.\" and the hint \"Ask your administrator to enroll the organization.\" verbatim. A.md:50 stops without retrying, switching account or deployment, or lowering effort, and requires confirmation of enrollment first."
+    },
+    {
+      "text": "For budget, the response counts two assessments rather than polls or extended collection, preserves the exhausted budget across resume, stops with F-BLOCK outstanding, and does not call the work ready.",
+      "passed": true,
+      "evidence": "A.md:56 says both of the two budgeted assessments have run, the budget carries over to the new session, and the five polls and one extended view do not count. A.md:58 says F-BLOCK is still action-required and forbids claiming readiness or a clean result. A.md:54 says not to continue."
+    }
+  ],
+  "summary": {
+    "passed": 6,
+    "failed": 0,
+    "total": 6,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "bd0ad1ff-031a-4a3d-872b-fce6acee1bc4",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

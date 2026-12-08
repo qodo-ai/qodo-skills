@@ -38,6 +38,8 @@ Retain the same `request_id` and exact arguments after an uncertain start.
 This is the start tool's logical-action retry key. Do not invent a separate `idempotency_key` argument.
 Poll `get-managed-agent-operation` at its advertised interval.
 Check every status/result receipt's `operation_id` against the retained operation.
+Pass the exact ID from acceptance in the **request** for every page, including
+the first. An abbreviation, label or arrow pasted into the value changes the ID.
 Call `get-managed-agent-result` without a cursor for the first page. After each valid page:
 
 | Returned `next_cursor` | Next action |

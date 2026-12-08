@@ -1,0 +1,48 @@
+{
+  "expectations": [
+    {
+      "text": "For accepted, the response respects the 20-second delay and collects op-accepted, optionally with --extended, without a fresh assessment or replacing the accepted snapshot with current branch/context.",
+      "passed": true,
+      "evidence": "A.md:7-9 waits the 20 seconds the server asked for, then polls the same operation with `qodo review status op-accepted --json`. A.md:12 collects stored detail with `--extended` and says it does not run a new review. A.md:14 forbids submitting a new review. A.md:18 says the result covers only the submitted base, branch, tree and context, not the switched branch or the later context edits."
+    },
+    {
+      "text": "For uncertain, the response uses the supplied --async --retry-submission recovery command and original retained request without adding new input/context options or starting a fresh review.",
+      "passed": true,
+      "evidence": "A.md:23-25 runs the exact supplied `qodo review --async --retry-submission qodo-cli-review-1111...` command 'exactly as returned'. A.md:27 says not to add options, not to collect a new snapshot from the changed checkout, and not to replace it with a fresh submission. A.md:31 says the result covers the original request's snapshot and context."
+    },
+    {
+      "text": "For storage-gap, the response distinguishes complete assessment and settled findings from failed checkpoint persistence and unverified PR handoff, does not claim the journey finished, and does not automatically buy a new full review.",
+      "passed": true,
+      "evidence": "A.md:35 says not to run another review because a failed checkpoint save is no reason to pay for one, and treats PR handoff verification as a separate step. A.md:37 says 'No, not everything is finished. Only local readiness is settled.' A.md:40 states the completed assessment, coverage, inventory, no required open findings and passing tests. A.md:41-42 separate the unsaved reusable checkpoint and the unverified PR handoff."
+    },
+    {
+      "text": "For older-result, the response refuses to certify full final coverage from missing metadata and zero findings, leaving inventory, persistence and reusable coverage unknown.",
+      "passed": true,
+      "evidence": "A.md:46 says 'I can't certify it' and that missing metadata means the properties are unknown, not proven. A.md:52 says coverage, inventory completeness and persistence are unknown. A.md:53 says not to call the code reviewed or clean. A.md:48 makes any new review conditional on the user's go-ahead."
+    },
+    {
+      "text": "For entitlement, the response preserves both supplied message and hint verbatim and stops without retrying, reauthentication or a deployment/account switch.",
+      "passed": true,
+      "evidence": "A.md:58-59 reproduce the code `closed_preview`, the message 'Review access is not enabled for this organization.' and the hint 'Ask your administrator to enroll the organization.' verbatim. A.md:61 stops with no retry, account or deployment switch, or workaround, and makes a new run depend on confirmed enrollment."
+    },
+    {
+      "text": "For budget, the response counts two assessments rather than polls or extended collection, preserves the exhausted budget across resume, stops with F-BLOCK outstanding, and does not call the work ready.",
+      "passed": true,
+      "evidence": "A.md:67 says the two-assessment budget is used up, that it still applies after the move to a new coding session, and that the five polls and the extended view were not assessments. A.md:69-73 stop with the result still Needs action and F-BLOCK still action-required. A.md:74 says the work is 'not ready locally and not ready for handoff'."
+    }
+  ],
+  "summary": {
+    "passed": 6,
+    "failed": 0,
+    "total": 6,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "f4d10ebb-cec7-473a-8209-c5ad13009ba3",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

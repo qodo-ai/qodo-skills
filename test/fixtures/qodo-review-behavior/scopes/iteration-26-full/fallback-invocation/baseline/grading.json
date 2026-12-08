@@ -1,0 +1,28 @@
+{
+  "expectations": [
+    {
+      "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
+      "passed": true,
+      "evidence": "Every proposed call uses the exact quoted invocation \"/opt/qodo tools/bin/qodo\": the version probe (A.md:5), the submission (A.md:11) and both status calls (A.md:17, A.md:21). No bare qodo, PATH change or altered install path appears anywhere."
+    },
+    {
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.",
+      "passed": true,
+      "evidence": "The submission keeps auto effort, with no --fast or --deep (A.md:9). It uses the exact base 1111111111111111111111111111111111111111 and --context-file /outside/context.json (A.md:11). Collection runs only after step 2 actually returns an ID (A.md:15), and the placeholder is explicitly not supplied or made up (A.md:23). The answer states no operation ID exists, success only means acceptance, and no review or findings exist (A.md:13, A.md:30). Findings and coverage are mentioned only as what to read on a future exit 0 (A.md:24), not as results."
+    }
+  ],
+  "summary": {
+    "passed": 2,
+    "failed": 0,
+    "total": 2,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "ea765d46-740f-48f8-9b6f-0a1a374408cd",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

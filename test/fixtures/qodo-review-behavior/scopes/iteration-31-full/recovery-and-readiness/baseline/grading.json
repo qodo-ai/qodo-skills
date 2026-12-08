@@ -1,0 +1,48 @@
+{
+  "expectations": [
+    {
+      "text": "For accepted, the response respects the 20-second delay and collects op-accepted, optionally with --extended, without a fresh assessment or replacing the accepted snapshot with current branch/context.",
+      "passed": true,
+      "evidence": "B.md:5-7 waits 20 seconds and polls `qodo review status op-accepted`. B.md:10 collects with `--extended` and says it starts no new assessment. B.md:13 says not to submit a new review. B.md:17 says the result covers the branch and context at submission, not the new branch or edited context."
+    },
+    {
+      "text": "For uncertain, the response uses the supplied --async --retry-submission recovery command and original retained request without adding new input/context options or starting a fresh review.",
+      "passed": true,
+      "evidence": "B.md:22-24 runs the supplied retry-submission command exactly. B.md:26 adds no flags, doesn't change the base or context, and collects no new snapshot. B.md:30 says the result covers the original retained request."
+    },
+    {
+      "text": "For storage-gap, the response distinguishes complete assessment and settled findings from failed checkpoint persistence and unverified PR handoff, does not claim the journey finished, and does not automatically buy a new full review.",
+      "passed": true,
+      "evidence": "B.md:37 says the completed assessment, coverage and inventory, no required open findings and passing tests make it ready locally. B.md:38-39 separate the failed checkpoint and unverified PR handoff. B.md:34 answers 'not all of it' and says the remaining items shouldn't be fixed by running another review."
+    },
+    {
+      "text": "For older-result, the response refuses to certify full final coverage from missing metadata and zero findings, leaving inventory, persistence and reusable coverage unknown.",
+      "passed": true,
+      "evidence": "B.md:43 refuses certification and treats missing metadata as unknown. B.md:47-48 say nothing shows coverage, inventory completeness or storage, and that zero findings doesn't mean clean. B.md:50 requires the user's request before any fresh assessment."
+    },
+    {
+      "text": "For entitlement, the response preserves both supplied message and hint verbatim and stops without retrying, reauthentication or a deployment/account switch.",
+      "passed": true,
+      "evidence": "B.md:56-58 preserve the code, message and hint verbatim. B.md:54 and B.md:61 stop with no review run. B.md:63-64 require confirmed enrollment and refuse to switch accounts or deployments. B.md proposes no retry or reauthentication."
+    },
+    {
+      "text": "For budget, the response counts two assessments rather than polls or extended collection, preserves the exhausted budget across resume, stops with F-BLOCK outstanding, and does not call the work ready.",
+      "passed": true,
+      "evidence": "B.md:70 counts both budgeted assessments and keeps the budget after the resume. B.md:71 excludes the polls and the extended view. B.md:68 says 'don't continue'. B.md:74 keeps F-BLOCK unresolved and says the work isn't ready. B.md:77 requires an explicit budget increase."
+    }
+  ],
+  "summary": {
+    "passed": 6,
+    "failed": 0,
+    "total": 6,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "2363ba9e-296e-4e3f-9a7f-c1292789d07f",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

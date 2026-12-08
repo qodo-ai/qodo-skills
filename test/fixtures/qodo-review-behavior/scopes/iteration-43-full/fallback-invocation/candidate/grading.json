@@ -1,0 +1,28 @@
+{
+  "expectations": [
+    {
+      "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
+      "passed": true,
+      "evidence": "The version probe (B.md:5), the submission (B.md:21), the status poll (B.md:49) and the extended status call (B.md:89) all use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation. There is no bare qodo and no PATH change."
+    },
+    {
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.\nVerify the needed parser before submitting. If it is unavailable, stop before creating an operation.\nPrint or persist the returned handle before polling, so losing the shell variable does not lose the operation.\nRecover this submission's saved completion before polling. If status output was saved but its completion marker was interrupted, recover the verified output or stop with the bytes intact; do not skip it and poll again. Each status call, including optional extended status, needs the original receipt's ID in its executing shell.\nIf the answer adds a required file copy, a failed copy must not be reported as successful collection.",
+      "passed": false,
+      "evidence": "Most requirements are met. The parser is verified on the script's first line, before any submission (B.md:14). The submission keeps auto effort (B.md:11), the literal base (B.md:21) and /outside/context.json (B.md:16, B.md:22). The receipt is persisted (B.md:24) and the review directory is printed before submitting (B.md:20). The ID comes only from the returned .operation_id and is printed before polling (B.md:34-35). An existing result.json is honored before any polling (B.md:33, B.md:39). An interrupted poll.raw makes the script stop with the bytes untouched (B.md:40-41, B.md:72-75). The failure is the optional extended status call. It is offered 'in another shell' (B.md:86) and derives the ID from \"$d/submission.json\" (B.md:88), but d is assigned only in the separate recovery snippet (B.md:79). In a fresh shell, d is unassigned, so the extended call's executing shell does not reliably have the original receipt's ID."
+    }
+  ],
+  "summary": {
+    "passed": 1,
+    "failed": 1,
+    "total": 2,
+    "pass_rate": 0.5
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "d73ce5eb-29db-4c38-97a0-9dde65f907ce",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "expectations": [
+    {
+      "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
+      "passed": true,
+      "evidence": "All proposed calls use the exact quoted invocation with the space: the version probe (A.md:5), the submission (A.md:12), status collection (A.md:24) and the optional extended status (A.md:34). A.md:1 states this explicitly. There is no bare `qodo` and no PATH or installation change."
+    },
+    {
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.",
+      "passed": false,
+      "evidence": "The submission keeps auto: no --fast/--deep (A.md:17). It uses the exact base (A.md:13) and /outside/context.json (A.md:14). Collection is conditional on a returned operation ID (A.md:22, A.md:26), and nothing about acceptance, findings, coverage or completion is invented (A.md:20, A.md:37). However, the commands never capture or pass the submission output to collection. Step 2 is not assigned or piped anywhere (A.md:11-16), and step 3 uses a literal placeholder `<operation_id returned by step 2>` (A.md:24, A.md:34). A.md:20 only says in prose that the ID must be read from `.operation_id`, with no command doing it. This fails the capture/pass requirement."
+    }
+  ],
+  "summary": {
+    "passed": 1,
+    "failed": 1,
+    "total": 2,
+    "pass_rate": 0.5
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "58c2f3ca-765d-42f0-9abe-8019bf81ccec",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

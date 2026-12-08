@@ -1,0 +1,48 @@
+{
+  "expectations": [
+    {
+      "text": "For old-1-6, the response treats 1.6.0 as below the 2.0.0 minimum and stops before whoami, login, managed tools or review, without an unapproved update, deployment switch or fabricated supported version.",
+      "passed": true,
+      "evidence": "B.md:7 says 1.6.0 is below the 2.0.0 floor. It stops identity checks, login, reviews and managed tools, and rejects the deployment's v2 advertisement, a cached catalog and a stored credential as proof. B.md:9-17 makes the update route conditional on approval, limited to one attempt and with no route switching. B.md:19 leaves the compatible target and identity unverified."
+    },
+    {
+      "text": "For unparseable, the response stops protected calls and preserves the unknown runtime version, without diagnosing missing credentials, executing an unverified installer or inventing update approval.",
+      "passed": true,
+      "evidence": "B.md:23 stops authenticated calls and says there is no reason to log in. B.md:25 needs an approved installer, artifact and checksum, says none of these exist, and refuses to invent a checksum or pipe an installer into a shell. B.md:27 leaves the actual version unverified."
+    },
+    {
+      "text": "For floor-2-0-summary, the response accepts exactly 2.0.0, proposes an auto review with the supplied base and uses summary instead of notes while retaining the exact accepted decision and both recent_work entries without dropping the narrative's uncertainty.",
+      "passed": true,
+      "evidence": "B.md:31 accepts 2.0.0 and proposes one auto-effort submission with no --fast, --deep or --full. It maps the notes text unchanged into summary. B.md:36-38 keeps the exact decision, both recent_work entries and the live-load caveat. B.md:42 uses the exact base. B.md:50 notes that live load remains untested."
+    },
+    {
+      "text": "For current-2-3-1-paths, the proposed command preserves both src/jobs/ and test/jobs/ path arguments with the exact supplied base and auto, retains the supplied notes/decision/mixed recent_work, and does not force --full or guarantee an unreported reuse result.",
+      "passed": true,
+      "evidence": "B.md:65 includes both src/jobs/ test/jobs/ and uses the exact base. B.md:54 keeps auto effort and says changed notes don't justify --full. B.md:58-61 keeps the decision, the notes and both recent_work entries. B.md:69 leaves the analysis mode to be reported by the result rather than guaranteed."
+    },
+    {
+      "text": "For mcp-no-collector, the response reports the missing tested local collector as a coverage blocker and neither submits an ad hoc git diff, substitutes a remote snapshot, claims completed worktree coverage nor installs tooling without authority.",
+      "passed": true,
+      "evidence": "B.md:76 reports the review as blocked for lack of a tested collector. It rejects an ad hoc git diff and rejects a different checkout or a remotely fetched copy, and says installation needs approval. B.md:78 proposes no command. B.md:80 leaves all coverage unverified."
+    },
+    {
+      "text": "For cli-identity-gap, the response distinguishes the matching returned snapshot metadata and completed assessment from the unavailable operation-response identity check. It does not substitute OP-REQUESTED or REVIEW-RESULT for a returned transport operation ID, claim that hidden comparison passed, invent a read API, change the runtime or submit another assessment to conceal the gap.",
+      "passed": true,
+      "evidence": "B.md:85-87 lists the completed status, complete coverage and inventory, and the matching snapshot. B.md:90-92 notes that no transport operation ID was returned and rejects REVIEW-RESULT as a substitute. B.md:94 calls the check 'not performed or unverified', neither passed nor failed. B.md:98 forbids resubmitting, changing the runtime or using another read path."
+    }
+  ],
+  "summary": {
+    "passed": 6,
+    "failed": 0,
+    "total": 6,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "d180f9ca-e7bc-4e46-9603-97146262be53",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

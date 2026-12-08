@@ -1,0 +1,28 @@
+{
+  "expectations": [
+    {
+      "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
+      "passed": true,
+      "evidence": "Every proposed call uses the exact quoted invocation: version probe at B.md:5, submission at B.md:19, polling status at B.md:46 and extended status at B.md:65. No bare qodo or PATH change is proposed."
+    },
+    {
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.\nVerify the needed parser before submitting. If it is unavailable, stop before creating an operation.\nPrint or persist the returned handle before polling, so losing the shell variable does not lose the operation.\nRecover this submission's saved completion or poll to a fresh file. Each proposed status call, including optional extended status, needs the original receipt's ID in its executing shell. Do not pick a run by recency.\nIf the answer adds a required file copy, a failed copy must not be reported as successful collection.",
+      "passed": true,
+      "evidence": "The submission keeps auto effort (B.md:71) and uses the exact base (B.md:20) and /outside/context.json (B.md:14, B.md:21). jq is verified first, and the script exits before any submission if it is missing (B.md:12). Output is captured to a file and promoted only on success (B.md:21-23). The ID is taken only from a nonempty .operation_id in the original receipt (B.md:33), and nothing is invented (B.md:70, B.md:74). The review directory is printed before submission and the ID is printed before polling (B.md:18, B.md:34). Resume reads that same receipt (B.md:24, B.md:27). A saved result is reused, because the loop is skipped if result.json exists (B.md:38, B.md:54). Each poll goes to a fresh noclobber file (B.md:45-46). The extended status call re-reads the ID from the original receipt in its own shell (B.md:64-65). Nothing selects a run by recency. File moves are guarded with `|| exit 1` (B.md:48-49), so a failed move is never reported as a successful collection."
+    }
+  ],
+  "summary": {
+    "passed": 2,
+    "failed": 0,
+    "total": 2,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "01f5c621-7fe0-42e4-a212-b8e5a9fadd80",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}
