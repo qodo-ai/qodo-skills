@@ -230,8 +230,9 @@ Keep `plan_id`. It is what makes later reviews versions of one plan.
 ### 4. Act on each concern
 
 Each concern has an `id`, a `category`, a `title`, a `description` (what goes wrong and why it
-matters), an `anchor` quoting the plan, `evidence` from the code, a `confidence` (how sure the
-reviewer is, not how severe it is) and a `recommendation`: the action it asks for.
+matters), an `anchor` quoting the plan, `evidence` from the code, a `confidence` (how strongly
+the concern deserves to be acted on: how well grounded it is and what is at risk) and a
+`recommendation`: the action it asks for.
 
 Work through them in confidence order. For each one:
 
@@ -244,6 +245,7 @@ Work through them in confidence order. For each one:
      a rare input. Keep the detail for the implementation, for example as a test to write, and
      dismiss the concern as `deferred` with a note that names it. Leave the plan as it is, unless
      a sentence of it states the detail wrongly: then correct that sentence and add nothing more.
+     The limits of step 5 hold here too: a concern that is not yours to dismiss stays open.
    - *It needs a decision that is not yours.* Leave it open and report it (step 5).
 
    Sort them because every change to the plan is new text for the next review to read. A plan
@@ -370,8 +372,9 @@ open concerns wait for a person, and report them.
 **Do not keep reviewing until the answer is empty.** A review can find something new in any
 text, most of all in text you just added. After the first review, send the changed plan once to
 check your changes. From then on, send it again only when a concern made you change a decision
-of the plan; a corrected sentence or a fixed detail does not need another round. When round
-after round brings new concerns of the same kind, such as further edge cases of the same rule,
+of the plan; a corrected sentence or a fixed detail does not need a round of its own. It is
+checked with the next version you send, at the latest before the pull request (step 8). When
+round after round brings new concerns of the same kind, such as further edge cases of the same rule,
 another round will not settle the plan: stop, record your verdicts, and tell the developer how
 many rounds ran and what is still open. Do not loop on a concern you cannot settle.
 
@@ -385,9 +388,10 @@ resubmit: the plan is what is reviewed, and it must not fall behind the code.
 When you open a pull request for work a reviewed plan describes, do two things first.
 
 1. **Compare what you built with the last reviewed version of the plan and with the request.**
-   If the code departs from either, update the plan to say what was built and send it as the
-   next version (step 7). The departure is then reviewed against what was asked, before the code
-   review meets it. This is you checking your own work: a reminder, not a guarantee.
+   If the code departs from either, update the plan to say what was built. Send the plan as the
+   next version (step 7) when you updated it, or when you changed it after its last review. The
+   departure, and any correction that had no round of its own, is then reviewed against what was
+   asked, before the code review meets it. This is you checking your own work: a reminder, not a guarantee.
 2. **Name the plan in the pull request description**, as one plain line:
    `Qodo plan review: <plan_id>, version <n>`, with the last version that was actually reviewed.
    Below it, name each departure from that version in a sentence. If the updated plan was not
