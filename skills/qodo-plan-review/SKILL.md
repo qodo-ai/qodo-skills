@@ -243,8 +243,9 @@ Work through them in confidence order. For each one:
      the plan, not the code that will carry it out.
    - *It is a detail the code and its tests will settle:* an edge case, how something is computed,
      a rare input. Keep the detail for the implementation, for example as a test to write, and
-     dismiss the concern as `deferred` with a note that names it. Leave the plan as it is, unless
-     a sentence of it states the detail wrongly: then correct that sentence and add nothing more.
+     dismiss the concern as `deferred` with a note that names it, and leave the plan as it is.
+     If a sentence of the plan states the detail wrongly, correct that sentence, add nothing
+     more, and record `addressed` instead: the plan changed, so the next review checks it.
      The limits of step 5 hold here too: a concern that is not yours to dismiss stays open.
    - *It needs a decision that is not yours.* Leave it open and report it (step 5).
 
@@ -380,18 +381,18 @@ many rounds ran and what is still open. Do not loop on a concern you cannot sett
 
 An identical resubmission is not reviewed again: the command exits with code 3 and the answer
 carries `"status": "no_changes"`. That is the expected answer for an unchanged plan, not an error
-to retry. If you addressed a concern in the code, change the plan to say what was done, then
-resubmit: the plan is what is reviewed, and it must not fall behind the code.
+to retry. If you addressed a concern in the code, change the plan to say what was done: the plan
+is what is reviewed, and it must not fall behind the code. Send it by the rule above.
 
 ### 8. Before the pull request
 
 When you open a pull request for work a reviewed plan describes, do two things first.
 
-1. **Compare what you built with the last reviewed version of the plan and with the request.**
-   If the code departs from either, update the plan to say what was built. Send the plan as the
-   next version (step 7) when you updated it, or when you changed it after its last review. The
-   departure, and any correction that had no round of its own, is then reviewed against what was
-   asked, before the code review meets it. This is you checking your own work: a reminder, not a guarantee.
+1. **Compare what you built with the plan as it stands and with the request.** If the code
+   departs from either, update the plan to say what was built. If the plan now differs from its
+   last reviewed version, send it as the next version (step 7). A departure, and any correction
+   that had no round of its own, is then reviewed against what was asked, before the code review
+   meets it. This is you checking your own work: a reminder, not a guarantee.
 2. **Name the plan in the pull request description**, as one plain line:
    `Qodo plan review: <plan_id>, version <n>`, with the last version that was actually reviewed.
    Below it, name each departure from that version in a sentence. If the updated plan was not
