@@ -236,8 +236,19 @@ reviewer is, not how severe it is) and a `recommendation`: the action it asks fo
 Work through them in confidence order. For each one:
 
 1. **Verify it.** Open the code the evidence cites. A concern can be wrong.
-2. **Do what the recommendation asks, within your task:** change the plan, verify in the code, or
-   leave it open and report it when it needs a decision that is not yours (step 5).
+2. **Decide what kind of concern it is, then act within your task:**
+   - *It changes a decision the plan makes, or the plan would miss something that was asked.* Do
+     what the recommendation asks: change the plan, or verify in the code. Write the decision into
+     the plan, not the code that will carry it out.
+   - *It is a detail the code and its tests will settle:* an edge case, how something is computed,
+     a rare input. Keep the detail for the implementation, for example as a test to write, and
+     dismiss the concern as `deferred` with a note that names it. Leave the plan as it is, unless
+     a sentence of it states the detail wrongly: then correct that sentence and add nothing more.
+   - *It needs a decision that is not yours.* Leave it open and report it (step 5).
+
+   Sort them because every change to the plan is new text for the next review to read. A plan
+   that grows into a description of the code is reviewed like code, and the code review does that
+   better, with the code in front of it.
 3. **Record your verdict as soon as you have acted on it** (steps 5 and 6).
 
 **Scope of the task.** If you were asked only to review the plan, submit it and present the
@@ -353,9 +364,16 @@ not stored.
 
 The answer lists the concerns open now: new ones, ones still open, and any "addressed" the review
 found not addressed. For those, the recommendation starts with what the plan still lacks: fix
-that, not what you fixed before. Repeat steps 4 to 6 until none is open, or until the
-only open concerns wait for a person: then stop and report them. Do not loop on a concern you
-cannot settle.
+that, not what you fixed before. Repeat steps 4 to 6. Stop when none is open, or when the only
+open concerns wait for a person, and report them.
+
+**Do not keep reviewing until the answer is empty.** A review can find something new in any
+text, most of all in text you just added. After the first review, send the changed plan once to
+check your changes. From then on, send it again only when a concern made you change a decision
+of the plan; a corrected sentence or a fixed detail does not need another round. When round
+after round brings new concerns of the same kind, such as further edge cases of the same rule,
+another round will not settle the plan: stop, record your verdicts, and tell the developer how
+many rounds ran and what is still open. Do not loop on a concern you cannot settle.
 
 An identical resubmission is not reviewed again: the command exits with code 3 and the answer
 carries `"status": "no_changes"`. That is the expected answer for an unchanged plan, not an error
