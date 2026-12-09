@@ -389,10 +389,10 @@ is what is reviewed, and it must not fall behind the code. Send it by the rule a
 When you open a pull request for work a reviewed plan describes, do two things first.
 
 1. **Compare what you built with the plan as it stands and with the request.** If the code
-   departs from either, update the plan to say what was built. If the plan now differs from its
-   last reviewed version, send it as the next version (step 7). A departure, and any correction
-   that had no round of its own, is then reviewed against what was asked, before the code review
-   meets it. This is you checking your own work: a reminder, not a guarantee.
+   departs from either, update the plan to say what was built and send it as the next version
+   (step 7), with the request as it now is. Send the plan also when it differs from its last
+   reviewed version for another reason. A departure, and any correction that had no round of its
+   own, is then reviewed against what was asked, before the code review meets it. This is you checking your own work: a reminder, not a guarantee.
 2. **Name the plan in the pull request description**, as one plain line:
    `Qodo plan review: <plan_id>, version <n>`, with the last version that was actually reviewed.
    Below it, name each departure from that version in a sentence. If the updated plan was not
