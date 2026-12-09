@@ -1,6 +1,6 @@
 ---
 name: qodo-plan-review
-description: Review a plan before implementation with Qodo Plan Review, act on each concern and record a verdict on it. Use when a coding task has a plan worth challenging (a PRD, spec, ticket, design doc, in-repo plan file, or the plan you just wrote), and again when that plan changes. Send the developer's own request, when they gave one, and the session's decisions and notes with the plan, since the reviewer cannot see the conversation. Not for a tiny fix with no plan, and not on every turn. Use qodo-review for a local diff and qodo-review-notes to keep reviewer context.
+description: Review a plan before implementation with Qodo Plan Review, act on each concern and record a verdict on it. Use when a coding task has a plan worth challenging (a PRD, spec, ticket, design doc, in-repo plan file, or the plan you just wrote), again when that plan changes, and before opening the pull request for a reviewed plan. Send the developer's own request, when they gave one, and the session's decisions and notes with the plan, since the reviewer cannot see the conversation. Not for a tiny fix with no plan, and not on every turn. Use qodo-review for a local diff and qodo-review-notes to keep reviewer context.
 owner: Qodo
 metadata:
   vendor: qodo
@@ -157,7 +157,8 @@ has any:
   verbatim, as a document: `--document user_intent:<file>`. Not when the request is only a ticket
   or a page you already send as `ticket` / `spec`.
 - `decisions`: choices actually made, each saying who made it (the developer, or you) and the
-  reason when it is known. A proposal nobody chose yet goes in `notes`.
+  reason when it is known. A proposal nobody chose yet goes in `notes`. A change to what was
+  asked for, after the first version, is a decision too (step 7).
 - `notes`: one string with what the plan does not say: requirements and non-goals, constraints,
   what you checked in the code and what you could not, open questions.
 - `recent_work`: on a resubmission, what changed in the plan since the last version and why,
@@ -330,8 +331,25 @@ changed in the plan and why as `recent_work`, then:
 
 ```sh
 qodo plan-review --plan-id <plan_id> --document implementation_plan:plan.md \
+  --document user_intent:<file> --document ticket:<file> \
   --context-file .qodo/plan-review-context.json --json
 ```
+
+**Send the request again, every time.** Repeat every `--document` and `--repo` argument of the
+last submit (the example shows a request and a ticket). The reviewer reads only the documents
+this submit carries; it does not bring back a document from an earlier version. A version sent
+without the request is reviewed without it, on the very round that checks your change against
+what was asked.
+
+**Say when the request changed.** If what the developer asked for changed since the first
+version, say it in `decisions`: what changed, from what to what, and who decided it. Keep the
+original request among the documents and add what replaced it as a further document: the
+developer's new words, verbatim, or the new ticket or spec. A change you made yourself is said
+the same way, as yours.
+Without this the reviewer cannot tell a change that was decided from a plan that moved away
+from what was asked. A decision that changes what is built also goes into the plan itself: a
+submit whose documents did not change is answered `no_changes`, and the context sent with it is
+not stored.
 
 The answer lists the concerns open now: new ones, ones still open, and any "addressed" the review
 found not addressed. For those, the recommendation starts with what the plan still lacks: fix
@@ -343,6 +361,21 @@ An identical resubmission is not reviewed again: the command exits with code 3 a
 carries `"status": "no_changes"`. That is the expected answer for an unchanged plan, not an error
 to retry. If you addressed a concern in the code, change the plan to say what was done, then
 resubmit: the plan is what is reviewed, and it must not fall behind the code.
+
+### 8. Before the pull request
+
+When you open a pull request for work a reviewed plan describes, do two things first.
+
+1. **Compare what you built with the last reviewed version of the plan and with the request.**
+   If the code departs from either, update the plan to say what was built and send it as the
+   next version (step 7). The departure is then reviewed against what was asked, before the code
+   review meets it. This is you checking your own work: a reminder, not a guarantee.
+2. **Name the plan in the pull request description**, as one plain line:
+   `Qodo plan review: <plan_id>, version <n>`, with the last version that was actually reviewed.
+   Below it, name each departure from that version in a sentence. If the updated plan was not
+   reviewed (the review failed, or was not run), say that the departure is not reviewed, and
+   open the pull request all the same. Without this line nothing ties a reviewed plan to the
+   pull request built from it.
 
 ## Configuration
 
@@ -373,6 +406,9 @@ records. When `--context-file` is omitted, the CLI attaches the repository's
 - `MT-NOT-FOUND` from `concerns` means you have no plan with this `plan_id`.
 - A denied or failed write leaves the concern open. Report it; do not record the verdict another
   way.
+- A failure you cannot explain or debug: before digging further, tell the developer and suggest
+  checking whether the Qodo CLI or this skill is missing an update. Automatic updates can be
+  switched off, so an older skill can meet a newer service, or the other way round.
 
 ## Handle a skill update notice
 
