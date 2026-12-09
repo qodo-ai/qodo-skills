@@ -1,6 +1,6 @@
 {
   "name": "@qodo/agent-skills",
-  "version": "2.4.6",
+  "version": "2.4.7",
   "private": true,
   "description": "Canonical Qodo skills and local coding-agent marketplace adapters.",
   "type": "module",

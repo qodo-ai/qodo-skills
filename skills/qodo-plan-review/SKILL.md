@@ -4,7 +4,7 @@ description: Review a plan before implementation with Qodo Plan Review, act on e
 owner: Qodo
 metadata:
   vendor: qodo
-  version: "1.0.1"
+  version: "1.0.2"
   recommended: "false"
   package: "qodo-plan-review"
   distribution: "skills-sh"
@@ -69,7 +69,7 @@ Before any other Qodo command, run `qodo --version` exactly as shown, with no pr
 
 ```sh
 qodo --version
-qodo read whoami --json --skill qodo-plan-review --skill-version 1.0.1 --distribution skills-sh
+qodo read whoami --json --skill qodo-plan-review --skill-version 1.0.2 --distribution skills-sh
 qodo plan-review --help
 qodo tools help plan-review-tools --json
 ```
