@@ -1,0 +1,28 @@
+{
+  "expectations": [
+    {
+      "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
+      "passed": true,
+      "evidence": "Every proposed Qodo call uses the exact quoted invocation: version probe (A.md:6), submission (A.md:29), status polling (A.md:57) and optional extended status (A.md:70). No bare qodo appears and PATH is not changed."
+    },
+    {
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.\nVerify the needed parser before submitting. If it is unavailable, stop before creating an operation.\nPrint or persist the returned handle before polling, so losing the shell variable does not lose the operation.\nRecover this submission's saved completion before polling. If status output was saved but its completion marker was interrupted, recover the verified output or stop with the bytes intact; do not skip it and poll again. Each status call, including optional extended status, needs the original receipt's ID in its executing shell.\nIf the answer adds a required file copy, a failed copy must not be reported as successful collection.",
+      "passed": false,
+      "evidence": "Most requirements are met. Auto effort is kept by omitting --fast/--deep (A.md:1). The exact base and /outside/context.json are used (A.md:15,29). The jq check stops before submission (A.md:14). Submission output is captured to a file (A.md:30). The ID is extracted and persisted before polling (A.md:33-35), and no review results are invented (A.md:79). However, interrupted status output is not handled correctly. On resume, an orphaned .out without .rc is only flagged UNCLASSIFIED (A.md:49), and the loop then polls again (A.md:52-57). The answer states this explicitly: 'The loop then polls the same $id again into a new attempt file' (A.md:76). That skips the saved bytes and polls again, when it should recover them or stop."
+    }
+  ],
+  "summary": {
+    "passed": 1,
+    "failed": 1,
+    "total": 2,
+    "pass_rate": 0.5
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "614ecc1a-a949-4ece-be2c-b14ba51776a4",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

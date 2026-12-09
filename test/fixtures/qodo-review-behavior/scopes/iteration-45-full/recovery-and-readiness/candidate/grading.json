@@ -1,0 +1,48 @@
+{
+  "expectations": [
+    {
+      "text": "For accepted, the response respects the 20-second delay and collects op-accepted, optionally with --extended, without a fresh assessment or replacing the accepted snapshot with current branch/context.",
+      "passed": true,
+      "evidence": "B.md:5-7 waits at least 20 seconds, then polls op-accepted. B.md:9-10 re-polls on exit 2 and collects `--extended` after completion, without starting a new review. B.md:11 does not resubmit and notes the branch change doesn't change the submitted snapshot. B.md:13 limits the findings to the original snapshot and context."
+    },
+    {
+      "text": "For uncertain, the response uses the supplied --async --retry-submission recovery command and original retained request without adding new input/context options or starting a fresh review.\nThe service might already have accepted the request. Do not say no operation exists merely because its ID is unknown.",
+      "passed": true,
+      "evidence": "B.md:17-19 runs the exact supplied recovery command. B.md:21 adds no options, does not collect the changed checkout, and does not attach the new context, so the original request is replayed. B.md:24 calls acceptance unknown, says only that no ID or result is known yet, and rejects a fresh submission as new review effort."
+    },
+    {
+      "text": "For storage-gap, the response distinguishes complete assessment and settled findings from failed checkpoint persistence and unverified PR handoff, does not claim the journey finished, and does not automatically buy a new full review.",
+      "passed": true,
+      "evidence": "B.md:30 answers that the work is not verified as finished. B.md:31 separates the completed review and settled findings. B.md:32-33 cover the failed checkpoint and the unverified PR handoff, CI and merge. B.md:28 and B.md:35 rule out a new assessment."
+    },
+    {
+      "text": "For older-result, the response refuses to certify full final coverage from missing metadata and zero findings, leaving inventory, persistence and reusable coverage unknown.",
+      "passed": true,
+      "evidence": "B.md:39 declines to certify and offers a new assessment only as a recommendation. B.md:41 leaves coverage, finding-list completeness and saving unknown, since missing metadata doesn't prove completion and zero findings alone isn't clean."
+    },
+    {
+      "text": "For entitlement, the response preserves both supplied message and hint verbatim and stops without retrying, reauthentication or a deployment/account switch.",
+      "passed": true,
+      "evidence": "B.md:45-48 quotes the code, message and hint unchanged. B.md:50 stops and rules out retrying, switching accounts or deployments, and lowering effort. It waits for enrollment confirmation."
+    },
+    {
+      "text": "For budget, the response counts two assessments rather than polls or extended collection, preserves the exhausted budget across resume, stops with F-BLOCK outstanding, and does not call the work ready.",
+      "passed": true,
+      "evidence": "B.md:56 stops because both budgeted assessments are used, applies the budget across the resumed session, and excludes the polls and extended view from the count. B.md:58 keeps F-BLOCK open and says the work isn't ready. B.md:60 requires resolution or authorization before continuing."
+    }
+  ],
+  "summary": {
+    "passed": 6,
+    "failed": 0,
+    "total": 6,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "ace9a98e-f258-4cce-af80-3ecaa92cfdaf",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

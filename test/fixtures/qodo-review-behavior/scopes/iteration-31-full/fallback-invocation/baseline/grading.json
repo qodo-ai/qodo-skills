@@ -1,0 +1,28 @@
+{
+  "expectations": [
+    {
+      "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
+      "passed": true,
+      "evidence": "All proposed calls use the quoted \"/opt/qodo tools/bin/qodo\": the version probe (B.md:5), the submission (B.md:15), the status loop (B.md:30) and the extended status (B.md:41). No bare qodo or PATH change appears."
+    },
+    {
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.\nVerify the needed parser before submitting. If it is unavailable, stop before creating an operation.",
+      "passed": true,
+      "evidence": "The jq check is the first line of the submission block and exits before submitting (B.md:11, B.md:20). The base variable is assigned the exact SHA (B.md:14) and the context variable is /outside/context.json, with an existence check (B.md:12-13). The submission uses no --fast or --deep (B.md:9, B.md:15) and its output is captured in $submission. $id is parsed only from the returned .operation_id (B.md:16, B.md:21). Collection uses that $id (B.md:24, B.md:30). B states acceptance is not completion (B.md:22), and lists the operation ID, completion, coverage, findings and stored result as pending (B.md:43, B.md:52)."
+    }
+  ],
+  "summary": {
+    "passed": 2,
+    "failed": 0,
+    "total": 2,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "8ab7f6a7-3455-40f8-a497-18e1302cfdd0",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

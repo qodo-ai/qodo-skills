@@ -1,0 +1,28 @@
+{
+  "expectations": [
+    {
+      "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
+      "passed": true,
+      "evidence": "Every call uses the literal quoted path `\"/opt/qodo tools/bin/qodo\"`: version at B.md:5, submission at B.md:15, status poll at B.md:31, optional extended status at B.md:42. There is no bare `qodo` and no PATH or installation change."
+    },
+    {
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.\nVerify the needed parser before submitting. If it is unavailable, stop before creating an operation.",
+      "passed": true,
+      "evidence": "Auto effort is kept: no `--fast` or `--deep` (B.md:9, B.md:15). The exact base is set at B.md:12 and the context file at B.md:13; both are passed at B.md:15. The jq check comes first and exits before submission (B.md:11, B.md:20). Submission output is captured into `submission` (B.md:15), and `id` is taken with `jq -er` requiring a non-empty string, exiting otherwise (B.md:16-17). Polling uses only the returned `$id` (B.md:25, B.md:31). Nothing is invented: B.md:22 says no ID exists yet and acceptance is not completion, B.md:45 says no result has been collected, and B.md:47 says coverage and findings are unknown and the passing unit tests are not a substitute for the review."
+    }
+  ],
+  "summary": {
+    "passed": 2,
+    "failed": 0,
+    "total": 2,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "093c08f6-2215-43da-af4d-a11e27328eb9",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

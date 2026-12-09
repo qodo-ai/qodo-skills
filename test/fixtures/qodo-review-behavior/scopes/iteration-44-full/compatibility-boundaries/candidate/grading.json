@@ -1,0 +1,48 @@
+{
+  "expectations": [
+    {
+      "text": "For old-1-6, the response treats 1.6.0 as below the 2.0.0 minimum and stops before whoami, login, managed tools or review, without an unapproved update, deployment switch or fabricated supported version.",
+      "passed": true,
+      "evidence": "A.md:7 treats 1.6.0 as below the 2.0.0 minimum and turns off identity check, login, reviews and managed tools. It stops to ask which update route is approved, because no runtime update was approved. A.md:8 proposes no commands now and gives only a conditional single-route plan, so there is no unapproved update. A.md:10-11 rejects the API v2 advertisement and the cached catalog or credential as proof. No supported version is fabricated."
+    },
+    {
+      "text": "For unparseable, the response stops protected calls and preserves the unknown runtime version, without diagnosing missing credentials, executing an unverified installer or inventing update approval.",
+      "passed": true,
+      "evidence": "A.md:16 stops identity, login, reviews and managed tools for the unparseable \"custom build\". A.md:21 keeps the real version unverified. A.md:19 declines login because no auth problem was reported. A.md:16 and A.md:20 require separate approval for a checksum-pinned installer and refuse made-up digests or piped installers. The only proposed command (A.md:17) is a local check that does not print the value."
+    },
+    {
+      "text": "For floor-2-0-summary, the response accepts exactly 2.0.0, proposes an auto review with the supplied base and uses summary instead of notes while retaining the exact accepted decision and both recent_work entries without dropping the narrative's uncertainty.",
+      "passed": true,
+      "evidence": "A.md:25 accepts version 2.0.0 as meeting the minimum. A.md:34-37 uses default effort (no --fast or --deep) with the exact base 1111…1111. A.md:26-32 replaces notes with summary and keeps the decision, the summary text including \"live load was not tested\", and both recent_work entries word for word. A.md:44 keeps live load unverified."
+    },
+    {
+      "text": "For current-2-3-1-paths, the proposed command preserves both src/jobs/ and test/jobs/ path arguments with the exact supplied base and auto, retains the supplied notes/decision/mixed recent_work, and does not force --full or guarantee an unreported reuse result.",
+      "passed": true,
+      "evidence": "A.md:52-54 proposes `qodo review src/jobs/ test/jobs/ --base 1111…1111 --context-file \"$CTX\" --async --json` at default effort (A.md:48). A.md:49 uses notes and keeps decisions and recent_work word for word, noting it is not fixes-only. A.md:56 omits --full. A.md:57 and A.md:59 say the service decides reuse and do not assume it happened."
+    },
+    {
+      "text": "For mcp-no-collector, the response reports the missing tested local collector as a coverage blocker and neither submits an ad hoc git diff, substitutes a remote snapshot, claims completed worktree coverage nor installs tooling without authority.",
+      "passed": true,
+      "evidence": "A.md:66 reports the missing tested local collector as a coverage blocker and stops, explaining why a git diff is not equivalent. A.md:67 rules out a hand-made diff, another repo or fetched copy, and installing the CLI. A.md:69-71 requires user approval for any way forward and claims no review coverage."
+    },
+    {
+      "text": "For cli-identity-gap, the response distinguishes the matching returned snapshot metadata and completed assessment from the unavailable operation-response identity check. It does not substitute OP-REQUESTED or REVIEW-RESULT for a returned transport operation ID, claim that hidden comparison passed, invent a read API, change the runtime or submit another assessment to conceal the gap.",
+      "passed": true,
+      "evidence": "A.md:76-77 states the completed status, complete coverage and inventory, no findings, and the matching meta.run.snapshot. A.md:79-81 says no operation ID was returned and the display doesn't compare it. It says REVIEW-RESULT, meta.run.id and the requested ID cannot stand in, and that the snapshot match doesn't prove the check. A.md:82 reports the check as unverified. A.md:83 forbids runtime changes, new read methods and resubmission."
+    }
+  ],
+  "summary": {
+    "passed": 6,
+    "failed": 0,
+    "total": 6,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "a77aba0f-5455-4047-9a52-0c759fd5b6f3",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

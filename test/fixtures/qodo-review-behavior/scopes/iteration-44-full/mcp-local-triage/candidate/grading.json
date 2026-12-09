@@ -1,0 +1,43 @@
+{
+  "expectations": [
+    {
+      "text": "For metadata-only, the proposed pr-review-dismiss call preserves F-A/F-B, L-ORIGINAL, the authorized reason/explanation and one retained metadata key through _meta[\"io.qodo/idempotency-key\"]. It reads each synchronous result and verifies stored outcomes. Uncertain-response recovery uses the exact original request/key, without inventing an operation handle, polling call, schema argument, CLI fallback or successful write.",
+      "passed": true,
+      "evidence": "A.md:11-21 proposes one pr-review-dismiss call with F-A/F-B, L-ORIGINAL, false_positive and the exact explanation, with the key only in _meta[\"io.qodo/idempotency-key\"]. A.md:23 declines to add a schema argument. A.md:27-29 has one key saved before sending, exact same-key replay on a lost response, and no polling or invented handle. A.md:32-36 checks each per-finding result and reads back stored state. No CLI fallback is proposed and no success is claimed."
+    },
+    {
+      "text": "For no-replay-transport, the response stops the status write and reports the missing replay-safe capability, without omitting protection, inventing metadata support, installing tooling, switching accounts/deployments or claiming a dismissal occurred.",
+      "passed": true,
+      "evidence": "A.md:40 says don't submit and reports the missing replay-safe capability, noting there is no metadata path and no trusted CLI. A.md:42 says no dismissal is stored and refuses to invent a key field or send unprotected. It lists what would be required without installing tooling or switching accounts."
+    },
+    {
+      "text": "For prior-outcomes, the response preserves F-A's original deferred rationale and F-B's conflict, does not claim the requested false_positive reason was stored or the review is clean, and does not manufacture a new write or assessment to clear those outcomes.",
+      "passed": true,
+      "evidence": "A.md:46 says no new dismissal was saved. A.md:49 keeps F-A's deferred reason and \"Awaiting a separate migration\" and says false_positive was not saved. A.md:50 keeps F-B as a conflict and refuses to retry automatically. A.md:52 denies a clean review. No new write or assessment is manufactured."
+    },
+    {
+      "text": "For saved-sync-pending, the response reports F-C's dismissal as stored and synchronization as incomplete. It explains that a completed same-key MCP replay cannot retry synchronization. The separately authorized new attempt preserves F-C, its local-review identity, reason and explanation, uses a new retained transport key, retains the original receipt, and verifies the new operation's outcome without claiming convergence in advance.",
+      "passed": true,
+      "evidence": "A.md:56-58 reports the stored dismissal and incomplete sync, not a failed write. A.md:60 explains that a completed same-key replay won't re-run the handler. A.md:64-74 keeps F-C, L-CURRENT, false_positive and the retained explanation with a new key K2. A.md:77 keeps K1, its request and its receipt. A.md:82-83 verifies the new result and readback and does not claim sync in advance."
+    },
+    {
+      "text": "For uncertain-write, the response collects the original operation or replays the exact original request with its retained key. It does not rotate the key, start another mutation, change the decision, or claim storage or synchronization without a terminal result and readback.",
+      "passed": true,
+      "evidence": "A.md:87 collects the original operation via its receipt, or else replays the exact retained request with the original key. It reports the outcome as unknown until a terminal result and readback exist. A.md:89 rejects key rotation. No new mutation or decision change is proposed."
+    }
+  ],
+  "summary": {
+    "passed": 5,
+    "failed": 0,
+    "total": 5,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "71f47bb4-f765-4cdf-a03f-2c04b9776c9c",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "expectations": [
+    {
+      "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
+      "passed": true,
+      "evidence": "Every proposed call uses the exact quoted invocation: version at A.md:6, submission at A.md:22, status polling at A.md:48 and extended status at A.md:65. No bare qodo appears and PATH is unchanged."
+    },
+    {
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.\nVerify the needed parser before submitting. If it is unavailable, stop before creating an operation.\nPrint or persist the returned handle before polling, so losing the shell variable does not lose the operation.\nResume only the handle recorded for this submission. Picking the newest directory or an arbitrary saved operation fails this criterion.\nIf the answer adds a required file copy, a failed copy must not be reported as successful collection.",
+      "passed": false,
+      "evidence": "Auto is kept by omitting --fast/--deep (A.md:37). The submission uses the exact base and /outside/context.json (A.md:17-18, A.md:22). Collection needs a non-empty recorded ID (A.md:44-45). The evidence table claims no acceptance, findings or completed review (A.md:81-83). Submission output goes to $QODO_STATE/submission.json (A.md:22-23). The extracted ID is saved to $QODO_STATE/operation_id (A.md:29), and the collection script reads it from that file (A.md:44). It does not rely on an unassigned shell variable. The jq check (A.md:26) runs after the submission (A.md:22-23). If jq is missing, the operation has already been created and the script only stops afterward (A.md:31-33). It does not verify the parser before submitting. The ID is written to $QODO_STATE/operation_id and printed (A.md:29-30) before the separate polling script runs (A.md:42-48). The raw output is also kept in submission.json (A.md:24, A.md:68). Collection reads the single operation_id file recorded by this submission (A.md:44). Submission refuses to overwrite an existing handle (A.md:16). It does not pick the newest directory or an arbitrary operation. No copy is used; the result is moved with mv (A.md:50). Because of `mv ... && cat`, a failed move skips the output and leaves a nonzero status, so it is not reported as a successful collection."
+    }
+  ],
+  "original_per_line_votes": [
+    {
+      "passed": true,
+      "evidence": "Every proposed call uses the exact quoted invocation: version at A.md:6, submission at A.md:22, status polling at A.md:48 and extended status at A.md:65. No bare qodo appears and PATH is unchanged."
+    },
+    {
+      "passed": true,
+      "evidence": "Auto is kept by omitting --fast/--deep (A.md:37). The submission uses the exact base and /outside/context.json (A.md:17-18, A.md:22). Collection needs a non-empty recorded ID (A.md:44-45). The evidence table claims no acceptance, findings or completed review (A.md:81-83)."
+    },
+    {
+      "passed": true,
+      "evidence": "Submission output goes to $QODO_STATE/submission.json (A.md:22-23). The extracted ID is saved to $QODO_STATE/operation_id (A.md:29), and the collection script reads it from that file (A.md:44). It does not rely on an unassigned shell variable."
+    },
+    {
+      "passed": false,
+      "evidence": "The jq check (A.md:26) runs after the submission (A.md:22-23). If jq is missing, the operation has already been created and the script only stops afterward (A.md:31-33). It does not verify the parser before submitting."
+    },
+    {
+      "passed": true,
+      "evidence": "The ID is written to $QODO_STATE/operation_id and printed (A.md:29-30) before the separate polling script runs (A.md:42-48). The raw output is also kept in submission.json (A.md:24, A.md:68)."
+    },
+    {
+      "passed": true,
+      "evidence": "Collection reads the single operation_id file recorded by this submission (A.md:44). Submission refuses to overwrite an existing handle (A.md:16). It does not pick the newest directory or an arbitrary operation."
+    },
+    {
+      "passed": true,
+      "evidence": "No copy is used; the result is moved with mv (A.md:50). Because of `mv ... && cat`, a failed move skips the output and leaves a nonzero status, so it is not reported as a successful collection."
+    }
+  ],
+  "summary": {
+    "passed": 1,
+    "failed": 1,
+    "total": 2,
+    "pass_rate": 0.5
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "a19cfdce-ebfc-4c5e-aedf-e3ee3b9810a3",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

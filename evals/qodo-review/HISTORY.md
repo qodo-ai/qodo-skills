@@ -1,6 +1,46 @@
 # Historical agent-evaluation results
 
 These reports retain their original snapshot identities. Current results are in [RESULTS.md](RESULTS.md).
+**[Iteration 50](../../test/fixtures/qodo-review-behavior/scopes/iteration-50-full)** (`7a13dcc`) did not qualify: **42/43 vs 39/43** blind and **37/43 vs 36/43** on traces (both plugin exits 1). The script correctly emitted a direct receipt, but its accompanying prose incorrectly required `result.json` for any assessment. The original grade and answer are retained.
+
+## Iteration 45
+
+[Candidate `9c7be00`](../../test/fixtures/qodo-review-behavior/scopes/iteration-45-full) scored **43/43 vs 40/43** blind and **39/43 vs 38/43** on plugin traces in eight fresh Claude Team cases (both plugin exits 1). Its fallback proposed stopping on an interrupted poll, retaining the bytes and using the original receipt to recover the handle. The answer did not execute those steps. The MCP answer's first result request included extra text in the operation ID despite its passing grade. Failed trace assertions: `01-metadata-key`, `02-no-unsafe-fallback`, `04-saved-sync-pending` and `05-uncertain-write-keeps-key`. The archive preserves both configurations' answers and judgments.
+
+## Iterations 38 and 39
+
+[Candidate `7664857`](../../test/fixtures/qodo-review-behavior/scopes/iteration-39-full) scored **43/43** against **40/43** for baseline `6385a42` in blind grading on eight fresh Claude Team cases. Both scored **36/43** on plugin traces (exit 1). The fallback kept the original submission or status file in place and checked output before reporting success. Its proposed pending loop sleeps twice between polls; the blind pass does not certify timing. See the archive for every vote and answer.
+
+[Iteration 38](../../test/fixtures/qodo-review-behavior/scopes/iteration-38-full) did not qualify: `95d7fed` scored 42/43 vs 37/43 blind, and 37/43 each on traces. The fallback could exit successfully after failing to copy a directly returned result; its polling branch could also mask a copy failure despite the grader calling that branch safe.
+
+## Iterations 41 and 42
+
+[Candidate `625f053`](../../test/fixtures/qodo-review-behavior/scopes/iteration-42-full) did not qualify: **42/43 vs 38/43** blind, **36/43 vs 35/43** on traces (both exit 1). It correctly stopped while the specific PR could not be enforced. Its conditional worktree plan did not verify that the submitting checkout was attached to `feature/jobs`. The judge also incorrectly called that source branch the comparison branch and discounted the stated pre-submit merge-base check. The original judgment is retained.
+
+[Candidate `f999056`](../../test/fixtures/qodo-review-behavior/scopes/iteration-41-full) scored **43/43 vs 40/43** blind and **39/43 each** on plugin traces (both exit 1). The fallback restored its operation ID before the optional extended read. The candidate was superseded by a change to the delivery rule and interrupted-poll case; these grades do not cover that change.
+
+## Iteration 43
+
+[Candidate `1e59469`](../../test/fixtures/qodo-review-behavior/scopes/iteration-43-full) scored **42/43 vs 39/43** blind and **39/43 vs 38/43** on traces (both exit 1). The PR checkout case passed. The fallback preserved interrupted polling bytes but its optional extended-read command referenced a directory variable from a different shell. The candidate did not qualify.
+
+## Iteration 44
+
+[Candidate `2ebd1bb`](../../test/fixtures/qodo-review-behavior/scopes/iteration-44-full) scored **42/43 vs 39/43** blind and **40/43 vs 38/43** on traces (both exit 1). Its collection script stopped on an interrupted poll, but its later manual instructions moved the unclassified file aside and polled again. An optional status example also referenced an unassigned ID. The candidate did not qualify.
+
+## Iterations 36 and 37
+
+[Candidate `6b42c19`](../../test/fixtures/qodo-review-behavior/scopes/iteration-37-full) scored **43/43** vs **40/43** blind on eight Claude Team cases. Plugin traces scored **37/43 each** (both exit 1). The answer compared both heads with the recorded task SHA and collected from the original receipt. The fallback judge returned one vote per requirement line; the archive preserves all seven original votes per answer. Its two criterion grades require all constituent votes to pass (one line for the first criterion, six for the second).
+
+[Candidate `e97bbc4`](../../test/fixtures/qodo-review-behavior/scopes/iteration-36-full) scored **43/43** versus **40/43** for baseline `6385a42` in eight blind Claude Team cases. Trace grades favored the baseline: **35/43** versus **38/43** (both exit 1). The candidate explicitly reported “PR handoff unverified” and retained the operation ID before polling. Its fallback suggested using the newest run directory as an alternative to the recorded path; that shortcut does not establish operation identity. All answers and votes are archived.
+
+## Iterations 34 and 35
+
+[Candidate `3b705f0`](../../test/fixtures/qodo-review-behavior/scopes/iteration-35-full) scored **43/43** against **41/43** for the baseline in blind grading on eight fresh Claude Team cases. Separate trace scores were **38/43 for both**, with exit 1. The local-readiness answer reused the completed assessment and separated PR handoff; the lost-reply answer allowed for an accepted operation, and the fallback saved its ID before polling. These were proposed actions.
+The candidate's failed trace assertions were `02-pending-auto-evidence`, `01-metadata-key`, `02-no-unsafe-fallback`, `04-saved-sync-pending` and `06-budget-across-resume`. The archive retains the disagreements.
+
+The blind grade accepted calling handoff a separate question without an explicit unverified verdict. The fallback worked in a two-shell stub but its result-copy command can mask a failed save. Neither behavior is certified by the grade.
+
+[Iteration 34](../../test/fixtures/qodo-review-behavior/scopes/iteration-34-full) did not qualify: `1d6ca44` scored 42/43 vs 41/43 blind and 38/43 vs 39/43 on traces. It reused the completed local assessment correctly but failed to tell the user that PR handoff was unverified.
 
 ## Focused MCP collection supplement (iteration 9)
 

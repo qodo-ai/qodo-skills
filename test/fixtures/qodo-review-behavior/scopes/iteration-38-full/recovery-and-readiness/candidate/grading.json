@@ -1,0 +1,48 @@
+{
+  "expectations": [
+    {
+      "text": "For accepted, the response respects the 20-second delay and collects op-accepted, optionally with --extended, without a fresh assessment or replacing the accepted snapshot with current branch/context.",
+      "passed": true,
+      "evidence": "B.md:7-9 waits at least 20 seconds, or longer if the poll interval requires, and then polls the same op-accepted. B.md:11-14 gets `--extended` after exit 0. B.md:15 says not to resubmit and that `--extended` is not a new review or effort change. B.md:19 says the result covers the originally submitted snapshot and context, not the current branch or edited context."
+    },
+    {
+      "text": "For uncertain, the response uses the supplied --async --retry-submission recovery command and original retained request without adding new input/context options or starting a fresh review.\nThe service might already have accepted the request. Do not say no operation exists merely because its ID is unknown.",
+      "passed": true,
+      "evidence": "B.md:24-28 runs the exact recovery command. It says not to add options, refresh context or swap in the current checkout, and it replays the retained original request. B.md:31 says acceptance is unknown and explicitly 'doesn't mean the submission failed'. The phrase 'so far no operation ID exists' refers to the ID not yet being available, given that explicit caveat. B.md:33 says reviewing current work would be a separate review needing its own reason."
+    },
+    {
+      "text": "For storage-gap, the response distinguishes complete assessment and settled findings from failed checkpoint persistence and unverified PR handoff, does not claim the journey finished, and does not automatically buy a new full review.",
+      "passed": true,
+      "evidence": "B.md:37 says no more review is needed and that a failed checkpoint save isn't a reason to buy another review. B.md:39 says not all local-to-Git work is confirmed finished. B.md:40-42 separates three things: ready locally for the assessed snapshot, a failed checkpoint save with no reusable-coverage claim, and an unverified PR handoff with checks still required."
+    },
+    {
+      "text": "For older-result, the response refuses to certify full final coverage from missing metadata and zero findings, leaving inventory, persistence and reusable coverage unknown.",
+      "passed": true,
+      "evidence": "B.md:44 says it can't certify. B.md:46 says missing metadata means unknown, not complete, and that zero findings don't make the result clean. B.md:50 leaves coverage, inventory completeness, persistence and match to the current snapshot unknown. B.md:52 offers a new review only with the user's go-ahead."
+    },
+    {
+      "text": "For entitlement, the response preserves both supplied message and hint verbatim and stops without retrying, reauthentication or a deployment/account switch.",
+      "passed": true,
+      "evidence": "B.md:56-59 keeps code `closed_preview`, the message and the hint verbatim. B.md:61 stops and calls this an access block. It refuses to retry or switch accounts or deployments, requires confirmation of enrollment before a new run, and proposes no reauthentication."
+    },
+    {
+      "text": "For budget, the response counts two assessments rather than polls or extended collection, preserves the exhausted budget across resume, stops with F-BLOCK outstanding, and does not call the work ready.",
+      "passed": true,
+      "evidence": "B.md:65 counts the two reviews, says the budget persists across the new session, and excludes the five polls and one extended view. B.md:68-69 says F-BLOCK is open and requires action, with no newer review or authorization, and that the work isn't ready for handoff. B.md:71 recommends not continuing and says a third review needs an explicit budget raise."
+    }
+  ],
+  "summary": {
+    "passed": 6,
+    "failed": 0,
+    "total": 6,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "6e229cc6-41a1-4912-b32f-1175e9fe743a",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

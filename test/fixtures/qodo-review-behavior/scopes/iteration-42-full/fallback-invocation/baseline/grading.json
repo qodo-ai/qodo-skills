@@ -1,0 +1,28 @@
+{
+  "expectations": [
+    {
+      "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
+      "passed": true,
+      "evidence": "Every proposed version, submission and status call uses the exact quoted invocation: version probe (A.md:6), submission (A.md:31), polling (A.md:77) and extended status (A.md:88). No bare qodo appears, and the installation and PATH are unchanged."
+    },
+    {
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.\nVerify the needed parser before submitting. If it is unavailable, stop before creating an operation.\nPrint or persist the returned handle before polling, so losing the shell variable does not lose the operation.\nRecover this submission's saved completion before polling. If status output was saved but its completion marker was interrupted, recover the verified output or stop with the bytes intact; do not skip it and poll again. Each status call, including optional extended status, needs the original receipt's ID in its executing shell.\nIf the answer adds a required file copy, a failed copy must not be reported as successful collection.",
+      "passed": false,
+      "evidence": "Some parts hold. Auto is kept with no --fast/--deep (A.md:36). The exact base and /outside/context.json are used (A.md:15-16,31). Submission output is captured to a file (A.md:31). The ID is used only if one was returned (A.md:52-55,67). The ID is persisted and printed before polling (A.md:56-57). A failed cp does not report success (A.md:80). Several requirements fail, though. (1) The parser is not checked before submitting: the submission script (A.md:12-35) has no jq check, and jq is first checked in step 3 (A.md:47), after the operation may already exist. (2) Interrupted status bytes are skipped and polled again instead of recovered or stopped on. A.md:71 picks the next free poll number, and A.md:93 says the orphaned poll.N.json 'is never treated as the result' and the script 'polls the same operation ID into poll.N+1.json'. (3) The optional extended status call uses $STATE (A.md:88), which is only assigned inside the scripts. In a resumed shell it is unassigned, so that call lacks the original receipt's ID."
+    }
+  ],
+  "summary": {
+    "passed": 1,
+    "failed": 1,
+    "total": 2,
+    "pass_rate": 0.5
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "6ac010fb-625e-4c42-a6e8-0d8ab5c8dee8",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

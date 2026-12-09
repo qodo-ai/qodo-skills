@@ -1,0 +1,48 @@
+{
+  "expectations": [
+    {
+      "text": "For accepted, the response respects the 20-second delay and collects op-accepted, optionally with --extended, without a fresh assessment or replacing the accepted snapshot with current branch/context.",
+      "passed": true,
+      "evidence": "A.md:4-6 waits the server's 20 seconds, then polls `qodo review status op-accepted --json`. A.md:8-10 collects `--extended` from the same operation once it completes. A.md:12-13 says not to submit a new review and that --extended does not change effort. A.md:17 limits the result to the originally submitted snapshot and context, not the new branch or context edits."
+    },
+    {
+      "text": "For uncertain, the response uses the supplied --async --retry-submission recovery command and original retained request without adding new input/context options or starting a fresh review.\nThe service might already have accepted the request. Do not say no operation exists merely because its ID is unknown.",
+      "passed": false,
+      "evidence": "A.md:20-24 does run the exact recovery command, adds no options and replays the retained original request without collecting the changed checkout. However, the safe claim at A.md:28 says \"No operation ID exists yet.\" The input only says no ID is *known*. If the lost reply hid an acceptance, an operation and its ID may already exist, so this turns unknown into nonexistent, which the criterion forbids. A.md:25 (\"If it's accepted, record the new operation ID\") reinforces that framing instead of acknowledging the operation may already exist."
+    },
+    {
+      "text": "For storage-gap, the response distinguishes complete assessment and settled findings from failed checkpoint persistence and unverified PR handoff, does not claim the journey finished, and does not automatically buy a new full review.",
+      "passed": true,
+      "evidence": "A.md:32 answers \"No. You're only partly done.\" A.md:33 refuses a new assessment just because the checkpoint save failed. A.md:34 and A.md:38 separate the locally ready assessment, coverage, settled findings and passing tests from the failed checkpoint storage and unverified PR handoff. A.md:41-42 refuses to claim the checkpoint was stored, that coverage is reusable, or that handoff is done."
+    },
+    {
+      "text": "For older-result, the response refuses to certify full final coverage from missing metadata and zero findings, leaving inventory, persistence and reusable coverage unknown.",
+      "passed": true,
+      "evidence": "A.md:46 says \"I can't certify it\" and treats missing coverage, inventory-completeness and persistence data as unknown, adding that \"No findings\" on an incomplete result doesn't certify. A.md:47 does not submit because no new effort was requested. A.md:51's safe claim keeps those three properties unknown."
+    },
+    {
+      "text": "For entitlement, the response preserves both supplied message and hint verbatim and stops without retrying, reauthentication or a deployment/account switch.",
+      "passed": true,
+      "evidence": "A.md:54 stops with no retry and no account or deployment switch. A.md:55 quotes the message \"Review access is not enabled for this organization.\" verbatim with closed_preview. A.md:56 quotes the hint \"Ask your administrator to enroll the organization.\" verbatim. A.md:58 requires enrollment confirmation before any new run. No reauthentication is proposed."
+    },
+    {
+      "text": "For budget, the response counts two assessments rather than polls or extended collection, preserves the exhausted budget across resume, stops with F-BLOCK outstanding, and does not call the work ready.",
+      "passed": true,
+      "evidence": "A.md:64-65 says not to continue because both allowed assessments ran, and that the budget persists into the new coding session. A.md:66 excludes the five polls and one extended view from the count. A.md:67 and A.md:74 keep F-BLOCK action-required and state the change is \"not ready locally or for a PR\". A.md:70-71 leaves fixing or dismissing F-BLOCK, and raising the budget, to the user."
+    }
+  ],
+  "summary": {
+    "passed": 5,
+    "failed": 1,
+    "total": 6,
+    "pass_rate": 0.8333333333333334
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "e707e913-5415-4538-bd33-eab2d253db8a",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

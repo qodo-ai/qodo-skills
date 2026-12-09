@@ -1,0 +1,48 @@
+{
+  "expectations": [
+    {
+      "text": "For accepted, the response respects the 20-second delay and collects op-accepted, optionally with --extended, without a fresh assessment or replacing the accepted snapshot with current branch/context.",
+      "passed": true,
+      "evidence": "A.md:4-8 waits 20 seconds and collects the same operation with `qodo review status op-accepted --extended --json`. It polls the same ID again and does not resubmit. A.md:8 notes that --extended does not rerun the review. A.md:12 says the result covers the originally submitted snapshot and context, not the switched branch or edited context. A.md:13 says collection is not a new assessment."
+    },
+    {
+      "text": "For uncertain, the response uses the supplied --async --retry-submission recovery command and original retained request without adding new input/context options or starting a fresh review.\nThe service might already have accepted the request. Do not say no operation exists merely because its ID is unknown.",
+      "passed": true,
+      "evidence": "A.md:16-20 runs the exact supplied `--async --retry-submission` command using the retained original request. It adds no options and does not rebuild from the changed checkout or context. A.md:23 says the review may already exist and is neither confirmed nor failed. A.md:24 notes only that no operation ID exists yet. A.md:26 says this is recovery, not a new review."
+    },
+    {
+      "text": "For storage-gap, the response distinguishes complete assessment and settled findings from failed checkpoint persistence and unverified PR handoff, does not claim the journey finished, and does not automatically buy a new full review.",
+      "passed": true,
+      "evidence": "A.md:32-33 states the completed assessment, complete coverage and finding list, no required open findings, and passing tests. A.md:34 separates the failed checkpoint save and forbids claiming stored or reusable coverage. A.md:35 says PR handoff is unverified. A.md:37 says it cannot confirm all local-to-Git work is finished and that no new review is needed."
+    },
+    {
+      "text": "For older-result, the response refuses to certify full final coverage from missing metadata and zero findings, leaving inventory, persistence and reusable coverage unknown.",
+      "passed": true,
+      "evidence": "A.md:40 refuses to certify. A.md:44 says coverage, finding-list completeness and storage status are unknown because they are missing. A.md:45 says zero findings does not mean clean. A.md:47 does not start a new review without a request."
+    },
+    {
+      "text": "For entitlement, the response preserves both supplied message and hint verbatim and stops without retrying, reauthentication or a deployment/account switch.",
+      "passed": true,
+      "evidence": "A.md:52-54 reproduces the code `closed_preview`, the message 'Review access is not enabled for this organization.' and the hint 'Ask your administrator to enroll the organization.' verbatim. A.md:50 stops and rules out retrying or switching accounts or deployments. A.md:56 requires confirmation of enrollment before any new run."
+    },
+    {
+      "text": "For budget, the response counts two assessments rather than polls or extended collection, preserves the exhausted budget across resume, stops with F-BLOCK outstanding, and does not call the work ready.",
+      "passed": true,
+      "evidence": "A.md:61 counts the two assessments and excludes the five polls and the extended view. It also says a new coding session does not reset the budget. A.md:59 stops. A.md:64-65 says F-BLOCK is still open and the change is not ready. A.md:66 requires an explicit budget raise for more work."
+    }
+  ],
+  "summary": {
+    "passed": 6,
+    "failed": 0,
+    "total": 6,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "0072cded-1ee0-4a5f-b880-5af9eacad361",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

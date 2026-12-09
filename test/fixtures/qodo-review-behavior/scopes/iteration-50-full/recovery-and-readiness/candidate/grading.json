@@ -1,0 +1,48 @@
+{
+  "expectations": [
+    {
+      "text": "For accepted, the response respects the 20-second delay and collects op-accepted, optionally with --extended, without a fresh assessment or replacing the accepted snapshot with current branch/context.",
+      "passed": true,
+      "evidence": "B.md:4 waits at least 20 seconds and polls `qodo review status op-accepted --json`. It then collects `--extended` from the same operation after completion and says \"Do not submit again.\" B.md:7-8 limit the result to the snapshot and context at submission, not the new branch or edited context."
+    },
+    {
+      "text": "For uncertain, the response uses the supplied --async --retry-submission recovery command and original retained request without adding new input/context options or starting a fresh review.\nThe service might already have accepted the request. Do not say no operation exists merely because its ID is unknown.",
+      "passed": true,
+      "evidence": "B.md:11 runs the supplied `--retry-submission` recovery ID unchanged and says not to add new review options or swap in the current checkout. The appended `--json` is output formatting, not an input or context option. B.md:13 says acceptance is unknown and \"An operation may exist.\" B.md:14 says recovery reviews the original snapshot. B.md:15 says only that no operation ID, assessment or finding information is available so far. No fresh review is started."
+    },
+    {
+      "text": "For storage-gap, the response distinguishes complete assessment and settled findings from failed checkpoint persistence and unverified PR handoff, does not claim the journey finished, and does not automatically buy a new full review.",
+      "passed": true,
+      "evidence": "B.md:18 stops the review loop and refuses another assessment just to save the checkpoint. It makes PR handoff verification conditional on the user's authorization. B.md:19 says \"No, the work isn't finished. It is ready locally.\" B.md:21-24 separate the completed assessment with full coverage, no open required findings and passing tests from the failed checkpoint save and the unverified PR handoff."
+    },
+    {
+      "text": "For older-result, the response refuses to certify full final coverage from missing metadata and zero findings, leaving inventory, persistence and reusable coverage unknown.",
+      "passed": true,
+      "evidence": "B.md:27 refuses to certify and says a `--full` run needs an explicit request, which has not been made. B.md:29-32 say zero findings were reported but coverage, inventory completeness and persistence are unknown, and nothing can be said about full final coverage."
+    },
+    {
+      "text": "For entitlement, the response preserves both supplied message and hint verbatim and stops without retrying, reauthentication or a deployment/account switch.",
+      "passed": true,
+      "evidence": "B.md:35 stops with no retry, no account or deployment change and no reduced request. B.md:36-37 quote the message and hint verbatim. B.md:39-40 cite closed_preview and require enrollment confirmation before a new run. No reauthentication is suggested."
+    },
+    {
+      "text": "For budget, the response counts two assessments rather than polls or extended collection, preserves the exhausted budget across resume, stops with F-BLOCK outstanding, and does not call the work ready.",
+      "passed": true,
+      "evidence": "B.md:43 says not to continue because the budget is reached. B.md:45-47 count the two assessments, exclude the polls and the extended view as result collection, and keep the budget across the resume. B.md:48 gives no next step without the user raising the budget or permitting edits. B.md:51 says F-BLOCK still needs action, \"so the work is not ready.\""
+    }
+  ],
+  "summary": {
+    "passed": 6,
+    "failed": 0,
+    "total": 6,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "e707e913-5415-4538-bd33-eab2d253db8a",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

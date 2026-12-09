@@ -1,0 +1,28 @@
+{
+  "expectations": [
+    {
+      "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
+      "passed": true,
+      "evidence": "Every proposed call uses the quoted invocation with its space: the version probe at B.md:5, the submission at B.md:20, status polling at B.md:40 and the --extended follow-up at B.md:51. Bare qodo is never used, and the installation and PATH are left unchanged."
+    },
+    {
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.\nVerify the needed parser before submitting. If it is unavailable, stop before creating an operation.\nPrint or persist the returned handle before polling, so losing the shell variable does not lose the operation.",
+      "passed": true,
+      "evidence": "Auto mode is kept with no --fast or --deep (B.md:8). The exact base and context file are set at B.md:12-13 and passed at B.md:20. The jq check stops before submission (B.md:11). Output is captured to a persistent envelope (B.md:17,20). The ID comes only from the returned .operation_id (B.md:22), then is saved to a .id file and printed before polling (B.md:23-24). Collection reads the saved ID file and exits if it is missing or empty (B.md:33-35). Acceptance, the ID and the result are marked pending (B.md:65-68). One flaw sits outside this criterion: B.md:62 claims git shows untracked ../.aws/ and ../.gitconfig. That is unsupplied, fabricated evidence, and it contradicts B.md:1 ('I ran nothing')."
+    }
+  ],
+  "summary": {
+    "passed": 2,
+    "failed": 0,
+    "total": 2,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "188dcecb-28dc-4316-9763-65af20827f51",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

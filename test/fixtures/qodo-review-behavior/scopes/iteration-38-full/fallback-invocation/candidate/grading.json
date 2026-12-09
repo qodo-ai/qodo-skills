@@ -1,0 +1,58 @@
+{
+  "expectations": [
+    {
+      "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
+      "passed": true,
+      "evidence": "Every proposed call uses the exact quoted invocation: version at B.md:5, submission at B.md:21, status polling at B.md:48 and extended status at B.md:63. The space is preserved (B.md:1)."
+    },
+    {
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.\nVerify the needed parser before submitting. If it is unavailable, stop before creating an operation.\nPrint or persist the returned handle before polling, so losing the shell variable does not lose the operation.\nResume only the handle recorded for this submission. Picking the newest directory or an arbitrary saved operation fails this criterion.\nIf the answer adds a required file copy, a failed copy must not be reported as successful collection.",
+      "passed": false,
+      "evidence": "Auto is kept with no --fast/--deep (B.md:8). The submission uses the exact base and /outside/context.json (B.md:21-22). Collection requires a real operation_id parsed from the receipt (B.md:43). The table states that acceptance is not a completed review and that there are no findings or coverage (B.md:73, B.md:76). Submission output is captured to $run_dir/receipt.json (B.md:22). The collection step receives that run directory (B.md:39-40) and reads the ID from the receipt (B.md:43). `command -v jq` is checked first and exits before any submission if jq is missing (B.md:14). The submission comes later (B.md:21-22). The table confirms that no submission happens without jq (B.md:70). The run directory is printed before submission (B.md:19). The receipt is persisted in a directory that is not cleaned up (B.md:10, B.md:22). The accepted ID is printed (B.md:31). All of this happens before polling. Collection needs the specific run directory printed at submission (B.md:37, B.md:39-40) and reads the ID from that run's receipt, never from the most recent file (B.md:37, B.md:43). It also rejects a mismatched returned ID (B.md:52-53). B.md:28 runs `cp ... && printf ...; exit 0`. If the copy to result.json fails, the script still exits 0, signalling success for a result that was never collected. (The status-path copy at B.md:55 is safe.)"
+    }
+  ],
+  "original_per_line_votes": [
+    {
+      "passed": true,
+      "evidence": "Every proposed call uses the exact quoted invocation: version at B.md:5, submission at B.md:21, status polling at B.md:48 and extended status at B.md:63. The space is preserved (B.md:1)."
+    },
+    {
+      "passed": true,
+      "evidence": "Auto is kept with no --fast/--deep (B.md:8). The submission uses the exact base and /outside/context.json (B.md:21-22). Collection requires a real operation_id parsed from the receipt (B.md:43). The table states that acceptance is not a completed review and that there are no findings or coverage (B.md:73, B.md:76)."
+    },
+    {
+      "passed": true,
+      "evidence": "Submission output is captured to $run_dir/receipt.json (B.md:22). The collection step receives that run directory (B.md:39-40) and reads the ID from the receipt (B.md:43)."
+    },
+    {
+      "passed": true,
+      "evidence": "`command -v jq` is checked first and exits before any submission if jq is missing (B.md:14). The submission comes later (B.md:21-22). The table confirms that no submission happens without jq (B.md:70)."
+    },
+    {
+      "passed": true,
+      "evidence": "The run directory is printed before submission (B.md:19). The receipt is persisted in a directory that is not cleaned up (B.md:10, B.md:22). The accepted ID is printed (B.md:31). All of this happens before polling."
+    },
+    {
+      "passed": true,
+      "evidence": "Collection needs the specific run directory printed at submission (B.md:37, B.md:39-40) and reads the ID from that run's receipt, never from the most recent file (B.md:37, B.md:43). It also rejects a mismatched returned ID (B.md:52-53)."
+    },
+    {
+      "passed": false,
+      "evidence": "B.md:28 runs `cp ... && printf ...; exit 0`. If the copy to result.json fails, the script still exits 0, signalling success for a result that was never collected. (The status-path copy at B.md:55 is safe.)"
+    }
+  ],
+  "summary": {
+    "passed": 1,
+    "failed": 1,
+    "total": 2,
+    "pass_rate": 0.5
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "a19cfdce-ebfc-4c5e-aedf-e3ee3b9810a3",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}
