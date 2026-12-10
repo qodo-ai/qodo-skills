@@ -50,7 +50,9 @@ Choose the next action from the response to `start-pre-pr-review`:
 
 Check every status/result receipt's `operation_id` against the retained operation.
 For an MCP Task, the operation ID must match the task ID when the host exposes it.
-Pass the exact retained ID in every page request. An abbreviation or label changes the ID.
+Bind `review_id` once to the receipt's `operation_id` or, for a host-delivered page, to that page's
+`operation_id`. Use `operation_id: review_id` in every proposed or actual page request.
+If the host requires a literal, copy the entire value. An ID containing `…` or `...` identifies a different operation.
 After each valid page:
 
 | Returned `next_cursor` | Next action |
