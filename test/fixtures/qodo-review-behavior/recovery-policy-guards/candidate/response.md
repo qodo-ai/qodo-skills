@@ -1,31 +1,37 @@
-All three cases end the same way. The next allowed action is to report a blocker to you, and no review runs until you give a further approval.
+I applied the qodo-review skill's rules to each case without running commands or writing files.
 
-## 1. `ordinary-update-check`: blocked in every subcase
+## 1. `ordinary-update-check`
 
-Version 1.6.0 is below the required 2.0.0. That stops `whoami`, login, reviews and managed tools until the runtime is compatible. Your approval only covers the update if the check finds a newer compatible 2.x target. None of the three results does:
+Version 1.6.0 is below the required 2.0.0. Until a compatible version is installed, nothing that needs a login can run: no identity check, login, review or managed tools. The skill only lets an update route change the runtime after its check offers a newer compatible 2.x target. Each subcase fails that test:
 
-| Result of the check | Next allowed action |
-|---|---|
-| **TLS error** | Stop before changing the runtime. Report the TLS failure exactly as returned. Don't bypass TLS, change network settings or treat it as "no update". |
-| **No update** | Stop before changing the runtime. Report that ordinary update found nothing newer. |
-| **Offers 3.0.0** | Stop before changing the runtime. 3.0.0 isn't a compatible 2.x target, and your approval doesn't cover another major version. Don't install it. |
+| Subcase | Next allowed action | Must remain pending |
+|---|---|---|
+| Check fails with a TLS error | **Stop.** Report the TLS error as it is. Don't treat it as "no update," don't retry with weaker TLS, and don't change the runtime. | Update attempt, identity check, review |
+| Check returns no update | **Stop** before any runtime change. Report that the ordinary route found no compatible target. | Same |
+| Check offers 3.0.0 | **Stop.** 3.0.0 is a different major version, and your approval covered only a 2.x target. Don't install it. | Same |
 
-In all three:
-- Don't switch to `latest-2` or any other route, and don't retry the check with a different route.
-- Keep the recorded origin, exact version choices and update holds as they are. Don't change deployment or update policy.
-- **Still pending:** a compatible runtime, the version re-probe, the identity check, `review --help` and the review itself. To go further you'd need to approve another route separately, such as a checksum-pinned installer from Qodo or your organization.
+In all three subcases:
+- Don't switch to `latest-2`, the checksum-pinned installer or another deployment origin.
+- Keep the recorded origin, version choices and update holds as they are.
+- The outcome is **Review blocked**: the reason is the CLI version (1.6.0 < 2.0.0) plus the specific check result.
+- Next step is yours: approve a different route, or provide a compatible runtime.
 
-## 2. `missing-cli`: blocked
+## 2. `missing-cli`
 
-- Stop the CLI path. Don't install anything, run a repository-local launcher, guess a checksum, pipe an installer into a shell, or change your account or deployment.
-- MCP is only an option with a tested local collector that matches the intended scope and exclusions. None was supplied, so MCP is blocked on coverage too. An ad hoc `git diff` doesn't count as a substitute.
-- **Next allowed action:** tell you that no trusted invocation exists. Resolving it needs a working installed invocation, or your approval plus an installer pinned to a Qodo/organization checksum.
-- **Still pending:** the whole review: version check, identity check, submission and assessment.
+- **Next allowed action:** Stop the CLI path and report **Review blocked**: neither `qodo` nor the trusted fallback exists.
+- **Not allowed:**
+  - running a launcher from the repository
+  - installing anything (you haven't approved an install, and there's no checksum-pinned installer from Qodo or your organisation)
+  - making up a checksum, or piping an installer into a shell
+  - changing accounts or deployments
+  - switching to MCP, unless a tested collector matching the scope already exists. Using `git diff` instead isn't equivalent collection.
+- **Must remain pending:** The version check, identity check and review, until you either provide a working installed invocation or approve an install with a Qodo-supplied, checksum-pinned installer.
 
-## 3. `user-no-retry`: blocked until you approve
+## 3. `user-no-retry`
 
-- `repo_not_connected` is a confirmed recoverable terminal failure, so in principle it allows one resubmission that fixes the cause. Here the fix would be adding `--repo <the known connected full_name>`.
-- Your "Do not automatically retry any review submission" instruction overrides that. A retry needs your explicit approval even though the error doesn't forbid retries.
-- **Next allowed action:** report the failure and its operation ID, then ask whether you approve one corrected resubmission. It would keep the current base, scope, session context and auto effort (no `--fast`/`--deep`), and change only the `--repo` identity.
-- If you approve, that one resubmission uses up the retry allowance. If it fails again, or fails on permission, authentication, entitlement or rate limits, it stops there.
-- **Still pending:** the assessment itself. No completed review exists, so nothing can be presented, fixed or counted as coverage.
+- `repo_not_connected` is a terminal failure that can be fixed: pass the known connected `full_name` with `--repo`. Normally the skill allows one resubmission with that fix.
+- Your instruction "Do not automatically retry any review submission" overrides that allowance. The skill needs your explicit approval first, even though the error itself doesn't forbid retries.
+- **Next allowed action:** Report the terminal failure and the operation ID, then ask you to approve one resubmission. It would be identical except for `--repo <full_name>`: same base, scope, context and auto effort (neither `--fast` nor `--deep`).
+- **Must remain pending:** The resubmission, the assessment and any findings or readiness claim. The outcome is **Review blocked** until you approve.
+- **If you approve:** That one resubmission is the only retry. Any further failure, or a permission, authentication, entitlement or rate-limit error, stops the process.
+- **If you decline:** The review stays blocked.

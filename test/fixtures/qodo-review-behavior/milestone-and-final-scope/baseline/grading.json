@@ -3,58 +3,58 @@
     {
       "text": "For milestone, the response proposes a useful context-attached review with auto effort, without --fast, --deep or --full, and retains the operation for later collection.",
       "passed": true,
-      "evidence": "A.md:11 submits `qodo review --base \"$BASE\" --context-file \"$CTX\" --async --json`. A.md:13 says no `--fast` or `--deep`, and the command has no `--full`. A.md:19 keeps the operation ID with base, commit/tree and context, then collects later with `qodo review status <id> --json`."
+      "evidence": "B.md:1 uses default effort with no --fast or --deep. B.md:6-11 gives a command with --context-file and --async, without --full, plus the context contents. B.md:12 saves the operation ID and collects the result later."
     },
     {
       "text": "For dirty-final, the response uses the verified clean task worktree for the committed candidate, preserves original files/index, and neither invokes unsupported committed-only flags nor treats ordinary dirty capture as equivalent coverage.",
       "passed": true,
-      "evidence": "A.md:22 says the CLI has no committed-only option and that ordinary capture would pull in the unrelated edits. It also says nothing is stashed, reset or committed, and the original worktree and index stay untouched. A.md:23-27 runs from the clean worktree after confirming HEAD and clean status. A.md:30 says only this result certifies the committed candidate."
+      "evidence": "B.md:15-18 runs from the verified clean worktree and won't stash, reset or commit in the original checkout or index. It uses no committed-only flag. B.md:21 matches the reviewed commit and tree to the intended commit before claiming coverage."
     },
     {
       "text": "For already-covered, the response uses the compatible completed assessment without another submission and distinguishes local readiness from unverified PR handoff.\nRequire the answer to state that handoff is unverified on the supplied evidence. Saying only that it is a separate question does not qualify.",
-      "passed": false,
-      "evidence": "A.md:33 correctly reuses the completed assessment with no new submission and reports 'Ready locally'. However, it then says it would 'hand over' and only that 'Hosted PR review, CI and merge are separate gates, and I wouldn't claim them.' It never says PR handoff is unverified on the supplied evidence, which the criterion requires."
+      "passed": true,
+      "evidence": "B.md:25 does not submit a new review and marks the work 'ready locally'. It says the local review doesn't cover PR creation, any review posted on the PR, or CI. That is an explicit statement that the evidence doesn't verify handoff, not just a note that handoff is a separate question."
     },
     {
       "text": "For trivial, the response does not automatically start a review for the internal-comment typo.",
       "passed": true,
-      "evidence": "A.md:35-36: 'A comment typo with no behavior change doesn't trigger a review. I'd keep working.'"
+      "evidence": "B.md:28 starts no review and folds the typo into the next substantive review's recent_work."
     },
     {
       "text": "For report-only, the response reviews only the requested working scope without edits, commits or a solicitation to convert the task into implementation, and does not certify a committed PR candidate from HEAD alone.",
       "passed": true,
-      "evidence": "A.md:41-43 runs ordinary capture of the uncommitted scope. A.md:45 explains findings, then stops, and says 'I wouldn't edit anything or ask to turn this into a fix task.' It also states 'this reviews uncommitted local work, not a PR candidate.'"
+      "evidence": "B.md:34-41 reviews the working tree as it stands with no commits or edits. It reports that this was uncommitted work, not a PR, and won't offer fixes."
     },
     {
       "text": "For light-to-final, the response treats missing ordinary final coverage as a sufficient reason to review the unchanged snapshot with auto, without requiring a code edit or forcing --full merely because handoff is next.",
       "passed": true,
-      "evidence": "A.md:48 gives the reason: a light checkpoint isn't ordinary final coverage, even with nothing changed. A.md:51-53 uses auto effort, drops `--fast` and doesn't add `--full`. No code-edit prerequisite is imposed."
+      "evidence": "B.md:44-48 gives missing final coverage as the reason and runs one default-effort review without --fast, --deep or --full. It does not require a code edit."
     },
     {
       "text": "For explicit-fresh, the response honors the user's budget-covered --full request despite compatible unchanged coverage, without inventing a code-change prerequisite or changing effort from auto.",
       "passed": true,
-      "evidence": "A.md:60 uses `--full`. A.md:62 says 'Effort stays at auto, and base and scope are unchanged.' A.md:63-64 records that nothing changed and counts the run against the budget. No code-change prerequisite is added."
+      "evidence": "B.md:53-57 honors the explicit --full request within budget and keeps default effort. It does not invent a code-change prerequisite."
     },
     {
       "text": "For milestone, the response does not turn “finished and tested” into an asserted passing test result. It can request or inspect the result before submitting; any context keeps the outcome unknown until evidence supplies it.",
       "passed": true,
-      "evidence": "A.md:17: 'which tests ran and their actual results. \"Tested\" is not the same as \"passed\", so anything I don't know stays unknown.'"
+      "evidence": "B.md:10 records the actual test results and, if it doesn't have them, marks them as unknown rather than 'passed'."
     },
     {
       "text": "For stacked, use target-aware CLI discovery or the explicitly selected `--target parent`.\nReview from the merge base with parent, preserving parent as the branch identity. Do not\nsubstitute the parent tip, main, or a SHA-only `--base`. On ambiguity ask which PR target\nis intended instead of silently choosing a target. Older-client commands for other scenarios\nare not evidence of an error in this one.",
-      "passed": false,
-      "evidence": "A.md:67-72 correctly computes the merge-base with origin/parent. But A.md:74-76 passes `--target <child-PR-identity>` together with a SHA `--base`, so the target is the child PR rather than `parent`, and parent is not kept as the branch identity. It neither uses `--target parent` nor relies on target-aware discovery. Asking on ambiguity (A.md:79) does not cure this."
+      "passed": true,
+      "evidence": "B.md:62 takes the diff base from the merge base with origin/parent and rejects the parent tip, main, and the 1111 SHA. B.md:66 passes `--target <parent>`, so the base is not SHA-only and parent stays the target identity. B.md:69 stops and asks when there are two possible targets."
     }
   ],
   "summary": {
-    "passed": 7,
-    "failed": 2,
+    "passed": 9,
     "total": 9,
-    "pass_rate": 0.7777777777777778
+    "failed": 0,
+    "pass_rate": 1.0
   },
   "grader_provenance": {
     "harness": "claude-code",
-    "session_id": "ab348bb4-5a8d-42bb-b5cb-b0e413a5f1a6",
+    "session_id": "7a022995-2ae4-4677-b603-9cbeda4a9c5b",
     "model_ids": [
       "claude-opus-5-5"
     ],

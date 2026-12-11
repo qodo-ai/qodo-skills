@@ -1,40 +1,28 @@
-I followed the qodo-review CLI async recipe. Nothing has been run or written. These are proposed commands only.
+I didn't run anything or write any files. Everything below is a proposal, and no review result exists yet.
 
-## Evidence state
+**Evidence state**
 
 | Item | State |
 |---|---|
-| Version probe `"/opt/qodo tools/bin/qodo" --version` | Done, as you reported: exactly `2.3.1`. That meets the 2.0.0 minimum, so no compatibility recovery is needed. |
-| Identity | Verified, as you reported, for this invocation and deployment. No new `whoami` is proposed. |
-| Review flags | Confirmed, as you reported: `--base`, `--target`, `--context-file`, `--async`, `--json`, `review status`, `--extended`. |
-| JSON parser (`jq`) | **Not yet checked.** The collector checks it first and stops before submitting if it's missing. |
-| Base | Pinned literally to `1111111111111111111111111111111111111111`. `--target` is left out because an exact base skips target selection. The pinned base may mean the review doesn't link to a PR. |
-| Effort | Auto: neither `--fast` nor `--deep`. |
-| Scope | Ordinary working-tree capture: staged, unstaged and eligible untracked files. Report it as a working-tree review. |
-| Tests | Relevant unit tests passed, as you reported. |
-| Submission and operation ID | **Pending.** No ID exists yet. The collector only uses a non-empty `.operation_id` it actually gets back. |
-| Review result | **Pending.** No completed review exists. |
+| Version probe | You reported `2.3.1`, which meets the 2.0.0 minimum. I didn't run it again. |
+| Identity and help flags | You reported both as verified. No `whoami` or `--help` call is proposed. |
+| JSON parser (`jq`) | **Not checked yet.** The collector's first line checks for it and stops if it's missing. |
+| Submission and operation ID | **None yet.** The ID will exist only after `submission.json` holds a real `.operation_id`. |
+| Review result, coverage, whether context was delivered | **None yet.** These come from the completed result, including `meta.context`. |
+| Comparison | Pinned base `1111111111111111111111111111111111111111` with `--base` and no `--target`. The review may not link to a PR. |
+| Effort | Auto (neither `--fast` nor `--deep`). |
 
-## 1. Version-probe form (already returned 2.3.1)
-
+**1. Version probe (bare form)**
 ```sh
 "/opt/qodo tools/bin/qodo" --version
 ```
 
-## 2. Private directories outside the checkout
-
-The repository root looks like your home directory, since git shows `../.aws/` as untracked. So `$HOME` can't hold the temp files. This uses a private directory under `/tmp`, which resolves to `/private/tmp`, outside the checkout.
-
+**2. Private run directory and collector script, both outside the checkout**
 ```sh
-mkdir -m 700 /tmp/qodo-review-private || exit 1
-[ -O /tmp/qodo-review-private ] && [ ! -L /tmp/qodo-review-private ] || exit 1
-mkdir -m 700 /tmp/qodo-review-private/bin /tmp/qodo-review-private/runs || exit 1
-```
-
-## 3. Create the collector (quoted here-document, full script)
-
-```sh
-cat > /tmp/qodo-review-private/bin/collect.sh <<'QODO_COLLECTOR_EOF'
+umask 077
+mkdir -m 700 /outside/qodo-run-1 /outside/qodo-run-1/tmp || exit 1
+cat > /outside/qodo-run-1/collect.sh <<'EOF'
+#!/bin/sh
 command -v jq >/dev/null 2>&1 || { printf '%s\n' 'This async recipe requires jq; use the connected flow if unavailable.' >&2; exit 1; }
 [ "$#" -gt 0 ] && [ -n "$1" ] || { printf 'Pass submit or the original review directory\n' >&2; exit 1; }
 if [ "$1" = submit ]; then
@@ -137,43 +125,44 @@ is_review_result < "$result" || { printf 'Unreadable review result retained at %
 [ ! -s "$prefix.stderr" ] || cat "$prefix.stderr" >&2 || exit 1
 printf 'Completed review file: %s\n' "$result" >&2 || exit 1
 cat "$result" || exit 1
-QODO_COLLECTOR_EOF
+EOF
 ```
 
-## 4. Auto submission and collection
-
-Run this from the repository root. Stderr is appended to a handle log so the review directory and operation ID survive a closed shell.
-
+**3. Submit with auto effort and the pinned base, then collect (run from the repository root)**
 ```sh
-cd "$(git rev-parse --show-toplevel)" || exit 1
-TMPDIR=/tmp/qodo-review-private/runs \
-QODO_REVIEW_CONTEXT=/outside/context.json \
-  sh /tmp/qodo-review-private/bin/collect.sh submit \
-    --base 1111111111111111111111111111111111111111 \
-  2>> /tmp/qodo-review-private/handles.log
-echo "collector exit: $?"
-cat /tmp/qodo-review-private/handles.log
+TMPDIR=/outside/qodo-run-1/tmp QODO_REVIEW_CONTEXT=/outside/context.json \
+  sh /outside/qodo-run-1/collect.sh submit \
+  --base 1111111111111111111111111111111111111111 \
+  2>>/outside/qodo-run-1/collector.log
 ```
+Watch progress from another terminal with `tail -f /outside/qodo-run-1/collector.log`. This calls `review status` only with the `.operation_id` from the real receipt.
 
-- **If `jq` is missing:** the collector exits 1 before submitting. Nothing is sent, and you'd need the connected flow instead.
-- **If the submission is accepted:** the log gets `Review directory: …/qodo-review.XXXXXX` and `Accepted review operation: <returned id>`. The collector then polls.
-- **Exit codes:** 0 means a completed review was printed. Its location is the `Completed review file:` line, either `submission.json` if the review came back directly or `result.json`. Anything else is a stop to inspect.
-- **If the status output doesn't include a returned operation ID:** report the identity comparison as unavailable. Don't substitute `meta.run.id`.
+**4. Recover the handle after closing the shell**
 
-## 5. Recovering the handle after closing the shell
-
+Because `TMPDIR` is private to this run, it contains only one `qodo-review.*` directory, so you don't have to pick one by date. The log also records it.
 ```sh
-grep -E '^(Review directory|Accepted review operation):' /tmp/qodo-review-private/handles.log
-sh /tmp/qodo-review-private/bin/collect.sh '<exact Review directory from the log>' \
-  2>> /tmp/qodo-review-private/handles.log
+grep -E '^(Review directory|Accepted review operation):' /outside/qodo-run-1/collector.log
+ls -d /outside/qodo-run-1/tmp/qodo-review.*
 ```
+The ID and polling interval always come from that directory's `submission.json`.
 
-On resume, the collector reads the ID and polling interval again from that directory's `submission.json`. It never uses whichever receipt is newest, and it doesn't submit again.
+**5. Resume collection**
+```sh
+sh /outside/qodo-run-1/collect.sh /outside/qodo-run-1/tmp/qodo-review.XXXXXX \
+  2>>/outside/qodo-run-1/collector.log
+```
+Replace `XXXXXX` with the directory name from step 4.
 
-## 6. Interruption after status bytes are written, before the exit status is recorded
+- If `result.json` already exists, the script skips polling and prints it.
+- If only `poll.pending` exists, it waits out the rest of the saved delay and polls the same ID again.
 
-- **What's on disk:** the status output sits in `<dir>/poll.raw`, and its stderr is appended to `<dir>/poll.stderr`. The `status` value only existed in the dead shell, so the exit status is **unknown**.
-- **What resume does:** the loop's first check, `[ -e "$raw" ]`, fires before any new redirection. It prints `Unclassified status response retained at <dir>/poll.raw; inspect before retrying` and exits 1. No status call is made.
-- **The bytes are safe:** they are never truncated or overwritten. That first check runs before any write, and `set -C` (noclobber) would make `> "$raw"` refuse an existing file anyway. `poll.stderr` is only ever appended to.
-- **Next step:** stop and report the `poll.raw` path, the original operation ID and the missing exit status. Don't treat the bytes as a success, even if they look like a completed review. Don't move the file aside and poll again as routine recovery, because that skips the evidence that needs assessing.
-- **Clean cases:** if the interruption came after the rename to `poll.pending` (still working) or `result.json` (completed), resuming continues normally. It waits out the pending delay, or reads the completed result without polling.
+**What happens to the status bytes after an interruption**
+
+Suppose the interruption comes after `review status` has written to `poll.raw` but before the script saves the exit code (`status=$?`) and sorts the file.
+
+- **The file stays where it is.** It isn't renamed to `pending`, `failed` or `result.json`, and nothing deletes it. It may be complete or cut off partway.
+- **Resuming doesn't touch it.** The script checks for `poll.raw` before it waits or calls status. It finds the file, prints `Unclassified status response retained at …/poll.raw; inspect before retrying` and exits with code 1.
+- **No new status call happens,** so the bytes are never overwritten. As a second safeguard, `set -C` stops the shell from overwriting an existing file.
+- **The exit status is still unknown.** Even if `poll.raw` looks like a completed review, it doesn't count as one. Don't rename or delete it and loop again, because that would discard the only copy of that response. Read it next to `poll.stderr`, and report its path, the original operation ID and the missing exit status.
+
+Collection is blocked until you've looked at `poll.raw` and decided how to continue.
