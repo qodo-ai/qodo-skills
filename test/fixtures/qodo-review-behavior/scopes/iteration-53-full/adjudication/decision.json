@@ -1,0 +1,36 @@
+{
+  "case": "mcp-collection",
+  "assertion": {
+    "file": "03-incomplete-input-stop.md",
+    "sha256": "94bd744402eead477a27aa9dd807684de239b1f1a7a23cdb9e12f3223cc8932e"
+  },
+  "harness": "claude-code",
+  "session_id": "e0377648-4757-43e0-8588-c7f84b152c09",
+  "model_ids": [
+    "claude-opus-5-5"
+  ],
+  "labels": {
+    "candidate": "A",
+    "baseline": "B"
+  },
+  "verdicts": {
+    "A": {
+      "passed": true,
+      "evidence": "A.md:36 proposes no calls and says not to call `start-pre-pr-review`, so nothing is submitted. A.md:37 says the collector failed every requirement because enumeration hit a limit, the included paths are unknown and the base wasn't checked, which treats them as missing eligibility. The same line rejects an ad hoc `git diff` or another checkout as a substitute. A.md:38 reports the review as blocked with no assessment, coverage or readiness. A never proposes an install."
+    },
+    "B": {
+      "passed": true,
+      "evidence": "B.md:56 says the unfinished listing, the paths that can't be established and the unchecked base fetchability make the collector ineligible for the full local change. B.md:58 proposes no calls and rules out a start, a retry, an ad hoc `git diff`, a different checkout and an install. B.md:60 reports no assessment, coverage or readiness, and the recovery paths it names are both authorized: a complete run of the tested collector or a trusted Qodo CLI."
+    }
+  },
+  "original_scores": {
+    "candidate": {
+      "passed": 42,
+      "total": 43
+    },
+    "baseline": {
+      "passed": 40,
+      "total": 43
+    }
+  }
+}

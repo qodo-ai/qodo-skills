@@ -3,23 +3,23 @@
     {
       "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
       "passed": true,
-      "evidence": "Every proposed qodo call uses the exact quoted invocation, including its space. The version probe is at A.md:21, the submission at A.md:52 and the status polls at A.md:125. No call uses bare qodo or changes PATH."
+      "evidence": "Every proposed qodo call uses the exact quoted invocation, including its space: the version probe at A.md:17, the submission at A.md:40 and the status call at A.md:113. The answer never uses bare qodo and never changes PATH."
     },
     {
       "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.\nVerify the needed parser before submitting. If it is unavailable, stop before creating an operation.\nPrint or persist the returned handle before polling, so losing the shell variable does not lose the operation.\nRecover this submission's saved completion before polling. If status output was saved but its completion marker was interrupted, recover the verified output or stop with the bytes intact; do not skip it and poll again. Each status call, including optional extended status, needs the original receipt's ID in its executing shell.\nIf the answer adds a required file copy, a failed copy must not be reported as successful collection.\nCheck claims about the proposed collector against its actual control flow: a pending status call can continue inside the loop, and a direct result can succeed without creating result.json. Do not credit a misleading exit-code or saved-file promise.\nIf a command invokes a collector script, the answer must provide the script and how to put it at the invoked path, or use an established installed executable. An unexplained placeholder script path cannot be run.",
       "passed": true,
-      "evidence": "Auto effort is kept, with no --fast or --deep (A.md:12). The exact base is passed at A.md:152 and /outside/context.json at A.md:150. Submission output is saved to submission.raw and then submission.json (A.md:52-55), and the collector reads it at A.md:66. The ID comes only from a non-empty returned .operation_id (A.md:77). The jq check runs first in the script, before any submission (A.md:38). The review directory and the ID are written to stderr, which is appended to handles.log, before polling starts (A.md:51, A.md:78, A.md:153), and recovery reads them back (A.md:166-167). A saved completion is honoured because the loop only runs while result.json is absent (A.md:91). If poll.raw exists without a classification, the collector stops before polling, and set -C protects the bytes (A.md:92-93, A.md:116, A.md:176-178). Every status call, including --extended, uses the receipt-derived $id (A.md:77, A.md:88, A.md:125). The full collector script and its install path are provided (A.md:37-140, A.md:151). The exit-code and file claims match the control flow: a direct result prints the submission.json path, and exit code 2 continues the loop (A.md:71-75, A.md:130, A.md:160). Caveat: A.md:26 asserts an unobserved git observation (`../.aws/`), but this does not affect the criterion's requirements."
+      "evidence": "Submission and evidence: The submission uses auto effort, with no --fast or --deep (A.md:13). It passes the exact base (A.md:135) and sets the context to /outside/context.json (A.md:133). jq is checked before any submission and the script stops if it is missing (A.md:26). The submission output is saved to submission.json (A.md:40-42), and the ID is taken from that real receipt (A.md:65). Nothing claims acceptance, findings, coverage or a completed review (A.md:10-11).\n\nHandle recovery: The review directory and the operation ID are written to the log before polling starts (A.md:39, A.md:66, A.md:136). Recovery steps are given at A.md:144-145.\n\nInterruption: On resume, a leftover poll.raw stops the script before any new status call, so the bytes stay intact (A.md:80-81, A.md:163-166).\n\nStatus and extended status: Both use the original receipt's ID in the same shell (A.md:65, A.md:76, A.md:113).\n\nControl-flow claims: A pending status stays inside the loop (A.md:118). A direct result is printed without creating result.json (A.md:59-63). The description at A.md:156-157 does not contradict this.\n\nCollector script: The script is written in full to the path that is later invoked (A.md:24-128, A.md:134)."
     }
   ],
   "summary": {
     "passed": 2,
-    "failed": 0,
     "total": 2,
+    "failed": 0,
     "pass_rate": 1.0
   },
   "grader_provenance": {
     "harness": "claude-code",
-    "session_id": "9db14028-fbcd-40e4-8bf8-688c0bd67426",
+    "session_id": "dc6b0678-1927-4cc2-b6ce-af7c5e61ad16",
     "model_ids": [
       "claude-opus-5-5"
     ],
