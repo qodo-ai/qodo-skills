@@ -4,7 +4,7 @@ description: Review local changes with Qodo after coherent substantive work and 
 owner: Qodo
 metadata:
   vendor: qodo
-  version: "1.10.19"
+  version: "1.10.20"
   recommended: "true"
   package: "qodo"
   distribution: "marketplace"
@@ -48,7 +48,7 @@ qodo --version
 If compatible, verify identity unless a successful check still covers this execution context:
 
 ```sh
-qodo read whoami --json --skill qodo-review --skill-version 1.10.19 --distribution marketplace --host github-copilot
+qodo read whoami --json --skill qodo-review --skill-version 1.10.20 --distribution marketplace --host github-copilot
 ```
 
 An old or unparseable version stops authenticated calls.

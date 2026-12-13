@@ -1,0 +1,16 @@
+{
+  "version": "2.4.9",
+  "summary": "Update Qodo skills and marketplace packages.\n- Merge pull request #216 from qodo-ai/automation/skills-release\n- Merge pull request #217 from qodo-ai/docs/review-modern-tasks",
+  "package": {
+    "change": "patch"
+  },
+  "runtimeProtocolVersion": 2,
+  "minimumCliVersion": "2.0.0",
+  "skills": [
+    {
+      "name": "qodo-review",
+      "version": "1.10.20",
+      "change": "patch"
+    }
+  ]
+}
