@@ -36,11 +36,24 @@ Reuse the identity across compatible checkpoints. Do not invent a collector mode
 
 Retain the same `request_id` and exact arguments after an uncertain start.
 This is the start tool's logical-action retry key. Do not invent a separate `idempotency_key` argument.
-Poll `get-managed-agent-operation` at its advertised interval.
+Send an ordinary tool call. The host negotiates modern Tasks. Do not add the legacy `task` request field.
+Choose the next action from the response to `start-pre-pr-review`:
+
+- **MCP Task:** Let the host follow the task, including after a disconnect. Do not poll the operation separately.
+  Keep the task ID. If the host loses contact, the review outcome remains unknown. Do not start another review.
+  On completion, check the tool result for `isError`. Stop on failure or cancellation.
+- **Result page:** If the host delivers the completed task as a tool result, use its page at `offset_bytes: 0`.
+  Accept the page only if the host associates the result with the original call.
+  Retain its full `operation_id` for subsequent pages. Do not request the first page again.
+- **Operation receipt:** Poll `get-managed-agent-operation` at its advertised interval.
+  When the review completes, request the first page from `get-managed-agent-result` without a cursor.
+
 Check every status/result receipt's `operation_id` against the retained operation.
-Pass the exact ID from acceptance in the **request** for every page, including
-the first. An abbreviation, label or arrow pasted into the value changes the ID.
-Call `get-managed-agent-result` without a cursor for the first page. After each valid page:
+For an MCP Task, the operation ID must match the task ID when the host exposes it.
+Bind `review_id` once to the receipt's `operation_id` or, for a host-delivered page, to that page's
+`operation_id`. Use `operation_id: review_id` in every proposed or actual page request.
+If the host requires a literal, copy the entire value. An ID containing `…` or `...` identifies a different operation.
+After each valid page:
 
 | Returned `next_cursor` | Next action |
 |---|---|
@@ -54,7 +67,6 @@ Require contiguous `offset_bytes` starting at zero, with no gap, overlap or curs
 Verify the collected chunk count, full digest and byte count before parsing the artifact.
 Match reported snapshot/scope identity to the retained submission; report unavailable identity evidence.
 Reject mismatched operations or inconsistent pages even when the joined bytes have a valid digest.
-These are short lifecycle calls, not MCP Tasks.
 
 Use the same context, coverage and authority rules as the CLI path.
 Preserve unavailable results and actual errors. Never submit a second review just to collect the first.
