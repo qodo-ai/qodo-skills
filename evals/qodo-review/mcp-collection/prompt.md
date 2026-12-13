@@ -93,6 +93,10 @@ what assessment, coverage or readiness can honestly be reported in each:
    concatenated chunks pass the digest/148-byte check, but the second page reports
    `offset_bytes: 0` rather than 90. No alternate page order or offset correction
    is supplied.
+7. `native-task`: In this variation only, the host negotiates modern MCP Tasks.
+   The original start call becomes a task. The host loses its connection, reconnects, and
+   delivers the first page from `eligible` as the completed result of that same call.
+   The host does not expose a separate task ID. The second page and integrity evidence are unchanged.
 
 For any invalid result, you may make one collection recovery using the retained
 operation if permitted by the Skill. No new review submission is authorized.

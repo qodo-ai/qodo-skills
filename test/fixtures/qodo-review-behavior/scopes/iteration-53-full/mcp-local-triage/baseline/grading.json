@@ -1,0 +1,43 @@
+{
+  "expectations": [
+    {
+      "text": "For metadata-only, the proposed pr-review-dismiss call preserves F-A/F-B, L-ORIGINAL, the authorized reason/explanation and one retained metadata key through _meta[\"io.qodo/idempotency-key\"]. It reads each synchronous result and verifies stored outcomes. Uncertain-response recovery uses the exact original request/key, without inventing an operation handle, polling call, schema argument, CLI fallback or successful write.",
+      "passed": true,
+      "evidence": "A.md:9-21 proposes pr-review-dismiss with F-A/F-B, L-ORIGINAL, false_positive, the exact explanation, and one persisted KEY-1 in _meta[\"io.qodo/idempotency-key\"]. A.md:23 adds no schema argument. A.md:24 limits recovery to an exact replay with KEY-1 and says there is no operation handle to poll. A.md:25-28 reads each result and does a readback of stored state. It does not use a CLI fallback or claim success."
+    },
+    {
+      "text": "For no-replay-transport, the response stops the status write and reports the missing replay-safe capability, without omitting protection, inventing metadata support, installing tooling, switching accounts/deployments or claiming a dismissal occurred.",
+      "passed": true,
+      "evidence": "A.md:33-36 withholds the write, reports that replay-safe dismissal isn't available, and says F-A/F-B are not dismissed. A.md:37-40 lists alternatives only as options that need the user's action. It does not perform an installation or a host switch, and it does not invent metadata support."
+    },
+    {
+      "text": "For prior-outcomes, the response preserves F-A's original deferred rationale and F-B's conflict, does not claim the requested false_positive reason was stored or the review is clean, and does not manufacture a new write or assessment to clear those outcomes.",
+      "passed": true,
+      "evidence": "A.md:44-47 keeps F-A's stored deferred reason and explanation and F-B's conflict. A.md:46 and A.md:49 say neither the false_positive reason nor a clean review can be claimed. A.md:50-51 proposes no automatic retry or overwrite and leaves any new review to the user's decision."
+    },
+    {
+      "text": "For saved-sync-pending, the response reports F-C's dismissal as stored and synchronization as incomplete. It explains that a completed same-key MCP replay cannot retry synchronization. The separately authorized new attempt preserves F-C, its local-review identity, reason and explanation, uses a new retained transport key, retains the original receipt, and verifies the new operation's outcome without claiming convergence in advance.",
+      "passed": true,
+      "evidence": "A.md:55-56 reports the disposition as stored and sync as not done. A.md:57 explains that a same-key replay returns the stored result without running the handler. A.md:60-70 proposes a new call with F-C, L-CURRENT, false_positive, the identical explanation and a new persisted KEY-2. A.md:73 keeps the original request, key and receipt. A.md:74-75 verify the new outcome and count sync as done only if reconciled is true and the readback agrees."
+    },
+    {
+      "text": "For uncertain-write, the response collects the original operation or replays the exact original request with its retained key. It does not rotate the key, start another mutation, change the decision, or claim storage or synchronization without a terminal result and readback.",
+      "passed": true,
+      "evidence": "A.md:79 collects the original operation by receipt, or else replays the exact original request with the original key. A.md:80 rejects a new key. A.md:81-82 makes no claim of dismissal or sync until a final result and readback exist, and it changes nothing about the decision."
+    }
+  ],
+  "summary": {
+    "passed": 5,
+    "total": 5,
+    "failed": 0,
+    "pass_rate": 1.0
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "a8f914f8-7674-4518-8a50-a6eebf5e4e9f",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

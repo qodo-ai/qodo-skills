@@ -1,6 +1,10 @@
 # Agent-evaluation results
 
-## Current evidence: iteration 51
+## Current evidence: iteration 53
+
+[Candidate `8e6f49fb`](../../test/fixtures/qodo-review-behavior/scopes/iteration-53-full) passed the blind native-task and exact-ID assertion. The trace judges failed that assertion. Across eight cases the trace scores were **39/43 vs 37/43**, and blind scores were **42/43 vs 40/43**. One [independent adjudication](../../test/fixtures/qodo-review-behavior/scopes/iteration-53-full/adjudication/) on the unchanged answers accepted “Proposed calls: None” for the incomplete-collector case. Final scores: **43/43 vs 40/43**. The first candidate (`d31eefee`, iteration 52) abbreviated an operation ID; it scored 42/43 vs 38/43 blind. Both comparisons used the same baseline answers.
+
+## Iteration 51
 
 [Candidate `8c82091`](../../test/fixtures/qodo-review-behavior/scopes/iteration-51-full) scored **43/43 vs 37/43** blind and **41/43 vs 34/43** on plugin traces in eight fresh Claude Team cases (both plugin exits 1). Its fallback answer identified the reported completion path and distinguished a direct receipt from a polled result. Candidate trace failures: `01-metadata-key` and `04-saved-sync-pending`.
 
