@@ -185,11 +185,11 @@ The context travels with a changed plan: a resubmission with unchanged documents
 current in both files, and it goes with the next version of the plan. (Step 7 names the one
 identical plan worth sending again: one reviewed without its repository.)
 
-**Check the commands the plan names.** When the plan says to run a command and expect a result (a
-test, a build, a migration), check before you submit that it exists in this repository, or that
-the plan says how it is added, and can give that result. Read where it is defined; run it only
-when it changes nothing (a test or a build, never a migration or a deploy), is cheap and your task
-allows it. The reviewer runs nothing and keeps to the level of the plan, so this check is yours.
+**Check the commands the plan names.** When the plan names a command and its result (a test, a
+build, a migration), check before you submit that it exists in the repository and branch under
+review, or that the plan says how it is added, and can give that result. Read where it is defined;
+run it only when it changes nothing (a test or a build, never a migration or a deploy), is cheap
+and your task allows it. The reviewer runs nothing and keeps to the plan's level: this is yours.
 
 **What is sent.** A submit sends the text of every document, the repository names and the
 session context to the authenticated Qodo deployment. Before you submit:
