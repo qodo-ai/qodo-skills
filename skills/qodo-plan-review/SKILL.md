@@ -187,8 +187,9 @@ identical plan worth sending again: one reviewed without its repository.)
 
 **Check the commands the plan names.** When the plan says to run a command and expect a result (a
 test, a build, a migration), check before you submit that it exists in this repository and can
-give that result: run it when your task allows and it is cheap, otherwise read where it is
-defined. The reviewer runs nothing and keeps to the level of the plan, so this check is yours.
+give that result. Read where it is defined; run it only when it changes nothing (a test or a
+build, never a migration or a deploy), is cheap and your task allows it. The reviewer runs
+nothing and keeps to the level of the plan, so this check is yours.
 
 **What is sent.** A submit sends the text of every document, the repository names and the
 session context to the authenticated Qodo deployment. Before you submit:
@@ -256,7 +257,7 @@ Work first through those with `for_human` true, then the rest in confidence orde
      dismiss the concern as `deferred` with a note that names it, and leave the plan as it is.
      If a sentence of the plan states the detail wrongly, correct that sentence, add nothing
      more, and record `addressed` instead: the plan changed, so the next review checks it.
-     Step 5 holds here too: a concern of its three kinds is raised in your report.
+     Step 5 holds here too for a concern of its three kinds: raise it, settling or asking first.
    - *It needs a decision that is not yours.* Raise it (step 5); you may settle it or ask first.
 
    Sort them because every change to the plan is new text for the next review to read. A plan
@@ -327,7 +328,7 @@ This command is outside `qodo read` because it mutates. `verdicts.json`:
 
 | Verdict | When | Needs |
 | --- | --- | --- |
-| `addressed` | You changed the plan (or the code) so the concern no longer applies | A note saying what changed |
+| `addressed` | The plan now does everything the concern asked; a fix made in the code is written into the plan first (step 7) | A note saying what changed |
 | `dismissed` | Closed without a change | `dismiss_reason`: `false_positive`, `intentional`, `deferred` or `rejected`, and a note saying why |
 | `outdated` | The passage it was about is gone or means something else now | A note saying what replaced it |
 
@@ -404,10 +405,10 @@ to retry. If you addressed a concern in the code, change the plan to say what wa
 is what is reviewed, and it must not fall behind the code. Send it by the rule above.
 
 A plan reviewed without its repository (the `repository_not_read` warning) was not checked against
-the code. Once the repository can be read, send the same plan again, once. If the answer is
-`no_changes` saying the repository was not read this time either, access is still missing: send
-it again later. Any other `no_changes`: this engine does not review an identical plan again; do
-not retry, and say in your report that the plan was not checked against the code.
+the code. Once the repository can be read (name it with `--repo` if none was sent), send the same
+plan again, once. If the answer is `no_changes`, stop there for this run and say in your report
+that the plan was not checked against the code: access is still missing (the message says the
+repository was not read this time either), or this engine does not review an identical plan again.
 
 ### 8. Before the pull request
 
@@ -472,11 +473,11 @@ do not silently enroll or overwrite them.
 
 ## Report the result
 
-Open with a few lines the developer can read in ten seconds: what was reviewed and in how many
-rounds; what changed in the plan because of it (what matters, not every edit); anything dropped,
-narrowed or added against what was asked; what waits for them (choices flagged for a person,
-concerns left open); and the plan id. Leave out a line with nothing to say. Give it once, when
-the rounds are over. Do not say the plan still delivers what was asked as if that was confirmed:
+Open with a few lines the developer can read in ten seconds: what was reviewed, in how many
+rounds, and if only the plan text was read; what changed in the plan because of it (what matters);
+anything dropped, narrowed or added against what was asked; what waits for them (choices flagged
+for a person, concerns left open); the plan id. Leave out a line with nothing to say. Give it
+once, when the rounds are over. Never say the plan still delivers what was asked as if confirmed:
 Plan Review returns concerns, not a confirmation. Say what it raised about the request, if any.
 
 Then state what Qodo Plan Review returned: the plan id and version, and each concern with its
