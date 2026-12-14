@@ -37,10 +37,10 @@ Record a verdict on each concern as soon as you have acted on it. The system dep
 - **The next review starts from your verdicts**, and a concern left unanswered is raised again.
 - **An "addressed" is checked** by the next review against the plan as it is then. If the plan
   still has the problem, the concern is open again and its recommendation says what is still
-  missing. "Addressed" means the plan now does everything the concern asked. If you did part, say
-  which part and leave it open, or dismiss the rest with a reason. When you change a decision,
-  change every place in the plan that states the old one: a passage that still states it reads to
-  the next review as the problem still being there. Say what changed in the note.
+  missing. "Addressed" means the plan now does everything the concern asked. If you did part, leave
+  it open and say which part, or dismiss it with a note saying what you did and why not the rest.
+  When you change a decision, change every place in the plan that states the old one: the next
+  review reads a leftover passage as the problem still there. Say what changed in the note.
 - **A dismissal is kept**: a dismissed concern is never raised again, in any wording.
 - **It keeps the plan and the code aligned.** A plan and code that drift apart are found at the
   pull request, where they are far more expensive to fix.
