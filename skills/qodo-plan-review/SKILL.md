@@ -186,10 +186,10 @@ current in both files, and it goes with the next version of the plan. (Step 7 na
 identical plan worth sending again: one reviewed without its repository.)
 
 **Check the commands the plan names.** When the plan says to run a command and expect a result (a
-test, a build, a migration), check before you submit that it exists in this repository and can
-give that result. Read where it is defined; run it only when it changes nothing (a test or a
-build, never a migration or a deploy), is cheap and your task allows it. The reviewer runs
-nothing and keeps to the level of the plan, so this check is yours.
+test, a build, a migration), check before you submit that it exists in this repository, or that
+the plan says how it is added, and can give that result. Read where it is defined; run it only
+when it changes nothing (a test or a build, never a migration or a deploy), is cheap and your task
+allows it. The reviewer runs nothing and keeps to the level of the plan, so this check is yours.
 
 **What is sent.** A submit sends the text of every document, the repository names and the
 session context to the authenticated Qodo deployment. Before you submit:
@@ -405,10 +405,10 @@ to retry. If you addressed a concern in the code, change the plan to say what wa
 is what is reviewed, and it must not fall behind the code. Send it by the rule above.
 
 A plan reviewed without its repository (the `repository_not_read` warning) was not checked against
-the code. Once the repository can be read (name it with `--repo` if none was sent), send the same
-plan again, once. If the answer is `no_changes`, stop there for this run and say in your report
-that the plan was not checked against the code: access is still missing (the message says the
-repository was not read this time either), or this engine does not review an identical plan again.
+the code, also when no concern is open: before you stop, once the repository can be read (name it
+with `--repo` if none was sent), send the same plan again, once. If the answer is `no_changes`,
+stop there for this run and report that the plan was not checked against the code: access is still
+missing (the message says so), or this engine does not review an identical plan again.
 
 ### 8. Before the pull request
 
