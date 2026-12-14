@@ -329,14 +329,9 @@ jobs:
     needs: [plan, prepare]
     if: inputs.all
     runs-on: ubuntu-latest
-    permissions:
-      actions: write
+    permissions: {}
     steps:
-      - name: Enqueue the independent Awesome Copilot submission
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release_tag }}
-        run: gh workflow run copilot-catalog.yml --repo "$GITHUB_REPOSITORY" --ref main -f release_tag="$RELEASE_TAG"
+      - run: echo 'Awesome Copilot selected. Catalog submission runs independently after this shipping run completes.' >> "$GITHUB_STEP_SUMMARY"
 
   release-lock-finalize:
     needs:

@@ -141,6 +141,7 @@ export function submit({ fork, tag, sha }, api = github) {
   const update = catalogUpdate(baseFiles, tag, sha);
   const { older, current } = ownedPulls(listOpenPulls(api), { fork, author: identity, tag });
   const branch = `${branchPrefix}${tag}`;
+  let verifiedHead;
   if (update) {
     const sameHead = api(`repos/${upstream}/pulls?head=${owner}:${encodeURIComponent(branch)}&base=main&state=all`);
     if (current) {
@@ -148,8 +149,8 @@ export function submit({ fork, tag, sha }, api = github) {
     } else {
       assert.equal(sameHead.length, 0, 'Release branch has PR history; inspect before resubmitting');
     }
-    const head = prepareBranch(api, { fork, owner, branch, tag, sha, base, baseFiles });
-    if (current) assert.equal(current.head.sha, head, 'Open PR head changed');
+    verifiedHead = prepareBranch(api, { fork, owner, branch, tag, sha, base, baseFiles });
+    if (current) assert.equal(current.head.sha, verifiedHead, 'Open PR head changed');
   }
   for (const pr of older) {
     const closed = api(`repos/${upstream}/pulls/${pr.number}`, { state: 'closed' }, 'PATCH');
@@ -157,12 +158,18 @@ export function submit({ fork, tag, sha }, api = github) {
     console.log(`Closed superseded PR: ${closed.html_url}`);
   }
   if (!update) return `Awesome Copilot already lists Qodo ${tag} at ${sha}.`;
+  const ref = api(`repos/${fork}/git/ref/heads/${branch}`);
+  assert.equal(ref.object.sha, verifiedHead, 'Publisher branch moved after verification');
   if (current) return `Existing release PR: ${current.html_url}`;
   const pr = api(`repos/${upstream}/pulls`, {
     base: 'main', head: `${owner}:${branch}`, title: `Update Qodo to ${tag}`,
     body: `${marker}\n\nUpdate the existing Qodo plugin to [${tag}](https://github.com/${source}/releases/tag/${tag}) at \`${sha}\`.`,
     maintainer_can_modify: false,
   });
+  if (pr.head.sha !== verifiedHead) {
+    api(`repos/${upstream}/pulls/${pr.number}`, { state: 'closed' }, 'PATCH');
+    throw new Error(`Closed PR #${pr.number}: its head did not match the verified commit`);
+  }
   return `Submitted for upstream review: ${pr.html_url}`;
 }
 

@@ -36,6 +36,7 @@ function fixture() {
     if (url === `repos/${fork}`) return { full_name: fork, parent: { full_name: upstream },
       owner: { login: 'publisher' }, permissions: { push: true } };
     if (url.endsWith('/git/ref/heads/main')) return { object: { sha: base } };
+    if (url.includes('/git/ref/heads/qodo-release/')) return { object: { sha: branch } };
     if (url.includes('/contents/')) {
       const path = paths.find(p => url.includes(`/contents/${p}?`));
       const content = (url.endsWith(head) ? branchFiles : files)[paths.indexOf(path)];
@@ -127,4 +128,22 @@ test('matching published pins are idempotent; conflicting or older pins fail clo
   assert.equal(catalogUpdate(published, tag, sha), null);
   assert.throws(() => catalogUpdate(published, tag, base), /different commit/);
   assert.throws(() => catalogUpdate(published, 'v2.4.5', sha), /downgrade/);
+});
+
+test('only the version, tag and SHA change in either upstream catalog', () => {
+  const unrelated = { name: 'other', version: '0.1', extra: { untouched: true } };
+  const wrap = entry => [[unrelated, entry], { name: 'market', plugins: [entry, unrelated] }]
+    .map(doc => JSON.stringify(doc, null, 2) + '\n');
+  const expected = { ...listing, version: '2.4.9', source: { ...listing.source, ref: tag, sha } };
+  assert.deepEqual(catalogUpdate(wrap(listing), tag, sha), wrap(expected));
+});
+
+test('closes the newly opened PR if a fork writer raced creation', () => {
+  const { api, actions } = fixture();
+  assert.throws(() => submit({ fork, tag, sha }, (url, body) => {
+    const result = api(url, body);
+    if (url.endsWith('/pulls')) result.head.sha = base;
+    return result;
+  }), /head did not match/);
+  assert.deepEqual(actions.slice(-2), ['open', 'close 9']);
 });

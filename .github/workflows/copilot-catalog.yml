@@ -1,7 +1,11 @@
 name: 'Marketplaces: Submit Awesome Copilot update'
-run-name: Submit Awesome Copilot update ${{ inputs.release_tag }}
+run-name: Awesome Copilot · ${{ inputs.release_tag || github.event.workflow_run.display_title }}
 
 on:
+  workflow_run:
+    workflows: ['Marketplaces: Ship release']
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       release_tag:
@@ -20,19 +24,43 @@ concurrency:
 
 jobs:
   preflight:
-    if: github.repository == 'qodo-ai/qodo-skills' && github.ref == 'refs/heads/main'
+    if: >-
+      github.repository == 'qodo-ai/qodo-skills' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.select.outputs.tag }}
     steps:
+      - name: Resolve the selected shipping handoff or explicit retry
+        id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+          RUN: ${{ github.event.workflow_run.id }}
+          TITLE: ${{ github.event.workflow_run.display_title }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
+            jobs=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs?per_page=100")
+            if ! jq -e 'any(.[].jobs[]; .name == "copilot-catalog" and .conclusion == "success")' <<< "$jobs" >/dev/null; then
+              exit 0
+            fi
+            TAG=${TITLE#Ship marketplaces }
+          fi
+          [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
       - name: Require release-owner approval for external catalog PRs
+        if: steps.select.outputs.tag != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           gh api "repos/$GITHUB_REPOSITORY/environments/marketplace-copilot" \
-            --jq 'any(.protection_rules[]?; .type == "required_reviewers")' | grep -qx true
+            --jq '.can_admins_bypass == false and any(.protection_rules[]?; .type == "required_reviewers" and (.reviewers | length) > 0)' | grep -qx true
 
   submit:
     needs: preflight
+    if: needs.preflight.outputs.tag != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: marketplace-copilot
@@ -47,7 +75,7 @@ jobs:
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.release_tag }}
+          TAG: ${{ needs.preflight.outputs.tag }}
         run: |
           set -euo pipefail
           plan=$(node scripts/plan-marketplace-auto-start.mjs --tag "$TAG")
@@ -59,7 +87,7 @@ jobs:
       - name: Replace superseded catalog PRs and submit the released pin
         env:
           GH_TOKEN: ${{ secrets.COPILOT_CATALOG_TOKEN }}
-          RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_TAG: ${{ needs.preflight.outputs.tag }}
           RELEASE_SHA: ${{ steps.release.outputs.sha }}
           CATALOG_FORK: ${{ vars.COPILOT_CATALOG_FORK }}
         run: node scripts/submit-copilot-catalog.mjs >> "$GITHUB_STEP_SUMMARY"

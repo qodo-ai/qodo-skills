@@ -40,8 +40,9 @@ and [marketplace source formats](https://code.visualstudio.com/docs/agents/refer
 
 ## Submit to Awesome Copilot
 
-**Marketplaces: Ship release** (`all`) calls **Marketplaces: Submit Awesome Copilot update**
-for the existing `qodo` listing. Approve `marketplace-copilot` for the specified tag.
+When **Marketplaces: Ship release** (`all`) completes with the Copilot handoff selected
+and prepared, **Marketplaces: Submit Awesome Copilot update** runs independently for
+the existing `qodo` listing. Approve `marketplace-copilot` for the specified tag.
 After approval the job rechecks the production pointer, immutable release, and plugin
 manifest. It prepares the new fork branch, closes older open PRs made by the same
 publisher from its reserved `qodo-release/copilot-v*` branches, then opens the replacement.
@@ -50,13 +51,15 @@ The job summary links the PR. The release is listed once upstream merges the
 
 One-time configuration in `qodo-ai/qodo-skills`:
 
-- Protect the `marketplace-copilot` environment with a required reviewer and restrict deployments to `main`.
+- Protect the `marketplace-copilot` environment with a required reviewer, disable
+  administrator bypass, and restrict deployments to `main`.
 - Set the environment variable `COPILOT_CATALOG_FORK` to the full `owner/repo` of
   a direct, writable fork of `github/awesome-copilot`.
 - Store the publisher's GitHub user token in the environment secret `COPILOT_CATALOG_TOKEN`.
   That identity needs to create branches and commits on the fork, open public
   upstream PRs, and close its own PRs. The repository `GITHUB_TOKEN` cannot do this.
-  Keep the same publishing identity and fork across releases.
+  Keep the same publishing identity and fork across releases and reserve the publishing
+  branch namespace for that identity.
 
 For a failed submission or an already-shipped release, run **Marketplaces: Submit Awesome
 Copilot update** from `main` for the current production tag. A retry reuses the prepared
