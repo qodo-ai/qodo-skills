@@ -9,6 +9,7 @@ const source = 'qodo-ai/qodo-skills';
 const paths = ['plugins/external.json', '.github/plugin/marketplace.json'];
 const branchPrefix = 'qodo-release/copilot-';
 const marker = '<!-- qodo-skills:awesome-copilot-release -->';
+const raced = '<!-- qodo-skills:closed-on-head-mismatch -->';
 
 function github(endpoint, body, method = 'POST') {
   const args = ['api', '--hostname', 'github.com', endpoint];
@@ -147,7 +148,10 @@ export function submit({ fork, tag, sha }, api = github) {
     if (current) {
       assert.equal(sameHead.find(pr => pr.state === 'open')?.number, current.number);
     } else {
-      assert.equal(sameHead.length, 0, 'Release branch has PR history; inspect before resubmitting');
+      assert.ok(sameHead.every(pr => pr.state === 'closed' && !pr.merged_at &&
+        pr.user.login === identity && pr.head.repo?.full_name === fork &&
+        pr.body?.split('\n').includes(raced)),
+      'Release branch has PR history; inspect before resubmitting');
     }
     verifiedHead = prepareBranch(api, { fork, owner, branch, tag, sha, base, baseFiles });
     if (current) assert.equal(current.head.sha, verifiedHead, 'Open PR head changed');
@@ -167,7 +171,7 @@ export function submit({ fork, tag, sha }, api = github) {
     maintainer_can_modify: false,
   });
   if (pr.head.sha !== verifiedHead) {
-    api(`repos/${upstream}/pulls/${pr.number}`, { state: 'closed' }, 'PATCH');
+    api(`repos/${upstream}/pulls/${pr.number}`, { state: 'closed', body: `${pr.body}\n${raced}` }, 'PATCH');
     throw new Error(`Closed PR #${pr.number}: its head did not match the verified commit`);
   }
   return `Submitted for upstream review: ${pr.html_url}`;

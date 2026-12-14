@@ -66,6 +66,7 @@ function fixture() {
       const pr = pulls.find(item => url.endsWith(`/pulls/${item.number}`));
       actions.push(`close ${pr.number}`);
       pr.state = 'closed';
+      if (body.body) pr.body = body.body;
       return pr;
     }
     if (url.endsWith('/pulls') && body?.base === 'main') {
@@ -146,4 +147,7 @@ test('closes the newly opened PR if a fork writer raced creation', () => {
     return result;
   }), /head did not match/);
   assert.deepEqual(actions.slice(-2), ['open', 'close 9']);
+  actions.length = 0;
+  assert.match(submit({ fork, tag, sha }, api), /Submitted/);
+  assert.deepEqual(actions, ['open']);
 });
