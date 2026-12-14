@@ -29,6 +29,7 @@ function fixture() {
   const pulls = [pull('2.4.3', 3), pull('2.4.8', 8), pull('2.4.4', 4, 'someone-else')];
   let branch;
   let branchFiles;
+  const events = [];
   const actions = [];
   const ref = `refs/heads/qodo-release/copilot-${tag}`;
   function api(url, body) {
@@ -44,6 +45,7 @@ function fixture() {
     }
     if (url.includes('/pulls?state=open')) return pulls.filter(pr => pr.state === 'open');
     if (url.includes('/pulls?head=')) return pulls.filter(pr => `refs/heads/${pr.head.ref}` === ref);
+    if (url.includes('/issues/9/events?')) return events;
     if (url.includes('matching-refs')) return branch ? [{ ref, object: { sha: branch } }] : [];
     if (url.endsWith('/git/refs')) {
       actions.push('branch');
@@ -67,6 +69,7 @@ function fixture() {
       actions.push(`close ${pr.number}`);
       pr.state = 'closed';
       if (body.body) pr.body = body.body;
+      if (pr.number === 9) events.push({ event: 'closed', actor: { login: 'publisher' } });
       return pr;
     }
     if (url.endsWith('/pulls') && body?.base === 'main') {
@@ -77,7 +80,7 @@ function fixture() {
     }
     throw new Error(`Unexpected request: ${url}`);
   }
-  return { api, actions, pulls };
+  return { api, actions, pulls, events, moveBranch: value => { branch = value; } };
 }
 
 test('prepare first, close older owned PRs, open one replacement, then reuse it on retry', () => {
@@ -140,14 +143,25 @@ test('only the version, tag and SHA change in either upstream catalog', () => {
 });
 
 test('closes the newly opened PR if a fork writer raced creation', () => {
-  const { api, actions } = fixture();
+  const { api, actions, events, moveBranch } = fixture();
+  const unverified = 'e'.repeat(40);
   assert.throws(() => submit({ fork, tag, sha }, (url, body) => {
     const result = api(url, body);
-    if (url.endsWith('/pulls')) result.head.sha = base;
+    if (url.endsWith('/pulls')) {
+      result.head.sha = unverified;
+      moveBranch(unverified);
+    }
     return result;
   }), /head did not match/);
   assert.deepEqual(actions.slice(-2), ['open', 'close 9']);
   actions.length = 0;
+  assert.throws(() => submit({ fork, tag, sha }, api));
+  assert.deepEqual(actions, []);
+  moveBranch(head);
+  events.push({ event: 'reopened' }, { event: 'closed', actor: { login: 'maintainer' } });
+  assert.throws(() => submit({ fork, tag, sha }, api), /inspect before resubmitting/);
+  assert.deepEqual(actions, []);
+  events.splice(1);
   assert.match(submit({ fork, tag, sha }, api), /Submitted/);
   assert.deepEqual(actions, ['open']);
 });

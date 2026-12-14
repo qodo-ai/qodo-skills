@@ -85,6 +85,23 @@ function listOpenPulls(api) {
   }
 }
 
+function wasWithdrawn(api, pr, identity, fork) {
+  if (pr.state !== 'closed' || pr.merged_at || pr.user.login !== identity ||
+      pr.head.repo?.full_name !== fork || !pr.body?.split('\n').includes(raced)) return false;
+  let closures = 0;
+  for (let page = 1; ; page++) {
+    const events = api(`repos/${upstream}/issues/${pr.number}/events?per_page=100&page=${page}`);
+    for (const event of events) {
+      if (event.event === 'reopened') return false;
+      if (event.event === 'closed') {
+        if (event.actor?.login !== identity) return false;
+        closures++;
+      }
+    }
+    if (events.length < 100) return closures === 1;
+  }
+}
+
 function prepareBranch(api, { fork, owner, branch, tag, sha, base, baseFiles }) {
   const prefix = `repos/${fork}/git`;
   const matches = api(`${prefix}/matching-refs/heads/${branch}`);
@@ -148,9 +165,7 @@ export function submit({ fork, tag, sha }, api = github) {
     if (current) {
       assert.equal(sameHead.find(pr => pr.state === 'open')?.number, current.number);
     } else {
-      assert.ok(sameHead.every(pr => pr.state === 'closed' && !pr.merged_at &&
-        pr.user.login === identity && pr.head.repo?.full_name === fork &&
-        pr.body?.split('\n').includes(raced)),
+      assert.ok(sameHead.every(pr => wasWithdrawn(api, pr, identity, fork)),
       'Release branch has PR history; inspect before resubmitting');
     }
     verifiedHead = prepareBranch(api, { fork, owner, branch, tag, sha, base, baseFiles });

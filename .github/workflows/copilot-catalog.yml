@@ -42,7 +42,8 @@ jobs:
           set -euo pipefail
           if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
             jobs=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs?per_page=100")
-            if ! jq -e 'any(.[].jobs[]; .name == "copilot-catalog" and .conclusion == "success")' <<< "$jobs" >/dev/null; then
+            if ! jq -e '["prepare (claude)", "prepare (codex)", "prepare (kiro)"]
+              - [.[].jobs[] | select(.conclusion == "success").name] == []' <<< "$jobs" >/dev/null; then
               exit 0
             fi
             TAG=${TITLE#Ship marketplaces }
