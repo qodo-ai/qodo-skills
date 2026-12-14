@@ -1,11 +1,7 @@
 name: 'Marketplaces: Submit Awesome Copilot update'
-run-name: Awesome Copilot · ${{ inputs.release_tag || github.event.workflow_run.display_title }}
+run-name: Awesome Copilot ${{ inputs.release_tag }}
 
 on:
-  workflow_run:
-    workflows: ['Marketplaces: Ship release']
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
     inputs:
       release_tag:
@@ -19,40 +15,21 @@ permissions:
 
 jobs:
   preflight:
-    if: >-
-      github.repository == 'qodo-ai/qodo-skills' && github.ref == 'refs/heads/main' &&
-      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.head_repository.full_name == github.repository)
+    if: github.repository == 'qodo-ai/qodo-skills' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    outputs:
-      tag: ${{ steps.select.outputs.tag }}
     steps:
-      - name: Resolve the selected shipping handoff or explicit retry
-        id: select
+      - name: Check the requested tag before waiting for approval
         env:
-          GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.release_tag }}
-          RUN: ${{ github.event.workflow_run.id }}
-          TITLE: ${{ github.event.workflow_run.display_title }}
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
-            jobs=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs?filter=all&per_page=100")
-            if ! jq -e '["prepare (claude)", "prepare (codex)", "prepare (kiro)"]
-              - [([.[].jobs[]] | group_by(.name)[] | max_by(.id)) | select(.conclusion == "success").name] == []' <<< "$jobs" >/dev/null; then
-              exit 0
-            fi
-            TAG=${TITLE#Ship marketplaces }
-          fi
           [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
           public_tag=$(curl -fsS --max-time 30 https://get.qodo.ai/version.json | jq -er '.skills.releaseTag')
           if [[ "$TAG" != "$public_tag" ]]; then
             echo "Requested $TAG; production advertises $public_tag." >> "$GITHUB_STEP_SUMMARY"
-            [[ "$GITHUB_EVENT_NAME" == workflow_run ]] && exit 0
             exit 1
           fi
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
       - name: Require release-owner approval for external catalog PRs
-        if: steps.select.outputs.tag != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -62,7 +39,6 @@ jobs:
 
   submit:
     needs: preflight
-    if: needs.preflight.outputs.tag != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
@@ -81,9 +57,11 @@ jobs:
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.preflight.outputs.tag }}
+          TAG: ${{ inputs.release_tag }}
         run: |
           set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/environments/marketplace-copilot" \
+            --jq '.can_admins_bypass == false and any(.protection_rules[]?; .type == "required_reviewers" and (.reviewers | length) > 0)' | grep -qx true
           plan=$(node scripts/plan-marketplace-auto-start.mjs --tag "$TAG")
           sha=$(jq -er '.sourceCommit' <<<"$plan")
           gh api -H 'Accept: application/vnd.github.raw+json' \
@@ -93,7 +71,7 @@ jobs:
       - name: Replace superseded catalog PRs and submit the released pin
         env:
           GH_TOKEN: ${{ secrets.COPILOT_CATALOG_TOKEN }}
-          RELEASE_TAG: ${{ needs.preflight.outputs.tag }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
           RELEASE_SHA: ${{ steps.release.outputs.sha }}
           CATALOG_FORK: ${{ vars.COPILOT_CATALOG_FORK }}
         run: node scripts/submit-copilot-catalog.mjs >> "$GITHUB_STEP_SUMMARY"

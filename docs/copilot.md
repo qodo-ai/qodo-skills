@@ -40,10 +40,9 @@ and [marketplace source formats](https://code.visualstudio.com/docs/agents/refer
 
 ## Submit to Awesome Copilot
 
-When **Marketplaces: Ship release** completes with successful `prepare (claude)`,
-`prepare (codex)`, and `prepare (kiro)` jobs (the `all` selection),
-**Marketplaces: Submit Awesome Copilot update** runs independently for
-the existing `qodo` listing. Approve `marketplace-copilot` for the specified tag.
+**Marketplaces: Start shipping** enqueues **Marketplaces: Submit Awesome Copilot update**
+once per production-compatible Skills tag, independently of the other providers.
+Approve `marketplace-copilot` for the specified tag.
 After approval the job rechecks the production pointer, immutable release, and plugin
 manifest. It prepares the new fork branch, closes older open PRs made by the same
 publisher from its reserved `qodo-release/copilot-v*` branches, then opens the replacement.

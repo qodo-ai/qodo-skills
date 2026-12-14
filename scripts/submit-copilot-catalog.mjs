@@ -172,6 +172,8 @@ export function submit({ fork, tag, sha }, api = github) {
     }
     verifiedHead = prepareBranch(api, { fork, owner, branch, tag, sha, base, baseFiles, current });
     if (current) assert.equal(current.head.sha, verifiedHead, 'Open PR head changed');
+    assert.equal(api(`repos/${fork}/git/ref/heads/${branch}`).object.sha, verifiedHead,
+      'Publisher branch moved before supersession');
   }
   for (const pr of older) {
     const closed = api(`repos/${upstream}/pulls/${pr.number}`, { state: 'closed' }, 'PATCH');
