@@ -1,0 +1,114 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { catalogUpdate, submit } from '../scripts/submit-copilot-catalog.mjs';
+
+const upstream = 'github/awesome-copilot';
+const fork = 'publisher/catalog';
+const tag = 'v2.4.9';
+const sha = 'a'.repeat(40);
+const base = 'b'.repeat(40);
+const head = 'c'.repeat(40);
+const paths = ['plugins/external.json', '.github/plugin/marketplace.json'];
+const listing = {
+  name: 'qodo', version: '2.4.2', source: {
+    source: 'github', repo: 'qodo-ai/qodo-skills', path: 'copilot-plugins/qodo', ref: 'v2.4.2', sha: base,
+  },
+};
+const files = [[listing], { plugins: [listing] }].map(doc => JSON.stringify(doc, null, 2) + '\n');
+
+function pull(version, number, owner = 'publisher') {
+  return {
+    number, state: 'open', html_url: `https://github.com/${upstream}/pull/${number}`,
+    user: { login: owner }, body: '<!-- qodo-skills:awesome-copilot-release -->',
+    base: { ref: 'main', repo: { full_name: upstream } },
+    head: { ref: `qodo-release/copilot-v${version}`, repo: { full_name: fork }, sha: head },
+  };
+}
+
+function fixture() {
+  const pulls = [pull('2.4.3', 3), pull('2.4.8', 8), pull('2.4.4', 4, 'someone-else')];
+  let branch;
+  let branchFiles;
+  const actions = [];
+  const ref = `refs/heads/qodo-release/copilot-${tag}`;
+  function api(url, body) {
+    if (url === 'user') return { login: 'publisher' };
+    if (url === `repos/${fork}`) return { full_name: fork, parent: { full_name: upstream },
+      owner: { login: 'publisher' }, permissions: { push: true } };
+    if (url.endsWith('/git/ref/heads/main')) return { object: { sha: base } };
+    if (url.includes('/contents/')) {
+      const path = paths.find(p => url.includes(`/contents/${p}?`));
+      const content = (url.endsWith(head) ? branchFiles : files)[paths.indexOf(path)];
+      return { encoding: 'base64', content: Buffer.from(content).toString('base64') };
+    }
+    if (url.includes('/pulls?state=open')) return pulls.filter(pr => pr.state === 'open');
+    if (url.includes('/pulls?head=')) return pulls.filter(pr => `refs/heads/${pr.head.ref}` === ref);
+    if (url.includes('matching-refs')) return branch ? [{ ref, object: { sha: branch } }] : [];
+    if (url.endsWith('/git/refs')) {
+      actions.push('branch');
+      branch = body.sha;
+      return {};
+    }
+    if (url.includes('/compare/')) return {
+      merge_base_commit: { sha: base }, ahead_by: branch === head ? 1 : 0,
+      commits: [{ sha: head }], files: paths.map(filename => ({ filename })),
+    };
+    if (url === 'graphql') {
+      actions.push('commit');
+      assert.equal(body.variables.input.expectedHeadOid, base);
+      branchFiles = body.variables.input.fileChanges.additions.map(f => Buffer.from(f.contents, 'base64').toString());
+      assert.deepEqual(branchFiles, catalogUpdate(files, tag, sha));
+      branch = head;
+      return { data: { createCommitOnBranch: { commit: { oid: head } } } };
+    }
+    if (body?.state === 'closed') {
+      const pr = pulls.find(item => url.endsWith(`/pulls/${item.number}`));
+      actions.push(`close ${pr.number}`);
+      pr.state = 'closed';
+      return pr;
+    }
+    if (url.endsWith('/pulls') && body?.base === 'main') {
+      actions.push('open');
+      const pr = pull('2.4.9', 9);
+      pulls.push(pr);
+      return pr;
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  }
+  return { api, actions, pulls };
+}
+
+test('prepare first, close older owned PRs, open one replacement, then reuse it on retry', () => {
+  const { api, actions } = fixture();
+  assert.match(submit({ fork, tag, sha }, api), /Submitted/);
+  assert.deepEqual(actions, ['branch', 'commit', 'close 3', 'close 8', 'open']);
+  actions.length = 0;
+  assert.match(submit({ fork, tag, sha }, api), /Existing release PR/);
+  assert.deepEqual(actions, []);
+});
+
+test('a failed replacement submission can resume after the old PRs are closed', () => {
+  const { api, actions } = fixture();
+  assert.throws(() => submit({ fork, tag, sha }, (url, body) => {
+    if (url.endsWith('/pulls')) throw new Error('submission interrupted');
+    return api(url, body);
+  }), /interrupted/);
+  assert.deepEqual(actions, ['branch', 'commit', 'close 3', 'close 8']);
+  actions.length = 0;
+  submit({ fork, tag, sha }, api);
+  assert.deepEqual(actions, ['open']);
+});
+
+test('an older release cannot displace a newer pending PR', () => {
+  const { api, actions, pulls } = fixture();
+  pulls.push(pull('2.10.0', 10));
+  assert.throws(() => submit({ fork, tag, sha }, api), /newer release/);
+  assert.deepEqual(actions, []);
+});
+
+test('matching published pins are idempotent; conflicting or older pins fail closed', () => {
+  const published = catalogUpdate(files, tag, sha);
+  assert.equal(catalogUpdate(published, tag, sha), null);
+  assert.throws(() => catalogUpdate(published, tag, base), /different commit/);
+  assert.throws(() => catalogUpdate(published, 'v2.4.5', sha), /downgrade/);
+});

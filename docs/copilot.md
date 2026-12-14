@@ -40,10 +40,25 @@ and [marketplace source formats](https://code.visualstudio.com/docs/agents/refer
 
 ## Submit to Awesome Copilot
 
-After the protected Qodo Skills release publishes, use the
-[Awesome Copilot external plugin form](https://github.com/github/awesome-copilot/issues/new/choose).
-Submit `qodo` from `qodo-ai/qodo-skills`, path `copilot-plugins/qodo`. Use the public
-release tag, its full commit SHA, and the version in that tag's `plugin.json`. Copy the
-description, author, homepage, license, and keywords from the same manifest. The intake
-runs manifest validation, Vally skill lint, and a Copilot CLI marketplace install before
-maintainer review. See the [external plugin contribution guide](https://github.com/github/awesome-copilot/blob/main/CONTRIBUTING.md#adding-external-plugins).
+**Marketplaces: Ship release** (`all`) calls **Marketplaces: Submit Awesome Copilot update**
+for the existing `qodo` listing. Approve `marketplace-copilot` for the specified tag.
+After approval the job rechecks the production pointer, immutable release, and plugin
+manifest. It prepares the new fork branch, closes older open PRs made by the same
+publisher from its reserved `qodo-release/copilot-v*` branches, then opens the replacement.
+The job summary links the PR. The release is listed once upstream merges the
+[catalog update](https://github.com/github/awesome-copilot/blob/main/CONTRIBUTING.md#updating-listed-external-plugins-via-pr).
+
+One-time configuration in `qodo-ai/qodo-skills`:
+
+- Protect the `marketplace-copilot` environment with a required reviewer and restrict deployments to `main`.
+- Set the environment variable `COPILOT_CATALOG_FORK` to the full `owner/repo` of
+  a direct, writable fork of `github/awesome-copilot`.
+- Store the publisher's GitHub user token in the environment secret `COPILOT_CATALOG_TOKEN`.
+  That identity needs to create branches and commits on the fork, open public
+  upstream PRs, and close its own PRs. The repository `GITHUB_TOKEN` cannot do this.
+  Keep the same publishing identity and fork across releases.
+
+For a failed submission or an already-shipped release, run **Marketplaces: Submit Awesome
+Copilot update** from `main` for the current production tag. A retry reuses the prepared
+branch and open PR. Inspect closed or manually edited same-version PRs before retrying;
+the workflow will not overwrite them.

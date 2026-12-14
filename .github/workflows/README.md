@@ -11,11 +11,12 @@ the existing publication and marketplace gates. Contributors do not need to star
 | [Release: Publish skills](release.yml) | A release record merges to main | Recover a fully prepared release; normally rerun its captured release run |
 | [Marketplaces: Start shipping](marketplace-auto-start.yml) | The hourly check finds a production-compatible release | Recheck readiness now |
 | [Marketplaces: Ship release](ship-marketplaces.yml) | Start shipping dispatches a ready release | Retry a specific release/provider handoff |
+| [Marketplaces: Submit Awesome Copilot update](copilot-catalog.yml) | Ship release selects all providers | Submit or recover only the current production tag's catalog PR |
 | [Marketplaces: Verify listings](verify-marketplace-visibility.yml) | Shipping succeeds, or the 15-minute check runs | Inspect provider visibility now |
 
-These six workflows cover separate steps. **Publish skills** creates the immutable GitHub release.
+These workflows cover separate steps. **Publish skills** creates the immutable GitHub release.
 Its approval and App credentials belong to the **skills-release** environment. The
-**marketplace-claude**, **marketplace-kiro**, and **marketplace-codex** environments gate provider handoffs.
+**marketplace-claude**, **marketplace-kiro**, **marketplace-copilot**, and **marketplace-codex** environments gate provider handoffs.
 The CLI repository then promotes its compatibility pointer through the existing production approval.
 **Start shipping** waits for that pointer; **Ship release** prepares provider packets and waits for
 handoff approvals. **Verify listings** reports when external directories expose the release.
