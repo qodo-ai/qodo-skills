@@ -328,9 +328,15 @@ jobs:
   copilot-catalog:
     needs: [plan, prepare]
     if: inputs.all
-    uses: ./.github/workflows/copilot-catalog.yml
-    with:
-      release_tag: ${{ inputs.release_tag }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Enqueue the independent Awesome Copilot submission
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: gh workflow run copilot-catalog.yml --repo "$GITHUB_REPOSITORY" --ref main -f release_tag="$RELEASE_TAG"
 
   release-lock-finalize:
     needs:

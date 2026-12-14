@@ -84,7 +84,7 @@ function listOpenPulls(api) {
   }
 }
 
-function prepareBranch(api, { fork, owner, branch, tag, sha, base }) {
+function prepareBranch(api, { fork, owner, branch, tag, sha, base, baseFiles }) {
   const prefix = `repos/${fork}/git`;
   const matches = api(`${prefix}/matching-refs/heads/${branch}`);
   const existing = matches.find(item => item.ref === `refs/heads/${branch}`);
@@ -94,7 +94,13 @@ function prepareBranch(api, { fork, owner, branch, tag, sha, base }) {
   const head = existing?.object.sha ?? base;
   const comparison = api(`repos/${upstream}/compare/${base}...${owner}:${encodeURIComponent(branch)}`);
   const start = comparison.merge_base_commit.sha;
-  const changed = catalogUpdate(readFiles(api, upstream, start), tag, sha);
+  const startFiles = start === base ? baseFiles : readFiles(api, upstream, start);
+  if (start !== base) {
+    const listing = files => JSON.parse(files[0]).find(entry => entry.name === 'qodo');
+    assert.deepEqual(listing(startFiles), listing(baseFiles),
+      'Upstream changed the Qodo listing since this branch was prepared; inspect the conflict');
+  }
+  const changed = catalogUpdate(startFiles, tag, sha);
   assert.ok(changed, 'Unexpected catalog branch base');
   if (comparison.ahead_by !== 0) {
     assert.equal(comparison.ahead_by, 1, 'Existing branch has unrelated commits');
@@ -131,7 +137,8 @@ export function submit({ fork, tag, sha }, api = github) {
   assert.equal(forkInfo.permissions.push, true, 'Publisher must be able to write its fork');
   const owner = forkInfo.owner.login;
   const base = api(`repos/${upstream}/git/ref/heads/main`).object.sha;
-  const update = catalogUpdate(readFiles(api, upstream, base), tag, sha);
+  const baseFiles = readFiles(api, upstream, base);
+  const update = catalogUpdate(baseFiles, tag, sha);
   const { older, current } = ownedPulls(listOpenPulls(api), { fork, author: identity, tag });
   const branch = `${branchPrefix}${tag}`;
   if (update) {
@@ -141,7 +148,7 @@ export function submit({ fork, tag, sha }, api = github) {
     } else {
       assert.equal(sameHead.length, 0, 'Release branch has PR history; inspect before resubmitting');
     }
-    const head = prepareBranch(api, { fork, owner, branch, tag, sha, base });
+    const head = prepareBranch(api, { fork, owner, branch, tag, sha, base, baseFiles });
     if (current) assert.equal(current.head.sha, head, 'Open PR head changed');
   }
   for (const pr of older) {

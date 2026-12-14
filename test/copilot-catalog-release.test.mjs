@@ -106,6 +106,22 @@ test('an older release cannot displace a newer pending PR', () => {
   assert.deepEqual(actions, []);
 });
 
+test('a retry stops before closing PRs if upstream changed the prepared branch’s Qodo pin', () => {
+  const { api, actions } = fixture();
+  const oldBase = 'd'.repeat(40);
+  const intermediate = catalogUpdate(files, 'v2.4.5', oldBase);
+  assert.throws(() => submit({ fork, tag, sha }, (url, body) => {
+    if (url.includes('matching-refs')) return [{ ref: `refs/heads/qodo-release/copilot-${tag}`, object: { sha: head } }];
+    if (url.includes('/compare/')) return { merge_base_commit: { sha: oldBase }, ahead_by: 1 };
+    if (url.includes('/contents/') && url.endsWith(base)) {
+      const index = paths.findIndex(path => url.includes(`/contents/${path}?`));
+      return { encoding: 'base64', content: Buffer.from(intermediate[index]).toString('base64') };
+    }
+    return api(url, body);
+  }), /Upstream changed the Qodo listing/);
+  assert.deepEqual(actions, []);
+});
+
 test('matching published pins are idempotent; conflicting or older pins fail closed', () => {
   const published = catalogUpdate(files, tag, sha);
   assert.equal(catalogUpdate(published, tag, sha), null);

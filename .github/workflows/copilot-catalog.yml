@@ -2,9 +2,6 @@ name: 'Marketplaces: Submit Awesome Copilot update'
 run-name: Submit Awesome Copilot update ${{ inputs.release_tag }}
 
 on:
-  workflow_call:
-    inputs:
-      release_tag: {required: true, type: string}
   workflow_dispatch:
     inputs:
       release_tag:
@@ -19,6 +16,7 @@ permissions:
 concurrency:
   group: qodo-awesome-copilot-catalog
   cancel-in-progress: false
+  queue: max
 
 jobs:
   preflight:
