@@ -102,10 +102,11 @@ function wasWithdrawn(api, pr, identity, fork) {
   }
 }
 
-function prepareBranch(api, { fork, owner, branch, tag, sha, base, baseFiles }) {
+function prepareBranch(api, { fork, owner, branch, tag, sha, base, baseFiles, current }) {
   const prefix = `repos/${fork}/git`;
   const matches = api(`${prefix}/matching-refs/heads/${branch}`);
   const existing = matches.find(item => item.ref === `refs/heads/${branch}`);
+  if (current) assert.equal(existing?.object.sha, current.head.sha, 'Open PR branch was moved or deleted');
   if (!existing) {
     api(`${prefix}/refs`, { ref: `refs/heads/${branch}`, sha: base });
   }
@@ -127,6 +128,7 @@ function prepareBranch(api, { fork, owner, branch, tag, sha, base, baseFiles }) 
     assert.deepEqual(readFiles(api, fork, head), changed, 'Existing branch contains unrelated edits');
     return head;
   }
+  assert.ok(!current, 'Open PR branch has no catalog commit; inspect before resubmitting');
   assert.equal(head, start);
   const input = {
     branch: { repositoryNameWithOwner: fork, branchName: branch },
@@ -168,7 +170,7 @@ export function submit({ fork, tag, sha }, api = github) {
       assert.ok(sameHead.every(pr => wasWithdrawn(api, pr, identity, fork)),
       'Release branch has PR history; inspect before resubmitting');
     }
-    verifiedHead = prepareBranch(api, { fork, owner, branch, tag, sha, base, baseFiles });
+    verifiedHead = prepareBranch(api, { fork, owner, branch, tag, sha, base, baseFiles, current });
     if (current) assert.equal(current.head.sha, verifiedHead, 'Open PR head changed');
   }
   for (const pr of older) {
@@ -179,7 +181,11 @@ export function submit({ fork, tag, sha }, api = github) {
   if (!update) return `Awesome Copilot already lists Qodo ${tag} at ${sha}.`;
   const ref = api(`repos/${fork}/git/ref/heads/${branch}`);
   assert.equal(ref.object.sha, verifiedHead, 'Publisher branch moved after verification');
-  if (current) return `Existing release PR: ${current.html_url}`;
+  if (current) {
+    const latest = api(`repos/${upstream}/pulls/${current.number}`);
+    assert.ok(latest.state === 'open' && latest.head.sha === verifiedHead, 'Release PR changed during submission');
+    return `Existing release PR: ${latest.html_url}`;
+  }
   const pr = api(`repos/${upstream}/pulls`, {
     base: 'main', head: `${owner}:${branch}`, title: `Update Qodo to ${tag}`,
     body: `${marker}\n\nUpdate the existing Qodo plugin to [${tag}](https://github.com/${source}/releases/tag/${tag}) at \`${sha}\`.`,

@@ -17,11 +17,6 @@ permissions:
   contents: read
   actions: read
 
-concurrency:
-  group: qodo-awesome-copilot-catalog
-  cancel-in-progress: false
-  queue: max
-
 jobs:
   preflight:
     if: >-
@@ -41,14 +36,20 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
-            jobs=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs?per_page=100")
+            jobs=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs?filter=all&per_page=100")
             if ! jq -e '["prepare (claude)", "prepare (codex)", "prepare (kiro)"]
-              - [.[].jobs[] | select(.conclusion == "success").name] == []' <<< "$jobs" >/dev/null; then
+              - [([.[].jobs[]] | group_by(.name)[] | max_by(.id)) | select(.conclusion == "success").name] == []' <<< "$jobs" >/dev/null; then
               exit 0
             fi
             TAG=${TITLE#Ship marketplaces }
           fi
           [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          public_tag=$(curl -fsS --max-time 30 https://get.qodo.ai/version.json | jq -er '.skills.releaseTag')
+          if [[ "$TAG" != "$public_tag" ]]; then
+            echo "Requested $TAG; production advertises $public_tag." >> "$GITHUB_STEP_SUMMARY"
+            [[ "$GITHUB_EVENT_NAME" == workflow_run ]] && exit 0
+            exit 1
+          fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
       - name: Require release-owner approval for external catalog PRs
         if: steps.select.outputs.tag != ''
@@ -64,6 +65,10 @@ jobs:
     if: needs.preflight.outputs.tag != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    concurrency:
+      group: qodo-awesome-copilot-catalog
+      cancel-in-progress: false
+      queue: max
     environment: marketplace-copilot
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683

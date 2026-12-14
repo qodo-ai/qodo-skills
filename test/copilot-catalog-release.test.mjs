@@ -78,6 +78,7 @@ function fixture() {
       pulls.push(pr);
       return pr;
     }
+    if (!body && url.endsWith('/pulls/9')) return pulls.findLast(pr => pr.number === 9);
     throw new Error(`Unexpected request: ${url}`);
   }
   return { api, actions, pulls, events, moveBranch: value => { branch = value; } };
