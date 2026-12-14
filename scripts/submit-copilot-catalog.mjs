@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { resolve } from 'node:path';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compareTags, requireTag } from './plan-marketplace-auto-start.mjs';
 
@@ -76,12 +78,29 @@ export function ownedPulls(pulls, { fork, author, tag }) {
   return { older, current };
 }
 
-function listOpenPulls(api) {
+function listPulls(api, query) {
   const result = [];
   for (let page = 1; ; page++) {
-    const batch = api(`repos/${upstream}/pulls?state=open&base=main&per_page=100&page=${page}`);
+    const batch = api(`repos/${upstream}/pulls?${query}&per_page=100&page=${page}`);
     result.push(...batch);
     if (batch.length < 100) return result;
+  }
+}
+
+function verifyCleanMerge(startFiles, changed, baseFiles, expected) {
+  const dir = mkdtempSync(join(tmpdir(), 'qodo-catalog-merge-'));
+  try {
+    for (const [index, path] of paths.entries()) {
+      const inputs = [baseFiles[index], startFiles[index], changed[index]].map((text, n) => {
+        const file = join(dir, String(n));
+        writeFileSync(file, text);
+        return file;
+      });
+      const merged = execFileSync('git', ['merge-file', '-p', ...inputs], { encoding: 'utf8', maxBuffer: 2**21 });
+      assert.equal(merged, expected[index], `Existing branch no longer applies cleanly to ${path}`);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 }
 
@@ -121,6 +140,7 @@ function prepareBranch(api, { fork, owner, branch, tag, sha, base, baseFiles, cu
   }
   const changed = catalogUpdate(startFiles, tag, sha);
   assert.ok(changed, 'Unexpected catalog branch base');
+  if (start !== base) verifyCleanMerge(startFiles, changed, baseFiles, catalogUpdate(baseFiles, tag, sha));
   if (comparison.ahead_by !== 0) {
     assert.equal(comparison.ahead_by, 1, 'Existing branch has unrelated commits');
     assert.equal(comparison.commits[0].sha, head);
@@ -159,11 +179,12 @@ export function submit({ fork, tag, sha }, api = github) {
   const base = api(`repos/${upstream}/git/ref/heads/main`).object.sha;
   const baseFiles = readFiles(api, upstream, base);
   const update = catalogUpdate(baseFiles, tag, sha);
-  const { older, current } = ownedPulls(listOpenPulls(api), { fork, author: identity, tag });
+  const ownership = { fork, author: identity, tag };
+  const { older, current } = ownedPulls(listPulls(api, 'state=open&base=main'), ownership);
   const branch = `${branchPrefix}${tag}`;
   let verifiedHead;
   if (update) {
-    const sameHead = api(`repos/${upstream}/pulls?head=${owner}:${encodeURIComponent(branch)}&base=main&state=all`);
+    const sameHead = listPulls(api, `head=${owner}:${encodeURIComponent(branch)}&base=main&state=all`);
     if (current) {
       assert.equal(sameHead.find(pr => pr.state === 'open')?.number, current.number);
     } else {
@@ -176,7 +197,10 @@ export function submit({ fork, tag, sha }, api = github) {
       'Publisher branch moved before supersession');
   }
   for (const pr of older) {
-    const closed = api(`repos/${upstream}/pulls/${pr.number}`, { state: 'closed' }, 'PATCH');
+    const endpoint = `repos/${upstream}/pulls/${pr.number}`;
+    const latest = api(endpoint);
+    if (latest.state !== 'open' || !ownedPulls([latest], ownership).older.length) continue;
+    const closed = api(endpoint, { state: 'closed' }, 'PATCH');
     assert.equal(closed.state, 'closed');
     console.log(`Closed superseded PR: ${closed.html_url}`);
   }
