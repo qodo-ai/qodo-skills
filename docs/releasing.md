@@ -189,7 +189,7 @@ lock rather than Actions' lossy pending-run concurrency. If any default-branch w
 automatic dispatch does not loop; use the manual `claude`, `codex`, `kiro`, or `all` selector for a
 deliberate retry or partial recovery.
 
-Only one release tag may be active across providers. Same-tag retries are grouped idempotently; any
+Only one release tag may be active in **Marketplaces: Ship release**. Same-tag retries are grouped idempotently; any
 attempt atomically advances `refs/heads/qodo-marketplace-release-lock` to an owner commit before
 preparation and holds it through the in-run provider approvals. The independent Copilot
 submission uses its own cross-tag queue and approval. Every acquire/release is an append-only,

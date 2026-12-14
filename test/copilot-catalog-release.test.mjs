@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { catalogUpdate, submit } from '../scripts/submit-copilot-catalog.mjs';
+import { catalogUpdate, submit as submitRelease, verifyCleanMerge } from '../scripts/submit-copilot-catalog.mjs';
 
 const upstream = 'github/awesome-copilot';
 const fork = 'publisher/catalog';
@@ -15,10 +15,11 @@ const listing = {
   },
 };
 const files = [[listing], { plugins: [listing] }].map(doc => JSON.stringify(doc, null, 2) + '\n');
+const submit = (options, api) => submitRelease(options, api, actual => assert.equal(actual, tag));
 
 function pull(version, number, owner = 'publisher') {
   return {
-    number, state: 'open', html_url: `https://github.com/${upstream}/pull/${number}`,
+    number, state: 'open', maintainer_can_modify: false, html_url: `https://github.com/${upstream}/pull/${number}`,
     user: { login: owner }, body: '<!-- qodo-skills:awesome-copilot-release -->',
     base: { ref: 'main', repo: { full_name: upstream } },
     head: { ref: `qodo-release/copilot-v${version}`, repo: { full_name: fork }, sha: head },
@@ -54,8 +55,10 @@ function fixture() {
     }
     if (url.includes('/compare/')) return {
       merge_base_commit: { sha: base }, ahead_by: branch === head ? 1 : 0,
-      commits: [{ sha: head }], files: paths.map(filename => ({ filename })),
+      commits: [{ sha: head, commit: { tree: { sha: head } } }], files: paths.map(filename => ({ filename })),
     };
+    if (url.includes('/git/commits/')) return { tree: { sha: base } };
+    if (url.endsWith('/git/trees')) return { sha: head };
     if (url === 'graphql') {
       actions.push('commit');
       assert.equal(body.variables.input.expectedHeadOid, base);
@@ -141,6 +144,16 @@ test('only the version, tag and SHA change in either upstream catalog', () => {
     .map(doc => JSON.stringify(doc, null, 2) + '\n');
   const expected = { ...listing, version: '2.4.9', source: { ...listing.source, ref: tag, sha } };
   assert.deepEqual(catalogUpdate(wrap(listing), tag, sha), wrap(expected));
+});
+
+test('retry merges unrelated upstream edits but refuses conflicting changes', () => {
+  const original = 'header\nkeep 1\nkeep 2\nkeep 3\nold pin\n';
+  const pinned = original.replace('old pin', 'new pin');
+  const newer = original.replace('header', 'new header');
+  const merged = pinned.replace('header', 'new header');
+  const pair = value => [value, value];
+  verifyCleanMerge(pair(original), pair(pinned), pair(newer), pair(merged));
+  assert.throws(() => verifyCleanMerge(pair(original), pair(pinned), pair(original.replace('old pin', 'conflict')), pair(merged)));
 });
 
 test('closes the newly opened PR if a fork writer raced creation', () => {

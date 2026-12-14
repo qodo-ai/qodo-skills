@@ -87,7 +87,7 @@ function listPulls(api, query) {
   }
 }
 
-function verifyCleanMerge(startFiles, changed, baseFiles, expected) {
+export function verifyCleanMerge(startFiles, changed, baseFiles, expected) {
   const dir = mkdtempSync(join(tmpdir(), 'qodo-catalog-merge-'));
   try {
     for (const [index, path] of paths.entries()) {
@@ -146,6 +146,13 @@ function prepareBranch(api, { fork, owner, branch, tag, sha, base, baseFiles, cu
     assert.equal(comparison.commits[0].sha, head);
     assert.deepEqual(comparison.files.map(f => f.filename).sort(), [...paths].sort());
     assert.deepEqual(readFiles(api, fork, head), changed, 'Existing branch contains unrelated edits');
+    // createCommitOnBranch preserves the catalog's regular-file modes. Verify
+    // the whole expected tree when resuming an existing commit, including modes.
+    const expectedTree = api(`repos/${fork}/git/trees`, {
+      base_tree: api(`repos/${upstream}/git/commits/${start}`).tree.sha,
+      tree: paths.map((path, i) => ({ path, mode: '100644', type: 'blob', content: changed[i] })),
+    });
+    assert.equal(comparison.commits[0].commit.tree.sha, expectedTree.sha, 'Unexpected fork tree');
     return head;
   }
   assert.ok(!current, 'Open PR branch has no catalog commit; inspect before resubmitting');
@@ -167,7 +174,12 @@ function prepareBranch(api, { fork, owner, branch, tag, sha, base, baseFiles, cu
   return response.data.createCommitOnBranch.commit.oid;
 }
 
-export function submit({ fork, tag, sha }, api = github) {
+function requireProduction(tag) {
+  const body = execFileSync('curl', ['-fsS', '--max-time', '30', 'https://get.qodo.ai/version.json'], { encoding: 'utf8' });
+  assert.equal(JSON.parse(body).skills.releaseTag, tag, 'Production changed during submission');
+}
+
+export function submit({ fork, tag, sha }, api = github, checkProduction = requireProduction) {
   requireTag(tag);
   assert.match(fork ?? '', /^[\w-]+\/[\w.-]+$/, 'Configure COPILOT_CATALOG_FORK');
   const identity = api('user').login;
@@ -187,6 +199,7 @@ export function submit({ fork, tag, sha }, api = github) {
     const sameHead = listPulls(api, `head=${owner}:${encodeURIComponent(branch)}&base=main&state=all`);
     if (current) {
       assert.equal(sameHead.find(pr => pr.state === 'open')?.number, current.number);
+      assert.equal(current.maintainer_can_modify, false, 'Publisher PR permits external branch edits');
     } else {
       assert.ok(sameHead.every(pr => wasWithdrawn(api, pr, identity, fork)),
       'Release branch has PR history; inspect before resubmitting');
@@ -196,6 +209,7 @@ export function submit({ fork, tag, sha }, api = github) {
     assert.equal(api(`repos/${fork}/git/ref/heads/${branch}`).object.sha, verifiedHead,
       'Publisher branch moved before supersession');
   }
+  checkProduction(tag);
   for (const pr of older) {
     const endpoint = `repos/${upstream}/pulls/${pr.number}`;
     const latest = api(endpoint);
@@ -209,7 +223,8 @@ export function submit({ fork, tag, sha }, api = github) {
   assert.equal(ref.object.sha, verifiedHead, 'Publisher branch moved after verification');
   if (current) {
     const latest = api(`repos/${upstream}/pulls/${current.number}`);
-    assert.ok(latest.state === 'open' && latest.head.sha === verifiedHead, 'Release PR changed during submission');
+    assert.ok(latest.state === 'open' && latest.head.sha === verifiedHead && latest.maintainer_can_modify === false,
+      'Release PR changed during submission');
     return `Existing release PR: ${latest.html_url}`;
   }
   const pr = api(`repos/${upstream}/pulls`, {
