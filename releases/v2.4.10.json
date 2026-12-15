@@ -1,0 +1,16 @@
+{
+  "version": "2.4.10",
+  "summary": "Update Qodo skills and marketplace packages.\n- Merge pull request #218 from qodo-ai/automation/skills-release\n- feat(plan-review): the skill reads the flag for a person, asks instead of forbidding, and reports in short (#220)",
+  "package": {
+    "change": "patch"
+  },
+  "runtimeProtocolVersion": 2,
+  "minimumCliVersion": "2.0.0",
+  "skills": [
+    {
+      "name": "qodo-plan-review",
+      "version": "1.0.3",
+      "change": "patch"
+    }
+  ]
+}
