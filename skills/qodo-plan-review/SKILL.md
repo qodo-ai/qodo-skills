@@ -230,8 +230,8 @@ qodo plan-review --document implementation_plan:plan.md \
 
 A review takes a minute or more. Wait for it; do not submit again while it runs.
 
-The answer is one JSON object: `status`, `plan_id`, `plan_version`, `plan_title` and `concerns`.
-Keep `plan_id`. It is what makes later reviews versions of one plan.
+A completed review returns `status`, `plan_id`, `plan_version`, `plan_title` and `concerns`.
+Keep `plan_id` so later reviews continue this plan. Follow step 7 for every result.
 
 ### 4. Act on each concern
 
@@ -363,45 +363,45 @@ qodo plan-review --plan-id <plan_id> --document implementation_plan:plan.md \
   --context-file .qodo/plan-review-context.json --json
 ```
 
-**Send the request again, every time.** Repeat every `--document` and `--repo` argument of the
-last submit (the example shows a request and a ticket). The reviewer reads only the documents
-this submit carries; it does not bring back a document from an earlier version. A version sent
-without the request is reviewed without it, on the very round that checks your change against
-what was asked.
+**Send the request every time.** Include every `--document` and `--repo` from the last submit,
+with the current contents. The reviewer sees only the documents sent this time. If the developer
+changed the request, keep the original and add their new words verbatim or the new ticket or spec
+as another document. In `decisions`, record what changed, from what to what, and who decided it.
+Identify your own changes as yours. Update the plan itself for any decision that changes what
+is built or any fix made in code.
 
-**Say when the request changed.** If what the developer asked for changed since the first
-version, say it in `decisions`: what changed, from what to what, and who decided it. Keep the
-original request among the documents and add what replaced it as a further document: the
-developer's new words, verbatim, or the new ticket or spec. A change you made yourself is said
-the same way, as yours.
-Without this the reviewer cannot tell a change that was decided from a plan that moved away
-from what was asked. Write decisions that change what is built into the plan itself.
+**Handle every submission in this order, including a retry.**
 
-The answer lists new concerns, ones still open and any claims the reviewer reopened. For those,
-the recommendation starts with what is still missing. Repeat steps 4 to 6. If you fixed something
-in code, update the plan to reflect it before submitting again.
+1. Count one round only for `status: completed`. A failure or `no_changes` adds no round.
+   Preserve the last completed version and its coverage, including any text-only warning.
+   On `no_changes` (exit 3), stop submitting. Report any returned concerns as current open
+   concerns of the stored version. Read its coverage as in item 3 if provided. Otherwise keep
+   the coverage already recorded for that version, or say it is unknown if none was recorded.
+   Keep versions separate. For a failure, follow Error Handling.
+2. For every completed round, handle **all** returned concerns through steps 4–6 before deciding
+   whether to stop, even if the review again returned `repository_not_read`. Assess new and
+   reopened concerns and record each verdict you reached. For a reopened concern, address what
+   the recommendation says is still missing.
+3. Record coverage by version. The `repository_not_read` warning means Qodo reviewed only the
+   plan text. Also inspect `context_sources` entries with `source_type: repository` even without
+   that warning. For each `references` item with `status: failed`, record its `label` and any
+   `meta.reason`. Distinguish unavailable repositories from those marked `not_relevant`. Report
+   any `meta.ref_mismatch` too. Availability alone does not show that files were read.
+4. For `repository_not_read`, even with no open concerns, allow **one** recovery submission per
+   run. If already attempted or no intended repository is available, stop and report the gap.
+   Otherwise send the current plan under the same `--plan-id` and repository arguments
+   (add `--repo` if none was sent). Include all pending corrections and updated context, however
+   small. Repeat the previous submission only if unchanged. Return to item 1 with the result.
 
-**If the review returned `repository_not_read`,** apply this rule before stopping, even with no
-open concerns. If the intended repository is still unavailable, report the gap without waiting.
-When it is readable, submit the current plan once with the same `--plan-id` and repository
-arguments (add `--repo` if none was sent). If any document changed, send the next version with
-all edits and updated context, even for a small correction. Repeat the previous submission only
-if unchanged. This counts as the next round. If it returns `no_changes` (exit 3) or repeats the
-warning, stop for this run. On a completed review, handle its concerns before reporting.
+After a completed review without that warning, stop when no concern is open or only decisions
+for a person remain.
+`meta.settled: true` means no concern is open. Its absence proves nothing.
 
-Normally an identical submission returns `no_changes`. No review ran. Do not retry that answer.
-For a completed review, stop when nothing is open or only decisions for a person remain.
-`meta.settled: true` means no concern is open. It is absent when the reviewer could read none of
-the named repositories. Absence proves nothing.
-
-**Do not keep reviewing until the answer is empty.** A review can find something new in any
-text, most of all in text you just added. After the first review, send the changed plan once to
-check your changes. From then on, send it again only when a concern made you change a decision
-of the plan; a corrected sentence or a fixed detail does not need a round of its own. It is
-checked with the next version you send, at the latest before the pull request (step 8). When
-round after round brings new concerns of the same kind, such as further edge cases of the same rule,
-another round will not settle the plan: stop, record your verdicts, and tell the developer how
-many rounds ran and what is still open. Do not loop on a concern you cannot settle.
+**Do not keep reviewing until the answer is empty.** After the first review, send the changed
+plan once to check your changes. From then on, send it again only when a concern changed a plan
+decision. Include smaller corrections in the next version, at the latest before the pull request
+(step 8). If successive rounds keep raising the same kind of detail or you cannot settle a
+concern, stop after recording your verdicts and report what is still open.
 
 ### 8. Before the pull request
 
@@ -432,7 +432,7 @@ records. When `--context-file` is omitted, the CLI attaches the repository's
 | Exit code | Meaning |
 | --- | --- |
 | `0` | Reviewed. The concerns are in the answer, possibly none. |
-| `3` | `no_changes`: identical to the last reviewed version. No review ran. Stop for this run (step 7). |
+| `3` | `no_changes` (see step 7). |
 | `1` | Failed. With `--json` the answer is `{"error": {"message": "…"}}`. |
 
 - Open concerns are not a failure. They are the plan asking for a decision.
@@ -445,8 +445,7 @@ records. When `--context-file` is omitted, the CLI attaches the repository's
   command-version or catalog failure. Diagnose them as step 1 describes and keep them apart.
 - A document or context file that cannot be read fails before anything is sent. Fix the file the
   message names.
-- A `warnings` entry with the code `repository_not_read` means the review judged the plan text
-  alone. No concerns from it does not mean the plan fits the code. What to do next is in step 7.
+- For `repository_not_read` and partial repository coverage, follow step 7.
 - A concern with `anchor: null` is about the plan as a whole, or its quote could not be found.
 - `MT-NOT-FOUND` from `concerns` means you have no plan with this `plan_id`.
 - A denied or failed write leaves the concern open. Report it; do not record the verdict another
@@ -466,13 +465,13 @@ do not silently enroll or overwrite them.
 
 ## Report the result
 
-Open with a ten-second summary. If the reported review returned `repository_not_read`, say up
-front that Qodo reviewed only the plan text and did not check it against the code. Keep that
-warning if the retry returned `no_changes` or failed. If a later review gained access, say which
-version had access. Include what was reviewed, how many rounds ran, what changed because of it,
-anything dropped, narrowed or added against the request, choices flagged for a person, open
-concerns and the plan id. Give it once after the last round. Omit empty items. Say what Plan
-Review raised about the request. Never claim it confirmed that the plan delivers what was asked.
+Open with a ten-second summary of what was reviewed, the completed round count and the plan id.
+Lead with any coverage gaps recorded in step 7. Say explicitly when Qodo reviewed only the plan
+text and did not check it against code. Name each unavailable repository and give the reason
+if known, including when others were available. If coverage changed, identify the versions.
+Include what changed because of the review, anything dropped, narrowed or added against the
+request, choices flagged for a person and open concerns. Give the summary once. Omit empty items.
+Say what Plan Review raised about the request. Never claim it confirmed the plan meets it.
 
 Then state what Qodo Plan Review returned: the plan id and version, and each concern with its
 confidence. For each concern say what you verified in the code, what you changed in the plan
