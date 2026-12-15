@@ -71,7 +71,7 @@ def build(sdir: Path, styles: list[dict] | None = None) -> str:
     html = html.replace('<script src="app.js" defer></script>',
                         "<script>window.__COCKPIT__ = " + _safe_json(payload) + ";</script>\n"
                         "<script defer>\n" + (APP / "app.js").read_text().replace("</script", "<\\/script") + "\n</script>")
-    html = re.sub(r"<title>.*?</title>", f"<title>{_esc(title)} · PR review</title>", html, count=1)
+    html = re.sub(r"<title>.*?</title>", lambda _: f"<title>{_esc(title)} · PR review</title>", html, count=1)
     html = html.replace('<meta name="viewport"', f'<meta name="description" content="{_esc(_describe(data))}">\n<meta name="viewport"', 1)
     return html
 
@@ -92,7 +92,7 @@ def as_fragment(html: str, title: str | None = None) -> str:
     body = re.search(r"<body>(.*)</body>", html, re.S).group(1)
     head = re.sub(r'\s*<meta (charset|name="viewport")[^>]*>', "", head)
     if title:
-        head = re.sub(r"<title>.*?</title>", f"<title>{_esc(title)}</title>", head, count=1)
+        head = re.sub(r"<title>.*?</title>", lambda _: f"<title>{_esc(title)}</title>", head, count=1)
     return head.strip() + "\n" + body.strip() + "\n"
 
 
@@ -109,7 +109,7 @@ def export(sdir: Path, out: Path | None = None, *, fragment: bool = False, title
     if style == APP:
         html = build(sdir, menu(sdir, data, "snapshot", links))
         if title:
-            html = re.sub(r"<title>.*?</title>", f"<title>{_esc(title)}</title>", html, count=1)
+            html = re.sub(r"<title>.*?</title>", lambda _: f"<title>{_esc(title)}</title>", html, count=1)
         html = as_fragment(html, title) if fragment else html
     else:
         html = render(style, sdir, mode="snapshot", title=title, data=data, links=links)   # already a fragment
