@@ -388,18 +388,20 @@ is built or any fix made in code.
    inspect `source_type: repository` in `context_sources`. For each `references` item with
    `status: failed`, record its `label` and any `meta.reason`. Distinguish `not_relevant` from
    unavailable. Report any `meta.ref_mismatch`. Availability alone does not show files were read.
-4. For `repository_not_read`, even with no open concerns, allow **one** recovery submission per
-   run. If already attempted or no intended repository is available, stop and report the gap.
-   Otherwise send the current plan under the same `--plan-id` and repository arguments
-   (add `--repo` if none was sent). Include all pending corrections and updated context, however
-   small. Repeat the previous submission only if unchanged. Return to item 1 with the result.
-5. Otherwise **compare all documents with the last reviewed submission**. If the request,
-   ticket or spec changed, submit the revised set once even when the plan already fits it.
+4. **Compare all documents with the last reviewed submission**, including after a text-only
+   review. Submit a changed request, ticket or spec once even if the plan already fits it.
    After the first round, also submit any changed plan once, even if all concerns are closed
    or only human decisions remain. In later rounds, plan edits alone warrant another review
    only if a concern changed a decision. Stop pursuing repeated details or an unsettled concern.
-   Combine changes in one submission and return to item 1. Otherwise stop and carry small edits
-   into the next version by step 8. Never resubmit just to clear open concerns.
+   These reviews of changed documents can run without repository access, even after a retry.
+5. Separately, after `repository_not_read`, allow **one** recovery submission per run when an
+   intended repository becomes available, even with no open concerns. If item 4 also calls for
+   a submission, combine both in one call and count the recovery attempt once. If access is
+   still missing or recovery was already tried, follow item 4 alone and report the gap.
+6. If either rule calls for a submission, send the current documents and context under the same
+   `--plan-id` and repository arguments (add `--repo` if none was sent). Include even small
+   pending corrections. Only recovery can repeat unchanged input. Return to item 1 with the
+   result. Otherwise stop and carry small corrections into the next version by step 8.
 
 `meta.settled: true` means no concern is open on the reviewed version. Its absence proves nothing.
 When you stop, flag any changes to the plan or request since the last completed review as unreviewed.
