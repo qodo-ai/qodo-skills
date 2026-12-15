@@ -185,11 +185,11 @@ The context travels with a changed plan: a resubmission with unchanged documents
 current in both files, and it goes with the next version of the plan. (Step 7 names the one
 identical plan worth sending again: one reviewed without its repository.)
 
-**Check the commands the plan names.** When the plan names a command and its result (a test, a
-build, a migration), check before you submit that it exists in the repository and branch under
-review, or that the plan says how it is added, and can give that result. Read where it is defined;
-run it only when it changes nothing (a test or a build, never a migration or a deploy), is cheap
-and your task allows it. The reviewer runs nothing and keeps to the plan's level: this is yours.
+**Check the commands the plan names.** Before submitting, verify each claimed result. For project
+commands, read the definition in the target repository on the branch under review, or check how the plan
+adds it. For standard tools such as Git, check the flags and prerequisites in the intended
+environment. Run a command only if it is cheap, changes nothing and your task allows it. Never
+run a migration or deploy as a check. The reviewer runs nothing.
 
 **What is sent.** A submit sends the text of every document, the repository names and the
 session context to the authenticated Qodo deployment. Before you submit:
@@ -258,7 +258,7 @@ Work first through those with `for_human` true, then the rest in confidence orde
      If a sentence of the plan states the detail wrongly, correct that sentence, add nothing
      more, and record `addressed` instead: the plan changed, so the next review checks it.
      Step 5 holds here too for a concern of its three kinds: raise it, settling or asking first.
-   - *It needs a decision that is not yours.* Raise it (step 5); you may settle it or ask first.
+   - *It needs a decision that is not yours.* Raise it with its options (step 5); settle or ask first.
 
    Sort them because every change to the plan is new text for the next review to read. A plan
    that grows into a description of the code is reviewed like code, and the code review does that
@@ -329,7 +329,7 @@ This command is outside `qodo read` because it mutates. `verdicts.json`:
 | Verdict | When | Needs |
 | --- | --- | --- |
 | `addressed` | The plan now does everything the concern asked; a fix made in the code is written into the plan first (step 7) | A note saying what changed |
-| `dismissed` | Closed without a change | `dismiss_reason`: `false_positive`, `intentional`, `deferred` or `rejected`, and a note saying why |
+| `dismissed` | Closed without a change, or with only part done (the note says which) | `dismiss_reason`: `false_positive`, `intentional`, `deferred` or `rejected`, and a note saying why |
 | `outdated` | The passage it was about is gone or means something else now | A note saying what replaced it |
 
 One call can carry several concerns, each at most once. Use one stable `--idempotency-key` for
@@ -387,8 +387,8 @@ not stored.
 The answer lists the concerns open now: new ones, ones still open, and any "addressed" the review
 found not addressed. For those, the recommendation starts with what the plan still lacks: fix
 that, not what you fixed before. Repeat steps 4 to 6. Stop when none is open, or when the only
-open concerns wait for a person, and report them. `meta.settled: true` in the answer says the
-same from the engine, never after a review that could not read its repository. Absent: no claim.
+open concerns wait for a person, and report them. `meta.settled: true` means no concern is open.
+It is absent when the reviewer could read none of the named repositories. Absence proves nothing.
 
 **Do not keep reviewing until the answer is empty.** A review can find something new in any
 text, most of all in text you just added. After the first review, send the changed plan once to
@@ -474,7 +474,7 @@ do not silently enroll or overwrite them.
 ## Report the result
 
 Open with a few lines the developer can read in ten seconds: what was reviewed, in how many
-rounds, and if only the plan text was read; what changed in the plan because of it (what matters);
+rounds, and whether the review covered only the plan text; what changed in the plan because of it (what matters);
 anything dropped, narrowed or added against what was asked; what waits for them (choices flagged
 for a person, concerns left open); the plan id. Leave out a line with nothing to say. Give it
 once, when the rounds are over. Never say the plan still delivers what was asked as if confirmed:
@@ -487,8 +487,8 @@ own verification and changes identifiable as yours. Put first, and apart from th
 concerns flagged for a person, each with what you did about it; then what you kept that departs
 from what the developer asked or decided, with the reason; then the other concerns. Read the
 plan's concerns (step 6) and name the `addressed` ones whose `status_source` is `author`: the
-author said so and no review has checked it; if the read tool is not enabled, say that this could
-not be checked. Leave out a part with nothing in it.
+author said so and no review has checked it; if the read is not enabled or fails, say that this
+could not be checked. Leave out a part with nothing in it.
 
 Say plainly what was written to Qodo, including the session context and the developer's request
 you sent with the plan. List every concern that is still open with the decision it
