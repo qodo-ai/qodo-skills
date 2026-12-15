@@ -24,19 +24,15 @@ materially. Do not run it for a tiny fix with no plan. Do not run it on every tu
 Plan Review is not a code review. The plan is what is reviewed; the code is evidence for how the
 system works. Review a code change itself with `qodo review` and the pull-request review.
 
-**Plan Review is a workflow, not a one-shot check. It has two halves, and the second is yours.**
-
-1. Qodo reviews the plan and returns concerns.
-2. You act on each concern and **record a verdict on it** in Qodo. Running this skill records
-   what you did with each concern; that is what it is for.
+Qodo returns concerns. You act on each one and record your verdict in Qodo.
 
 ## Why the verdict is not optional
 
 Record a verdict on each concern as soon as you have acted on it. The system depends on it:
 
 - **The next review starts from your verdicts**, and a concern left unanswered is raised again.
-- **An "addressed" is checked** by the next review against the plan as it is then. If the plan
-  still has the problem, the concern is open again and its recommendation says what is still
+- **The next review receives each "addressed" claim.** If the reviewer gives a reason the fix
+  falls short, the concern reopens and its recommendation says what is still
   missing. "Addressed" means the plan now does everything the concern asked. If you did part, leave
   it open and say which part, or dismiss it with a note saying what you did and why not the rest.
   When you change a decision, change every place in the plan that states the old one: the next
@@ -185,11 +181,12 @@ The context travels with a changed plan: a resubmission with unchanged documents
 current in both files, and it goes with the next version of the plan. (Step 7 names the one
 identical plan worth sending again: one reviewed without its repository.)
 
-**Check the commands the plan names.** Before submitting, verify each claimed result. For project
-commands, read the definition in the target repository on the branch under review, or check how the plan
-adds it. For standard tools such as Git, check the flags and prerequisites in the intended
-environment. Run a command only if it is cheap, changes nothing and your task allows it. Never
-run a migration or deploy as a check. The reviewer runs nothing.
+**Check the commands the plan names.** Verify each command can produce the claimed result.
+Read each project command’s definition at the target revision, or check how the plan adds it.
+For standard tools such as Git, check flags and prerequisites in the intended environment.
+Run only cheap, non-mutating commands your task allows, from a clean checkout verified to match
+the repository and exact revision under review. Otherwise inspect only and say what you did
+not run. Never run a migration or deploy as a check. The reviewer runs nothing.
 
 **What is sent.** A submit sends the text of every document, the repository names and the
 session context to the authenticated Qodo deployment. Before you submit:
@@ -256,9 +253,9 @@ Work first through those with `for_human` true, then the rest in confidence orde
      a rare input. Keep the detail for the implementation, for example as a test to write, and
      dismiss the concern as `deferred` with a note that names it, and leave the plan as it is.
      If a sentence of the plan states the detail wrongly, correct that sentence, add nothing
-     more, and record `addressed` instead: the plan changed, so the next review checks it.
-     Step 5 holds here too for a concern of its three kinds: raise it, settling or asking first.
-   - *It needs a decision that is not yours.* Raise it with its options (step 5); settle or ask first.
+     more, and record `addressed` instead. The next review receives the changed plan and claim.
+     Apply step 5 here too.
+   - *It needs someone else's decision.* Follow step 5 even if `for_human` is absent or false.
 
    Sort them because every change to the plan is new text for the next review to read. A plan
    that grows into a description of the code is reviewed like code, and the code review does that
@@ -280,15 +277,14 @@ You do it yourself. Do not ask for permission per concern or per plan.
 The rules are the same whether or not a person is following the session. Do not try to find out.
 
 - **You record every verdict you can stand behind**, as `decided_by: agent`, with a note:
-  `addressed` and `outdated` (your reports; the next review checks every "addressed"), and
-  `dismissed` with a reason. Your dismissal is visible as yours, and a person can change it.
-- **Please raise three kinds of concern to the developer.** Say each in your report, with its
-  options where it is a choice, and what you did about it: a verdict of yours on these can close
-  a choice the developer would have made differently, and the report is where they see it. You
-  may settle it first or ask first; if the developer already decided it, follow that.
-  1. a concern flagged for a person (`for_human` is true): a choice that neither the request nor
-     the code makes. If you make the choice, write it into the plan, so the next review and the
-     developer see it;
+  `addressed` and `outdated` (your reports), and `dismissed` with a reason. Your dismissal is
+  visible as yours, and a person can change it.
+- **Please raise three kinds of concern to the developer.** Report each with its options where
+  there is a choice and what you did about it. You may settle it first or ask first. Follow any
+  decision the developer already made.
+  1. a concern flagged for a person (`for_human` is true) or any other choice that belongs to
+     someone else. If you make the choice, write it into the plan for the developer and the
+     next review to see;
   2. a concern rated `high` that you could not disprove in the code;
   3. a concern whose "addressed" came back open twice. A third identical attempt rarely helps:
      settle it another way, or leave it open.
@@ -473,26 +469,30 @@ do not silently enroll or overwrite them.
 
 ## Report the result
 
-Open with a few lines the developer can read in ten seconds: what was reviewed, in how many
-rounds, and whether the review covered only the plan text; what changed in the plan because of it (what matters);
-anything dropped, narrowed or added against what was asked; what waits for them (choices flagged
-for a person, concerns left open); the plan id. Leave out a line with nothing to say. Give it
-once, when the rounds are over. Never say the plan still delivers what was asked as if confirmed:
-Plan Review returns concerns, not a confirmation. Say what it raised about the request, if any.
+Open with a ten-second summary of what was reviewed, how many rounds ran, whether the review
+covered only the plan text, what changed because of it, anything dropped, narrowed or added
+against the request, choices flagged for a person, open concerns and the plan id. Give it once
+after the last round. Omit empty items. Say what Plan Review raised about the request, if anything.
+Never claim the review confirmed that the plan delivers what was asked.
 
 Then state what Qodo Plan Review returned: the plan id and version, and each concern with its
 confidence. For each concern say what you verified in the code, what you changed in the plan
 because of it, the verdict and who decided. Credit Qodo for the concerns it raised and keep your
-own verification and changes identifiable as yours. Put first, and apart from the rest, the
-concerns flagged for a person, each with what you did about it; then what you kept that departs
-from what the developer asked or decided, with the reason; then the other concerns. Read the
-plan's concerns (step 6) and name the `addressed` ones whose `status_source` is `author`: the
-author said so and no review has checked it; if the read is not enabled or fails, say that this
-could not be checked. Leave out a part with nothing in it.
+own verification and changes identifiable as yours. Start with a separate list of concerns
+flagged for a person and what you did about each. Then explain any departures you kept from the
+developer’s request or decisions and why. Finish with the other concerns.
+
+Read all concerns for this plan (step 6). Compare `latest_version` with the `plan_version` you
+are reporting. Only if they match, list the current `addressed` claims with `status_source: author`.
+Say the author marked them addressed. This status alone tells you neither whether a reviewer
+checked the claim nor whether they agreed.
+If the versions differ, name both and keep the other version's verdicts out of this report.
+If either version is missing or the read fails or is unavailable, say you could not verify the
+current verdicts for the reported version.
 
 Say plainly what was written to Qodo, including the session context and the developer's request
-you sent with the plan. List every concern that is still open with the decision it
-is waiting for, and mark the ones that wait for a person. If the answer carries the `repository_not_read`
+you sent with the plan. List open concerns for the reported version and what each waits for.
+Mark those waiting for a person. If the answer carries the `repository_not_read`
 warning, say that the review read the plan text only: do not claim the plan was checked against
 the code. Zero open concerns means this version of the plan has no open concern; it is not an
 approval of the plan or of the code. Use plain prose without branded headings.
