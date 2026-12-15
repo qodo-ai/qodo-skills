@@ -373,35 +373,35 @@ is built or any fix made in code.
 **Handle every submission in this order, including a retry.**
 
 1. Count one round only for `status: completed`. A failure or `no_changes` adds no round.
-   Preserve the last completed version and its coverage, including any text-only warning.
-   On `no_changes` (exit 3), stop submitting. Report any returned concerns as current open
-   concerns of the stored version. Read its coverage as in item 3 if provided. Otherwise keep
-   the coverage already recorded for that version, or say it is unknown if none was recorded.
-   Keep versions separate. For a failure, follow Error Handling.
+   Preserve the last completed version and all coverage warnings. On failure see Error Handling.
+   On `no_changes` (exit 3), stop submitting. Report returned concerns as open on the stored
+   version. Add any coverage information from item 3 to that version only. If no coverage is
+   known for it, say so.
 2. For every completed round, handle **all** returned concerns through steps 4–6 before deciding
-   whether to stop, even if the review again returned `repository_not_read`. Assess new and
-   reopened concerns and record each verdict you reached. For a reopened concern, address what
-   the recommendation says is still missing.
-3. Record coverage by version. The `repository_not_read` warning means Qodo reviewed only the
-   plan text. Also inspect `context_sources` entries with `source_type: repository` even without
-   that warning. For each `references` item with `status: failed`, record its `label` and any
-   `meta.reason`. Distinguish unavailable repositories from those marked `not_relevant`. Report
-   any `meta.ref_mismatch` too. Availability alone does not show that files were read.
+   whether to stop, even if the review again returned `repository_not_read`. For a reopened
+   concern, address what the recommendation says is still missing.
+3. Record coverage by version on both `completed` and `no_changes`. For each `document_not_read`
+   in `warnings`, identify the unread document by its zero-based `document_index` if present
+   and use the CLI message for the reason. Omit sensitive links. Also check `context_sources`
+   for `source_type: plan_document` with `status: error` and include any missing from the warnings.
+   `repository_not_read` means Qodo reviewed only the plan text. Even without that warning,
+   inspect `source_type: repository` in `context_sources`. For each `references` item with
+   `status: failed`, record its `label` and any `meta.reason`. Distinguish `not_relevant` from
+   unavailable. Report any `meta.ref_mismatch`. Availability alone does not show files were read.
 4. For `repository_not_read`, even with no open concerns, allow **one** recovery submission per
    run. If already attempted or no intended repository is available, stop and report the gap.
    Otherwise send the current plan under the same `--plan-id` and repository arguments
    (add `--repo` if none was sent). Include all pending corrections and updated context, however
    small. Repeat the previous submission only if unchanged. Return to item 1 with the result.
+5. Otherwise **compare the current plan with the version just reviewed**. After the first round,
+   submit any changed plan once, even if all concerns are closed or only human decisions remain.
+   In later rounds, submit again if a concern changed a plan decision, unless successive rounds
+   repeat the same detail or you cannot settle the concern. Return to item 1 after submitting.
+   Otherwise stop. Carry smaller corrections into the next version by step 8. Never resubmit
+   an unchanged plan just to clear open concerns.
 
-After a completed review without that warning, stop when no concern is open or only decisions
-for a person remain.
-`meta.settled: true` means no concern is open. Its absence proves nothing.
-
-**Do not keep reviewing until the answer is empty.** After the first review, send the changed
-plan once to check your changes. From then on, send it again only when a concern changed a plan
-decision. Include smaller corrections in the next version, at the latest before the pull request
-(step 8). If successive rounds keep raising the same kind of detail or you cannot settle a
-concern, stop after recording your verdicts and report what is still open.
+`meta.settled: true` means no concern is open on the reviewed version. Its absence proves nothing.
+Whenever you stop, flag any edits since the last completed review as unreviewed.
 
 ### 8. Before the pull request
 
@@ -443,8 +443,8 @@ records. When `--context-file` is omitted, the CLI attaches the repository's
   few minutes, wait a few minutes and run the same command once more; otherwise report it.
 - Not logged in is an authentication failure; an unknown command or a missing tool is a
   command-version or catalog failure. Diagnose them as step 1 describes and keep them apart.
-- A document or context file that cannot be read fails before anything is sent. Fix the file the
-  message names.
+- An unreadable local file fails before submission. Fix the file the message names. For a
+  linked document the reviewer could not read, follow step 7.
 - For `repository_not_read` and partial repository coverage, follow step 7.
 - A concern with `anchor: null` is about the plan as a whole, or its quote could not be found.
 - `MT-NOT-FOUND` from `concerns` means you have no plan with this `plan_id`.
@@ -467,8 +467,9 @@ do not silently enroll or overwrite them.
 
 Open with a ten-second summary of what was reviewed, the completed round count and the plan id.
 Lead with any coverage gaps recorded in step 7. Say explicitly when Qodo reviewed only the plan
-text and did not check it against code. Name each unavailable repository and give the reason
-if known, including when others were available. If coverage changed, identify the versions.
+text and did not check it against code. Name each unavailable repository and unread document,
+with the reason if known. Say the review ran without those documents. Do not infer their contents.
+If coverage changed, identify the versions.
 Include what changed because of the review, anything dropped, narrowed or added against the
 request, choices flagged for a person and open concerns. Give the summary once. Omit empty items.
 Say what Plan Review raised about the request. Never claim it confirmed the plan meets it.
