@@ -32,10 +32,10 @@ Mark historical effects corrected later as such. Do not turn them into open defe
 
 ## 3. Write the story
 
-Use the live schema. Send at most six decisions in descending order of consequence.
+Use the live schema. Send material decisions in descending order of consequence.
 `needs_human_judgment` means the reviewer should weigh a real unresolved trade-off.
 `worth_knowing` explains a material consequence without requesting a new decision.
-Overview shows up to three, prioritizing judgment. Omit routine choices. Send `[]`
+Overview highlights up to three and expands to show the rest. Omit routine choices. Send `[]`
 when the assessment found none. Omit the field if you could not assess the change;
 report the gap. Never fill a quota.
 
