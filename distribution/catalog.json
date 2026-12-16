@@ -107,6 +107,24 @@
         "qodo-plan-review"
       ],
       "compatibilityAliases": {}
+    },
+    {
+      "name": "qodo-pr-artifact",
+      "displayName": "Qodo PR Artifact",
+      "description": "Preview and share a commit-specific GitHub review with behavior changes and visual evidence.",
+      "managed": false,
+      "providerListed": false,
+      "antigravity": {
+        "description": "Prepare a GitHub review artifact with change-specific visual evidence, verification gaps and independent Qodo findings. Install only when requested.",
+        "suggestedPrompts": [
+          "Preview a review artifact for this PR with before and after screenshots."
+        ]
+      },
+      "default": false,
+      "skills": [
+        "qodo-pr-artifact"
+      ],
+      "compatibilityAliases": {}
     }
   ],
   "skills": [
@@ -181,6 +199,14 @@
       "displayName": "Qodo Plan Review",
       "shortDescription": "Review a plan before coding and record what you did with each concern.",
       "defaultPrompt": "Use $qodo-plan-review to review this plan with Qodo before I implement it."
+    },
+    {
+      "name": "qodo-pr-artifact",
+      "version": "1.0.0",
+      "recommended": false,
+      "displayName": "Qodo PR Artifact",
+      "shortDescription": "Preview and share a GitHub review with change-specific evidence.",
+      "defaultPrompt": "Use $qodo-pr-artifact to preview a GitHub review artifact for this PR."
     }
   ]
 }
