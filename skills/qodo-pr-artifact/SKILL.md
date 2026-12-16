@@ -1,6 +1,6 @@
 ---
 name: qodo-pr-artifact
-description: Preview, publish or refresh an interactive Qodo Review in GitHub PR Artifacts. Use when asked for a visual PR walkthrough, intent versus behavior report, review evidence or screenshot comparison in the Artifacts tab. For a local code review use qodo-review; for resolving existing findings use qodo-review-resolver.
+description: Preview, publish or refresh an interactive Qodo Review in GitHub PR Artifacts. Use for visual PR walkthroughs, agent implementation decisions, intent versus behavior reports, review evidence or screenshot comparisons in the Artifacts tab. For a local code review use qodo-review; for resolving existing findings use qodo-review-resolver.
 owner: Qodo
 metadata:
   vendor: qodo
@@ -49,21 +49,29 @@ qodo tools --json
    behavior outside the request, `partial` for incomplete behavior, `unverified` for
    uncertainty and `missing` only with evidence of absence. Only the latter two may omit
    anchors. A line proves location, not correctness.
-3. Add plausible failure scenarios to `risks` with cause, blast radius, potential damage,
-   complexity and an added-line anchor. These are author assessments. Record relevant
-   `checks` with actual results and details, including failures and checks not run.
+3. Read [Decision review](references/decision-review.md). Identify consequential choices,
+   then challenge them from a stakeholder's perspective, even if all findings are closed.
+   Include `story.decisions` only when the live schema supports it. For publication check
+   both schemas. If unsupported, use the documented comparison fallback. Keep these
+   advisory author judgments separate from independent findings and approval.
+4. Add plausible failure scenarios to `risks`. Use the live field names. The current
+   shape is `{scenario, why, radius, damage, complexity, evidence}`. Use `small`,
+   `medium` or `large` for radius, `low`, `medium` or `high` for damage and complexity,
+   and an added-line anchor for evidence. These are author assessments. Record relevant
+   `checks` as `{check, result, detail}` with `passed`, `failed` or `not_run` as the result.
    Never infer that a requirement passed from a clean review.
-4. Select and order `panels` to match the change. For a UI change, capture the same state
+5. Select and order `panels` to match the change. For a UI change, capture the same state
    at base and head with authorized tools using synthetic data. Inspect both images, crop,
    redact, remove metadata and encode as PNG. Use separate `screenshot` panels labeled with
    before/after, viewport and a plain-text description. If safe capture is unavailable,
    use an `interface` comparison and state the gap. For API changes use `contract`; for
-   performance use `benchmark` with matched inputs, units and conditions. Use `decision`
-   for consequential trade-offs. Skip panels that add no evidence.
-5. Preview. Inspect the returned HTML in a trusted local viewer if available. Otherwise show
+   performance use `benchmark` with matched inputs, units and conditions. Skip redundant panels.
+6. Preview. Inspect Overview, Intent & decisions and Code risk when present. Confirm the
+   highest-impact choices, unresolved findings and verification gaps are visible. Inspect
+   the returned HTML in a trusted local viewer if available. Otherwise show
    the content, including the evidence and findings, and disclose that rendering is unchecked.
    Verify the PR, head, visibility and digest. Stop here for a preview request.
-6. Publishing **mutates GitHub** for all readers of that PR. Obtain explicit approval of
+7. Publishing **mutates GitHub** for all readers of that PR. Obtain explicit approval of
    the exact target and preview. Immediately before writing, read the live PR head again.
    If it differs from `commit_oid` or cannot be confirmed, stop. A changed head requires
    a matching hosted review, new preview and new approval.
