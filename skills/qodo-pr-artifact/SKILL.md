@@ -64,10 +64,13 @@ qodo tools --json
    the content, including the evidence and findings, and disclose that rendering is unchecked.
    Verify the PR, head, visibility and digest. Stop here for a preview request.
 6. Publishing **mutates GitHub** for all readers of that PR. Obtain explicit approval of
-   the exact target and preview. Repeat the identical inputs with `digest` from preview and
+   the exact target and preview. Immediately before writing, read the live PR head again.
+   If it differs from `commit_oid` or cannot be confirmed, stop. A changed head requires
+   a matching hosted review, new preview and new approval.
+   Repeat the identical inputs with `digest` from preview and
    one fresh transport idempotency key. Keep the key for that attempt. On MCP use the
    advertised `idempotency_key` or request metadata. Check the returned URL and commit.
-   A later push requires a new review of that head and a fresh preview.
+   Check the live head after publication, too. Report a race as a stale snapshot.
 
 Example CLI after confirming both paths and flags with `--help`. Use a private UTF-8
 file outside the checkout; pass the published digest as a separate flag.
