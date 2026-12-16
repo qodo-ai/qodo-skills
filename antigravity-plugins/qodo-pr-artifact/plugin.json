@@ -1,0 +1,26 @@
+{
+  "name": "qodo-pr-artifact",
+  "displayName": "Qodo PR Artifact",
+  "version": "2.5.0",
+  "description": "Prepare a GitHub review artifact with change-specific visual evidence, verification gaps and independent Qodo findings. Install only when requested.",
+  "logo": "assets/qodo.png",
+  "suggestedPrompts": [
+    "Preview a review artifact for this PR with before and after screenshots."
+  ],
+  "category": "Developer Tools",
+  "keywords": [
+    "qodo",
+    "code-review",
+    "code-intelligence",
+    "standards",
+    "coding-agents"
+  ],
+  "author": {
+    "name": "Qodo",
+    "email": "support@qodo.ai",
+    "url": "https://www.qodo.ai"
+  },
+  "homepage": "https://www.qodo.ai",
+  "repository": "https://github.com/qodo-ai/qodo-skills",
+  "license": "MIT"
+}
