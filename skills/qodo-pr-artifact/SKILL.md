@@ -4,7 +4,7 @@ description: Preview, publish or refresh an interactive Qodo Review in GitHub PR
 owner: Qodo
 metadata:
   vendor: qodo
-  version: "1.0.0"
+  version: "1.0.1"
   recommended: "false"
   package: "qodo-pr-artifact"
   distribution: "skills-sh"
@@ -32,7 +32,7 @@ stop on an older or unknown version. Then verify identity and discover the actua
 
 ```sh
 qodo --version
-qodo read whoami --json --skill qodo-pr-artifact --skill-version 1.0.0 --distribution skills-sh
+qodo read whoami --json --skill qodo-pr-artifact --skill-version 1.0.1 --distribution skills-sh
 qodo read tools pr-review-session --json
 qodo tools --json
 ```
