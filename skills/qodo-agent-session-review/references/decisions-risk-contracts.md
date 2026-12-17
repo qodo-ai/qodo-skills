@@ -30,7 +30,9 @@ decisions widget can show and filter them the way Agent decisions are.
 
 ## Map the contracts before counting files
 
-Top-level `system` contains `summary`, `components`, `contracts` and optional `flows`.
+Top-level `system` contains `summary`, `components`, `contracts` and optional `flows`, `costs`,
+`boundaries` and `unknown`. Then answer the reviewer's data questions in [system data](system-data.md): each
+contract's fields, queries and cache, where the data goes, what piles up, and which boundaries hold.
 Components identify services, libraries, stores, queues, external systems, infrastructure or UI.
 Contracts name endpoints, webhooks, events, queues, tables, schemas/types, flags, config, CLI,
 file formats, budgets or capabilities. Include missing prerequisites such as a required installer
