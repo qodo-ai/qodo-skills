@@ -68,6 +68,22 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
+  enqueue-copilot:
+    needs: plan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enqueue one independent catalog submission per production release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          set -euo pipefail
+          endpoint="repos/$GITHUB_REPOSITORY/actions/workflows/copilot-catalog.yml/runs?event=workflow_dispatch&branch=main&per_page=100"
+          titles=$(gh api --paginate "$endpoint" --jq '.workflow_runs[].display_title')
+          if ! grep -Fxq "Awesome Copilot $TAG" <<< "$titles"; then
+            gh workflow run copilot-catalog.yml --repo "$GITHUB_REPOSITORY" --ref main -f release_tag="$TAG"
+          fi
+
   enqueue:
     needs: plan
     if: needs.plan.outputs.needed == 'true'

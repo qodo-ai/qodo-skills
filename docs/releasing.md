@@ -48,10 +48,10 @@ read canonical main directly see those source changes earlier.
 
 The release PR also generates `antigravity-plugins/qodo` and `antigravity-plugins/qodo-standards`.
 It builds the GitHub Copilot marketplace in `.github/plugin/marketplace.json` and its packages
-in `copilot-plugins/`. Submit the published tag and SHA through the
-[Awesome Copilot external plugin intake](copilot.md#submit-to-awesome-copilot).
-These are manual native-plugin distributions available in the tagged source tree/archive, not
-new marketplace submission targets or enterprise schema-v1 projections. Package-only adapter
+in `copilot-plugins/`. The production compatibility watcher separately enqueues a PR to update the existing
+[Awesome Copilot listing](copilot.md#submit-to-awesome-copilot) to the production tag and SHA.
+Both native-plugin distributions remain available for manual installation from the tagged
+source tree/archive; neither is an enterprise schema-v1 projection. Package-only adapter
 changes receive a package patch without skill-version changes. Keep generated directories out
 of source PRs; CI previews them and verifies drift, exact membership, and transaction rollback.
 Record [Antigravity host acceptance](antigravity.md#maintainer-acceptance-checklist) separately;
@@ -189,9 +189,10 @@ lock rather than Actions' lossy pending-run concurrency. If any default-branch w
 automatic dispatch does not loop; use the manual `claude`, `codex`, `kiro`, or `all` selector for a
 deliberate retry or partial recovery.
 
-Only one release tag may be active across providers. Same-tag retries are grouped idempotently; any
+Only one release tag may be active in **Marketplaces: Ship release**. Same-tag retries are grouped idempotently; any
 attempt atomically advances `refs/heads/qodo-marketplace-release-lock` to an owner commit before
-preparation and holds it through provider approval. Every acquire/release is an append-only,
+preparation and holds it through the in-run provider approvals. The independent Copilot
+submission uses its own cross-tag queue and approval. Every acquire/release is an append-only,
 non-force fast-forward from the exact commit observed, so concurrent stale-owner recovery or cleanup
 cannot remove a replacement lock. An active owner blocks every other tag; after cancellation or
 runner loss, the next dispatch may advance the chain only when the Actions API reports the owner run
