@@ -17,6 +17,9 @@ function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), 'skill-release-test-'));
   t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
   copyReleaseFixture(source, root);
+  for (const path of ['.git', 'node_modules', 'test/fixtures/qodo-review-behavior']) {
+    assert.equal(existsSync(join(root, path)), false, `unexpected fixture input: ${path}`);
+  }
   const runGit = (...args) => git(root, ...args);
   runGit('init', '--quiet');
   for (const [key, value] of Object.entries({ 'user.name': 'Test', 'user.email': 'test@example.com',
