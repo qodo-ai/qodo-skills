@@ -75,3 +75,40 @@ panel with `label`, `before` and `after`, backed by an anchored intent. Explain
 the trade-off in the handoff. If neither representation is supported, keep the
 decision in the handoff only. If publication needs a different payload, preview
 again and obtain fresh approval. Never downgrade after an authorization failure.
+
+## Risks worth knowing
+
+Would this failure scenario change a reasonable reviewer's approval, tests,
+rollout or monitoring? If so, add `overview` to that risk. Order highlights by
+consequence. Do not fill a quota or use damage alone as a cutoff. A narrow
+billing error can matter more than a widespread cosmetic issue. Leave routine
+scenarios in Code risk. Do not present a fixed finding as an outstanding risk.
+
+State the failure and who would be affected in `scenario`. Put the mechanism
+in `why`. Give a concrete next step in `overview.action`. Name a verified
+guard in `mitigation` and remaining uncertainty in `verification_gap` when
+known. A proposed test is not a passed check. Use `decision_number` only for
+a supported causal link to a choice, counting from 1 in the final `decisions`
+array. Recheck references after reordering. Do not infer a link from a shared
+file. Omit the number if no structured decision applies.
+
+Example risk when the first decision stores a retry key in memory:
+
+```json
+{
+  "scenario": "A customer could be charged twice after restarting checkout",
+  "why": "Restarting loses the key before a timed-out order is retried.",
+  "damage": "high", "radius": "small", "complexity": "medium",
+  "evidence": { "path": "src/orders.ts", "line": 42 },
+  "overview": {
+    "action": "Test a restart after payment but before the response arrives.",
+    "mitigation": "Retries in the same session reuse the order key.",
+    "verification_gap": "Server deduplication after restart is unverified.",
+    "decision_number": 1
+  }
+}
+```
+
+If either required schema lacks `overview`, keep the original risk fields
+and explain the next step in the handoff. If only `decisions` is unavailable,
+omit `decision_number`. Never drop the scenario to fit an older tool.

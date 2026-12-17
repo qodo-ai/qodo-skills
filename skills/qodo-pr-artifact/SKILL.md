@@ -54,10 +54,14 @@ qodo tools --json
    Include `story.decisions` only when the live schema supports it. For publication check
    both schemas. If unsupported, use the documented comparison fallback. Keep these
    advisory author judgments separate from independent findings and approval.
-4. Add plausible failure scenarios to `risks`. Use the live field names. The current
-   shape is `{scenario, why, radius, damage, complexity, evidence}`. Use `small`,
+4. Add plausible failure scenarios to `risks`. Use the live field names. The base
+   fields are `{scenario, why, radius, damage, complexity, evidence}`. Use `small`,
    `medium` or `large` for radius, `low`, `medium` or `high` for damage and complexity,
-   and an added-line anchor for evidence. These are author assessments. Record relevant
+   and an added-line anchor for evidence. These are author assessments. Follow the
+   [Overview risk test](references/decision-review.md#risks-worth-knowing) to highlight
+   scenarios that change a reviewer's next action. Check the preview schema for
+   `risks[].overview` separately from `decisions`. For publication, check both
+   schemas before previewing. Record relevant
    `checks` as `{check, result, detail}` with `passed`, `failed` or `not_run` as the result.
    Never infer that a requirement passed from a clean review.
 5. Select and order `panels` to match the change. For a UI change, capture the same state
@@ -67,7 +71,8 @@ qodo tools --json
    use an `interface` comparison and state the gap. For API changes use `contract`; for
    performance use `benchmark` with matched inputs, units and conditions. Skip redundant panels.
 6. Preview. Inspect Overview, Intent & decisions and Code risk when present. Confirm the
-   highest-impact choices, unresolved findings and verification gaps are visible. Inspect
+   highest-impact choices, highlighted risks, unresolved findings and verification gaps
+   are visible. Check each risk link against its scenario and any related decision. Inspect
    the returned HTML in a trusted local viewer if available. Otherwise show
    the content, including the evidence and findings, and disclose that rendering is unchecked.
    Verify the PR, head, visibility and digest. Stop here for a preview request.
