@@ -49,19 +49,16 @@ qodo tools --json
    behavior outside the request, `partial` for incomplete behavior, `unverified` for
    uncertainty and `missing` only with evidence of absence. Only the latter two may omit
    anchors. A line proves location, not correctness.
-3. Read [Decision review](references/decision-review.md). Identify consequential choices,
-   then challenge them from a stakeholder's perspective, even if all findings are closed.
-   Include `story.decisions` only when the live schema supports it. For publication check
-   both schemas. If unsupported, use the documented comparison fallback. Keep these
-   advisory author judgments separate from independent findings and approval.
+3. Apply [Decision review](#decision-review) even if all findings are closed.
+   Keep the originating agent's analysis separate from independent findings and approval.
+   Check the preview schema for `story.decisions` and `story.risks[].overview`
+   independently. For publication check both schemas before previewing. Use only
+   fields supported by every required tool. See [examples](references/decision-review.md).
 4. Add plausible failure scenarios to `risks`. Use the live field names. The base
    fields are `{scenario, why, radius, damage, complexity, evidence}`. Use `small`,
    `medium` or `large` for radius, `low`, `medium` or `high` for damage and complexity,
-   and an added-line anchor for evidence. These are author assessments. Follow the
-   [Overview risk test](references/decision-review.md#risks-worth-knowing) to highlight
-   scenarios that change a reviewer's next action. Check the preview schema for
-   `risks[].overview` separately from `decisions`. For publication, check both
-   schemas before previewing. Record relevant
+   and an added-line anchor for evidence. Apply [Risks worth knowing](#risks-worth-knowing).
+   Record relevant
    `checks` as `{check, result, detail}` with `passed`, `failed` or `not_run` as the result.
    Never infer that a requirement passed from a clean review.
 5. Select and order `panels` to match the change. For a UI change, capture the same state
@@ -92,6 +89,60 @@ file outside the checkout; pass the published digest as a separate flag.
 qodo read pr-review-session preview-pr-artifact --args-file input.json --json
 qodo pr-review-session publish-pr-artifact --args-file input.json --digest "$DIGEST" --idempotency-key "$KEY" --json
 ```
+
+## Decision review
+
+1. **Find choices.** Trace the request, corrections and accepted recommendations to
+   the diff. Start with what a person could do before and after. Where did the agent
+   have discretion? Consider defaults, limits, permissions, failure behavior, dependencies
+   and omissions. These prompts are illustrative, not a checklist.
+2. **Challenge each choice.** Would someone responsible for the outcome reasonably
+   reconsider the choice if they understood its consequences? Flag it even if the code
+   works as written. Consider surprises after a restart, at scale or next year. Who
+   bears the cost, latency or UX change? How hard is it to reverse? What precedent
+   does it set? Look for counterevidence, tests, constraints and later fixes. Separate
+   observations, measurements and projections. Six requests do not prove six seconds
+   of delay or a higher bill. A second pass is still author analysis.
+
+Send material `decisions` in descending order of consequence. Never fill a quota.
+Overview shows the first three and expands to reveal the rest. Use `needs_human_judgment`
+for an unresolved trade-off and `worth_knowing` for a consequence that needs no new
+decision. Send `[]` if assessed with none flagged. If unassessed, omit the field
+and report the gap.
+
+Use `user_requested` for an explicit requirement, `user_approved_recommendation` for
+a proposal the user specifically accepted, `agent_initiated` for an agent choice
+supported by the session, and `unknown` otherwise. Approval of a goal does not imply
+approval of a detail. Describe `impact` freely. Give an evidenced `rationale` or say
+it is unknown. State alternatives, assumptions, confidence (`low`, `medium`, `high`)
+and a concrete reviewer question. Include `comparison` only if both sides are supported.
+Optional `intent_number` starts at 1 in the final intents list. Cite an added line for
+each choice. Managed evidence shares a six-file limit across intents, decisions and
+risks. Explain unanchored omissions in the handoff.
+
+If `decisions` is unsupported, use a supported `decision` panel with `label`, `before`
+and `after`, backed by an anchored intent. Explain the trade-off in the handoff.
+If neither representation is supported, keep the choice in the handoff only.
+
+## Risks worth knowing
+
+Would a reasonable reviewer change approval, testing, rollout or monitoring because
+of this failure scenario? If so, add `overview` to that risk. A narrow billing error
+can matter more than a widespread cosmetic issue. Use judgment, not a score or quota.
+Order scenarios by consequence within the live schema limit (currently nine risks).
+The first three highlights are visible immediately; expand for the rest. Keep routine
+scenarios in Code risk. Do not present a corrected issue as an outstanding risk.
+
+State the failure and who it affects in `scenario`, the mechanism in `why`, and a
+concrete next step in `overview.action`. Include a known guard in `mitigation` and
+remaining uncertainty in `verification_gap` when supported. A proposed test has not
+passed. Use `decision_number` only if a structured choice contributed to the risk.
+Count from 1 in the final decisions array and recheck after reordering. A shared
+file alone does not establish causality. Omit the number without a related decision.
+
+If `overview` is unsupported, keep the base scenario and explain the action in the
+handoff. These fallbacks apply only to schema differences. Stop on authorization
+failure. A changed payload requires another preview and fresh approval.
 
 ## Report the result
 
