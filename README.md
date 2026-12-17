@@ -14,7 +14,7 @@ plugins remain owned by their host.
 
 | Package | Installed by default | Skills |
 |---|---:|---|
-| `qodo` | Yes | setup, codebase wisdom, local review, PR review resolver |
+| `qodo` | Yes | setup, codebase wisdom, local review, PR review resolver, feature requests |
 | `qodo-standards` | No | rules discovery and standards administration |
 | `qodo-agent-session-review` | No | interactive PR/work-package review, local notes/marks, refresh/resume and export |
 | `qodo-plan-review` | No | plan review before implementation, with a verdict recorded on each concern |
