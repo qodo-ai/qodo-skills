@@ -10,6 +10,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { prepareSkillRelease } from '../scripts/skill-release-plan.mjs';
 import { runLocalTests } from '../scripts/test-local.mjs';
+import { copyReleaseFixture } from './helpers/release-fixture.mjs';
 
 const source = dirname(dirname(fileURLToPath(import.meta.url)));
 const wisdom = 'skills/qodo-codebase-wisdom/SKILL.md';
@@ -42,13 +43,8 @@ function fixture(t, { staleMain = false } = {}) {
   t.after(() => rmSync(parent, { recursive: true, force: true, maxRetries: 5 }));
   const root = join(parent, 'source');
   const temporaryParent = join(parent, 'previews');
-  mkdirSync(root);
   mkdirSync(temporaryParent);
-  for (const name of readdirSync(source)) {
-    if (!['.git', 'node_modules', '.DS_Store', 'antigravity-plugins'].includes(name)) {
-      cpSync(join(source, name), join(root, name), { recursive: true });
-    }
-  }
+  copyReleaseFixture(source, root, ['.DS_Store', 'antigravity-plugins']);
   // Model the release before this adapter: a source commit introduces the new
   // generator, but deliberately does not commit its Antigravity output tree.
   const generator = read(root, 'scripts/sync-adapters.mjs');
