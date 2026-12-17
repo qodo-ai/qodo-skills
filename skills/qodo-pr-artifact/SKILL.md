@@ -48,11 +48,7 @@ qodo tools --json
    agent's own analysis and implementation checks and each required schema supports
    it. Omit it for human, mixed or unknown sources. This identifies the reporter, not who
    requested each choice or whether the checks were independently verified.
-   Add `intents` for behavior changes: intent, implementation, status and an `evidence`
-   object with `path` and new-side `line` from the added diff. Use `unplanned` for new
-   behavior outside the request, `partial` for incomplete behavior, `unverified` for
-   uncertainty and `missing` only with evidence of absence. Only the latter two may omit
-   anchors. A line proves location, not correctness.
+   Build the [human intent](#human-intent) baseline before assessing the implementation.
 3. Apply [Decision review](#decision-review) even if all findings are closed.
    Keep the supplied analysis separate from independent findings and approval.
    Check the preview schema for `story.decisions` and `story.risks[].overview`
@@ -74,7 +70,7 @@ qodo tools --json
    use an `interface` comparison and state the gap. For API changes use `contract`; for
    performance use `benchmark` with matched inputs, units and conditions. Skip redundant panels.
 6. Preview. Inspect Overview, Intent & decisions and Code risk when present. Confirm the
-   highest-impact choices, highlighted risks, unresolved findings and verification gaps
+   human goals and their sources, highest-impact choices, risks, findings and check gaps
    are visible. Check each risk link against its scenario and any related decision. Inspect
    the returned HTML in a trusted local viewer if available. Otherwise show
    the content, including the evidence and findings, and disclose that rendering is unchecked.
@@ -95,6 +91,35 @@ file outside the checkout; pass the published digest as a separate flag.
 qodo read pr-review-session preview-pr-artifact --args-file input.json --json
 qodo pr-review-session publish-pr-artifact --args-file input.json --digest "$DIGEST" --idempotency-key "$KEY" --json
 ```
+
+## Human intent
+
+Start from the human's latest instructions and specifically accepted proposals.
+Count each outcome once, including missing or partially delivered requests. Never
+derive a requirement from what was built, a test, an agent-written plan or silence.
+Only `user_requested` and `user_approved_recommendation` goals count toward fulfillment.
+Accepting a goal does not approve its implementation details.
+
+Check `story.intents[].origin` and `source` in the preview schema and, for publication,
+the publish schema. If both fields are supported everywhere, use `user_requested`
+for an explicit request or `user_approved_recommendation` for a specific accepted
+proposal. Include a short PR-safe `source` identifying the request or acceptance,
+such as "Checkout ticket · retry requirement". Never quote private conversations.
+If the source cannot be established or safely described, use `unknown`. If the fields
+are unsupported, omit both, send only substantiated human goals and explain attribution
+limits in the handoff. Never invent a goal to satisfy a schema minimum.
+
+Put consequential agent additions, assumptions and omissions in `decisions`. Use
+`agent_initiated` for a separately reported agent goal; it cannot change the score.
+Put verification in `checks`. For example, if the request was laptop readability,
+a stacked phone layout is an agent choice and testing three widths is a check.
+Neither is another requested outcome. An unrun test alone does not mean a missing feature.
+
+For each intent give `intent`, `implementation`, `status` and `evidence` with `path`
+and added new-side `line`. Use `partial` for incomplete behavior, `unverified` for
+uncertainty, `missing` only with evidence of absence and `unplanned` only outside
+the request. Only `unverified` and `missing` may omit anchors. A line proves location,
+not correctness or consent. Check that the preview counts only sourced human goals.
 
 ## Decision review
 

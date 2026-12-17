@@ -1,7 +1,18 @@
 # Decision and risk examples
 
-These examples illustrate two different changes. The first change adds a
-single-page limit. Its author did not record a reason.
+The first change adds a single-page limit. Its author did not record a reason.
+Here is the human goal at position 1, followed by the implementation choice.
+
+```json
+{
+  "intent": "Preview the entire PR",
+  "origin": "user_requested",
+  "source": "Review ticket · full diff coverage",
+  "implementation": "Preview stops when the change exceeds one page.",
+  "status": "partial",
+  "evidence": { "path": "src/report.ts", "line": 87 }
+}
+```
 
 ```json
 {
