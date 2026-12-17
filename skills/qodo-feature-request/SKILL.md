@@ -57,11 +57,11 @@ inventing something they did not say, do not open the card.
 
 ### Check the runtime, then propose
 
-`feature-request-propose` publishes a card and does not send the request.
-`feature-request-resolve` records the person's choice. Only resolve with `accept` delivers
-`content.draft`. Call a tool the catalog marks read-only through `qodo read`. Call any
-other tool outside `qodo read`, and say that it changes Qodo state. Do not decide the
-gateway yourself when the catalog already classifies it.
+`feature-request-propose` publishes a card and does not send the request. In the
+current catalog it is a read: call it with `qodo read`. `feature-request-resolve` records
+the person's choice and is a write: call it outside `qodo read`. Only resolve with
+`accept` delivers `content.draft`. Confirm that classification in the live catalog
+before calling. If it differs, follow the catalog.
 
 MCP: call those tool names with the host's live schema. Skip the CLI block.
 
