@@ -16,7 +16,7 @@ metadata:
 
 Help a reviewer decide what needs attention. Start with the observable behavior change,
 its consequences and what remains unverified. Choose only evidence that changes a decision.
-Qodo supplies the independent review. The story is the coding agent's account.
+Qodo supplies the independent review. The story adds context from people, agents or both.
 
 ## Prerequisites
 
@@ -46,7 +46,7 @@ qodo tools --json
 2. Build `{pr_url, commit_oid, story}`. Follow the live schema. Omit unsupported claims.
    Set `story.reported_by` to `coding_agent` only if you are reporting the coding
    agent's own analysis and implementation checks and each required schema supports
-   it. Omit it for mixed or unknown sources. This identifies the reporter, not who
+   it. Omit it for human, mixed or unknown sources. This identifies the reporter, not who
    requested each choice or whether the checks were independently verified.
    Add `intents` for behavior changes: intent, implementation, status and an `evidence`
    object with `path` and new-side `line` from the added diff. Use `unplanned` for new
@@ -54,7 +54,7 @@ qodo tools --json
    uncertainty and `missing` only with evidence of absence. Only the latter two may omit
    anchors. A line proves location, not correctness.
 3. Apply [Decision review](#decision-review) even if all findings are closed.
-   Keep the originating agent's analysis separate from independent findings and approval.
+   Keep the supplied analysis separate from independent findings and approval.
    Check the preview schema for `story.decisions` and `story.risks[].overview`
    independently. For publication check both schemas before previewing. Use only
    fields supported by every required tool. See [examples](references/decision-review.md).
@@ -64,8 +64,8 @@ qodo tools --json
    and an added-line anchor for evidence. Apply [Risks worth knowing](#risks-worth-knowing).
    Record relevant
    `checks` as `{check, result, detail}` with `passed`, `failed` or `not_run` as the result.
-   Name what the coding agent checked or explicitly left untested. Put the evidence
-   and limitations in `detail`. Distinguish local results from CI and Qodo findings.
+   Name what was checked or explicitly left untested. Put the source, evidence and
+   limitations in `detail`. Distinguish local results from CI and Qodo findings.
    Never infer that a requirement passed from a clean review.
 5. Select and order `panels` to match the change. For a UI change, capture the same state
    at base and head with authorized tools using synthetic data. Inspect both images, crop,
@@ -161,7 +161,7 @@ failure. A changed payload requires another preview and fresh approval.
 ## Report the result
 
 Lead with the decision still needed, cite the reviewed head and distinguish Qodo findings
-from the coding agent's observations. Link the verified artifact only after publication. For example:
+from supplied observations. Link the verified artifact only after publication. For example:
 “The retry path still needs a restart test. Qodo reported two open findings on `abcd123`.
 The screenshot comparison is in the preview; nothing was published.”
 
