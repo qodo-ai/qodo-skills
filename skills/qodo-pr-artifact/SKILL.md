@@ -16,7 +16,7 @@ metadata:
 
 Help a reviewer decide what needs attention. Start with the observable behavior change,
 its consequences and what remains unverified. Choose only evidence that changes a decision.
-Qodo supplies the independent review; the story is the author's account.
+Qodo supplies the independent review. The story is the coding agent's account.
 
 ## Prerequisites
 
@@ -60,6 +60,8 @@ qodo tools --json
    and an added-line anchor for evidence. Apply [Risks worth knowing](#risks-worth-knowing).
    Record relevant
    `checks` as `{check, result, detail}` with `passed`, `failed` or `not_run` as the result.
+   Name what the coding agent checked or explicitly left untested. Put the evidence
+   and limitations in `detail`. Distinguish local results from CI and Qodo findings.
    Never infer that a requirement passed from a clean review.
 5. Select and order `panels` to match the change. For a UI change, capture the same state
    at base and head with authorized tools using synthetic data. Inspect both images, crop,
@@ -102,7 +104,15 @@ qodo pr-review-session publish-pr-artifact --args-file input.json --digest "$DIG
    bears the cost, latency or UX change? How hard is it to reverse? What precedent
    does it set? Look for counterevidence, tests, constraints and later fixes. Separate
    observations, measurements and projections. Six requests do not prove six seconds
-   of delay or a higher bill. A second pass is still author analysis.
+   of delay or a higher bill. A second pass is still the coding agent's analysis.
+
+Write for a quick scan. Use a short `title` that states the implemented behavior
+("Previews over 240 KiB are rejected"), not an instruction ("Reject large previews").
+Keep `intent`, `check` and `scenario` brief and specific. Put explanations in the
+detail fields. Preserve material qualifiers even when they need another line.
+For choices that need input, write `question` so it makes sense at the top of
+Intent & decisions, before the reader opens the choice. Ask about the trade-off,
+for example, “Should we try a compact preview before rejecting it?”
 
 Send material `decisions` in descending order of consequence. Never fill a quota.
 Overview shows the first three and expands to reveal the rest. Use `needs_human_judgment`
@@ -147,7 +157,7 @@ failure. A changed payload requires another preview and fresh approval.
 ## Report the result
 
 Lead with the decision still needed, cite the reviewed head and distinguish Qodo findings
-from author observations. Link the verified artifact only after publication. For example:
+from the coding agent's observations. Link the verified artifact only after publication. For example:
 “The retry path still needs a restart test. Qodo reported two open findings on `abcd123`.
 The screenshot comparison is in the preview; nothing was published.”
 
