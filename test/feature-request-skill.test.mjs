@@ -33,7 +33,8 @@ test('feature-request skill follows the card contract and the consent rules', ()
   assert.match(text, /Propose takes `draft`/);
   assert.match(text, /1–2000 characters/);
   assert.ok(!text.includes('proposed_solution'));
-  assert.match(text, /set `idempotency_key` to that same `card_id`/);
+  assert.match(text, /`idempotency_key` equal to `card_id`/);
+  assert.match(text, /Do not call\s+it/);
   assert.match(text, /feature_flags\.in_chat_feature_request_card/);
   for (const action of ['accept', 'decline', 'cancel']) assert.ok(text.includes(`\`${action}\``), action);
   assert.match(text, /is present only for accept/);
@@ -43,12 +44,13 @@ test('feature-request skill follows the card contract and the consent rules', ()
   assert.match(text, /Leave out code, file\s+contents/);
   assert.match(text, /You never\s+choose Send/);
   assert.match(text, /A bare yes, ok, sure, looks good, or an emoji is not Send/);
-  assert.match(text, /Edit means change the draft to the text they asked for/);
-  assert.match(text, /Drop, decline, and cancel close that topic/);
+  assert.match(text, /Edit changes `draft` on the card/);
+  assert.match(text, /Drop, dismiss, and silence close that topic/);
   assert.match(text, /let the person use that form/);
-  assert.match(text, /print the returned `message` word for word/);
+  assert.match(text, /print the returned\s+`message` word for word/);
   assert.match(text, /tool\.feature-request/);
-  assert.match(text, /Only `sent` means Qodo\s+received the request/);
+  assert.match(text, /Qodo has not sent the\s+request/);
+  assert.match(text, /status: "pending"/);
   assert.match(text, /## Report the result\n/);
   assert.ok(!text.includes('qodo --version --skill'));
 });
