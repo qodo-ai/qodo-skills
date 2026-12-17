@@ -1,6 +1,6 @@
 {
   "name": "qodo-pr-artifact",
-  "version": "2.5.0",
+  "version": "2.5.1",
   "description": "Preview and share a commit-specific GitHub review with behavior changes and visual evidence.",
   "author": {
     "name": "Qodo",
