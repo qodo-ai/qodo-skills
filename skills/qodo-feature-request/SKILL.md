@@ -14,13 +14,17 @@ metadata:
 
 ## Description
 
-A coding agent that uses the Qodo CLI can offer one card when a person describes a product
-gap. The card is a draft. Qodo receives it only after that person accepts it. You never
+A coding agent can offer one card when a person describes a product gap. Calling
+`feature-request-propose` sends `draft` to Qodo so the card can be shown. That call does
+not file the feature request. Qodo files it only if the person chooses Send. You never
 choose Send, and you never send it for them.
 
+Before the call, say that proposing the card sends the draft to Qodo, and that Send is
+what files the request. The conversation is not included.
+
 The card is an [MCP elicitation](https://modelcontextprotocol.io/specification/2025-11-25/client/elicitation)
-form. The host may show that form. If it does not, you show the draft in chat. Either way
-the words that would be sent are the words the person sees.
+form when the host can show one. The words on that form are the words Send would file.
+If no form appears, the returned text cannot be used to send the request.
 
 ## Prerequisites
 
@@ -58,46 +62,49 @@ inventing something they did not say, do not open the card.
 
 ### Check the runtime, then propose
 
-`feature-request-propose` publishes a card and does not send the request. In the
-catalog it is a non-mutating read (`mutating: false`): call it with `qodo read`.
-Its only parameter is `draft`. A successful result has `status: "pending"`, the card,
-and a note that nothing is sent until the person accepts. `pending` is not a send.
+`feature-request-propose` publishes a card and does not file the request. In the catalog
+it is a non-mutating read (`mutating: false`). Its only parameter is `draft`. Use the
+catalog entry's `readCommand`, never its `command`. A result of `status: "pending"` means
+Qodo has the draft for display. It does not mean a card is on screen, and it is not a filing.
 
 `feature-request-resolve` is the host's Send callback, and it is mutating. Do not call
-it. Send is the only callback, with `action` `accept`, `content` `{ "draft" }`, and
-`idempotency_key` equal to `card_id`. Drop and dismiss send no callback. Confirm the
-propose entry in the live catalog before calling. If the catalog differs, follow it.
+it. Send is the only callback, with `action` `accept`, `content` is present only for accept
+as `{ "draft" }`, and `idempotency_key` equal to `card_id`. Drop and dismiss send no
+callback, including `decline` and `cancel`. Confirm the propose entry in the live catalog
+before calling. If the catalog differs, follow it.
 
-MCP: call `feature-request-propose` with the host's live schema. Skip the CLI block.
+MCP: call `feature-request-propose` with the host's live schema. Skip the CLI block when
+that server is connected.
 
 CLI: on Windows, read [shell guidance](references/windows-shells.md) before the first
 call, and [launcher recovery](references/windows-launcher.md) only if invocation fails.
-Run the version probe alone, with no provenance flags:
+Run the version probe alone, with no provenance flags. If the version is below the minimum
+or cannot be parsed, stop authenticated calls and explain the update. That failure is not
+an authentication problem. Before an update check, test only whether `QODO_UPDATE_BASE_URL`
+is set, and never print its value. If it is set, ask the person to resolve that override.
+Do not change it. For an eligible in-major update, use `qodo update` at the recorded
+origin, one approved attempt, then probe the version again. A missing or failed check stops.
 
 ```sh
 qodo --version
 qodo read whoami --json --skill qodo-feature-request --skill-version 1.0.0 --distribution skills-sh
-qodo tools --json
+qodo read tools feature-request --json --skill qodo-feature-request --skill-version 1.0.0 --distribution skills-sh
+qodo tools help feature-request feature-request-propose --json
 ```
 
-If the version is below the minimum or cannot be parsed, stop authenticated calls and
-explain the update. That failure is not an authentication problem. Before an update check,
-test only whether `QODO_UPDATE_BASE_URL` is set, and never print its value. If it is set,
-ask the person to resolve that override. Do not change it. For an eligible in-major update,
-use `qodo update` at the recorded origin, one approved attempt, then probe the version
-again. A missing or failed check stops.
-
-After identity succeeds, find `feature-request-propose` in the catalog. The toolset id
-is `feature_request`; the CLI group is `feature-request`. Use that entry's `command`.
-Confirm the parameters with `qodo tools help <command> --json` and with `--help` before
-the first call. That help is discovery, not a send. If the name is absent, refresh once
+Help takes the group and the tool, at most those two words. Do not pass `command`,
+`readCommand`, or another `qodo` prefix to help. If the name is absent, refresh once
 with `qodo tools --refresh` and look again. Still absent means the entitlement is off
 or this CLI has no such command. Say that, and do not file the request another way. A
-missing tool is not a login failure.
-`No tool catalog cached` is not missing credentials.
+missing tool is not a login failure. `No tool catalog cached` is not missing credentials.
 
 Propose takes `draft`. Replace the example with the person's request. Do not send the
-example. Pass one UTF-8 JSON object without a BOM, through `--args-file` on the CLI.
+example. Pass one UTF-8 JSON object without a BOM, through `--args-file`, on the
+`readCommand` from the catalog. When help shows that shape, the call is:
+
+```sh
+qodo read feature-request feature-request-propose --args-file draft.json --json --skill qodo-feature-request --skill-version 1.0.0 --distribution skills-sh
+```
 
 ```json
 {
@@ -105,29 +112,28 @@ example. Pass one UTF-8 JSON object without a BOM, through `--args-file` on the 
 }
 ```
 
-The tool returns `status: "pending"` and a card. Keep its `card_id`. The card has `mode`
-`form`, a `message`, and a `requestedSchema` with one property, `draft`. The property
-`default` is the text that would be sent. `message` is one paragraph. It previews that
-text, hides nothing, and ends with the privacy sentence `Sending shares this request with Qodo to help improve its models. Your conversation isn't included.`
+The tool returns a card object: `card_id`, `mode` `form`, `message`, and `requestedSchema`
+with one property, `draft`. `default` is the text Send would file. `message` is one
+paragraph. It previews that text and the runtime's privacy note. Show `message` verbatim.
+Do not replace the privacy note, and do not require a different wording.
 
 ### Show the card
 
-The host shows Drop, Edit, and Send. Let the person use that card. Do not also ask in
-chat. Do not fill the form. Do not choose an action. You never choose Send.
+A card is showing only when the host renders the form, or the tool result itself lists
+the choices Drop, Edit, and Send and tells you to show them. Let the person use that
+card. Do not also ask in chat. Do not fill the form. Do not choose an action. You never
+choose Send.
 
 Edit changes `draft` on the card before Send. There is no separate edit action, and Edit
-does not call Qodo. Send is the host's only callback: `feature-request-resolve` with
-`action` `accept`, `content` is present only for accept as `{ "draft" }`, and
-`idempotency_key` equal to `card_id`. Drop and dismiss send no callback, including
-`decline` and `cancel`.
+does not call Qodo. Send is the host callback `feature-request-resolve`. Do not call it.
 
-If the host shows a native form (MCP elicitation, or an MCP App the host already
-negotiated), let the person use that form. If no form appears, print the returned
-`message` word for word so they can see the draft. Do not paraphrase it, and do not
-submit a choice for them.
+If no form appears, and the result does not list those choices, `qodo read` has only
+printed JSON. Tell the person that text cannot be used to send the request. Report the
+feature request as unavailable. Do not describe it as a card that is waiting, and do not
+ask them to reply Send.
 
 A bare yes, ok, sure, looks good, or an emoji is not Send. A chat reply is not a click
-on the card. Do not call `feature-request-resolve` for any of them. Silence is not Send.
+on the card. Silence is not Send.
 
 ## Handle a skill update notice
 
@@ -148,11 +154,12 @@ Separate a login failure from a missing command or an entitlement that is off. U
 If propose fails before any card is returned, you may correct `draft` and try once more
 for that topic. If a card may already be showing, do not call propose again. Do not call
 `feature-request-resolve` to retry, to drop, or to send. An empty or over-long `draft`
-sends nothing.
+files nothing.
 
 ## Report the result
 
-Say whether a card is waiting, unavailable, or not appropriate. Qodo has not sent the
-request. `status: "pending"` means the card is waiting. Nothing is sent unless the person
-chooses Send. After Drop, say nothing was sent and do not offer the card again for that
-topic.
+Say whether a card is showing, unavailable, or not appropriate. Proposing sent the draft
+to Qodo for display. Qodo has not filed the request. Nothing is filed unless the person
+chooses Send on a rendered card. `status: "pending"` without Drop, Edit, and Send is
+unavailable, not a waiting card. After Drop, say nothing was filed and do not offer the
+card again for that topic.
