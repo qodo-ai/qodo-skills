@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,6 +8,7 @@ import test from 'node:test';
 import { catalogAt, git, planSkillRelease, prepareSkillRelease, readJson, releaseBaseline } from '../scripts/skill-release-plan.mjs';
 import { prepareCiValidation } from '../scripts/prepare-ci-validation.mjs';
 import { incrementVersion } from '../scripts/prepare-release.mjs';
+import { copyReleaseFixture } from './helpers/release-fixture.mjs';
 
 const source = dirname(dirname(fileURLToPath(import.meta.url)));
 const wisdom = 'skills/qodo-codebase-wisdom/SKILL.md';
@@ -15,9 +16,7 @@ const wisdom = 'skills/qodo-codebase-wisdom/SKILL.md';
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), 'skill-release-test-'));
   t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
-  for (const name of readdirSync(source)) {
-    if (name !== '.git' && name !== 'node_modules') cpSync(join(source, name), join(root, name), { recursive: true });
-  }
+  copyReleaseFixture(source, root);
   const runGit = (...args) => git(root, ...args);
   runGit('init', '--quiet');
   for (const [key, value] of Object.entries({ 'user.name': 'Test', 'user.email': 'test@example.com',

@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { incrementVersion } from './prepare-release.mjs';
+import { copyReleaseFixture } from '../test/helpers/release-fixture.mjs';
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const temporaryRoot = mkdtempSync(join(tmpdir(), 'qodo-skills-release-'));
 const repositoryRoot = join(temporaryRoot, 'repository');
@@ -20,11 +21,7 @@ const expectedReviewVersion = incrementVersion(sourceReview.version, 'patch');
 const npmCli = process.env.npm_execpath;
 if (!npmCli) throw new Error('npm_execpath is unavailable; run this release test through npm test');
 try {
-  mkdirSync(repositoryRoot);
-  for (const name of readdirSync(root)) {
-    if (name === '.git' || name === 'node_modules') continue;
-    cpSync(join(root, name), join(repositoryRoot, name), { recursive: true });
-  }
+  copyReleaseFixture(root, repositoryRoot);
   // Invoke npm's JavaScript entry point through Node. Spawning `npm.cmd`
   // directly is EINVAL on current Windows Node runners unless a shell is
   // enabled; avoiding the command wrapper is cross-platform and keeps shell
