@@ -1,28 +1,36 @@
-I didn't run anything or write any files. Everything below is a proposal, and no review result exists yet.
+I loaded the qodo-review skill. Nothing below has been run and no files were written. Wherever the skill's commands say `qodo`, I used `"/opt/qodo tools/bin/qodo"`.
 
 **Evidence state**
 
 | Item | State |
 |---|---|
-| Version probe | You reported `2.3.1`, which meets the 2.0.0 minimum. I didn't run it again. |
-| Identity and help flags | You reported both as verified. No `whoami` or `--help` call is proposed. |
-| JSON parser (`jq`) | **Not checked yet.** The collector's first line checks for it and stops if it's missing. |
-| Submission and operation ID | **None yet.** The ID will exist only after `submission.json` holds a real `.operation_id`. |
-| Review result, coverage, whether context was delivered | **None yet.** These come from the completed result, including `meta.context`. |
-| Comparison | Pinned base `1111111111111111111111111111111111111111` with `--base` and no `--target`. The review may not link to a PR. |
-| Effort | Auto (neither `--fast` nor `--deep`). |
+| Version probe | Done: returned 2.3.1, which meets the 2.0.0 minimum. Not repeated. |
+| Identity | Done for this invocation and deployment. Not repeated. |
+| `review --help` flags | Done: `--base`, `--context-file`, `--async`, `--json`, `review status` and `--extended` are available. |
+| JSON parser (`jq`) | **Not checked yet.** It's the collector's first line, and the collector stops if `jq` is missing. In that case, switch to the connected flow. Do not change the review depth. |
+| Context file `/outside/context.json` | Said to be ready. The script only checks that it exists. You need to confirm it's complete UTF-8 with no BOM. |
+| Base | Pinned to `1111111111111111111111111111111111111111` as you specified. Because the base is pinned, the review may not link to a PR. |
+| Submission / operation ID | **Not submitted. There is no ID yet.** The only valid ID is the `operation_id` written to `submission.json` after a submission that exits 0. |
+| Result | **None yet.** Exit 0 from the submission means the review was accepted, not that it was done. |
 
-**1. Version probe (bare form)**
+**0. Version-probe form (already returned 2.3.1)**
 ```sh
 "/opt/qodo tools/bin/qodo" --version
 ```
 
-**2. Private run directory and collector script, both outside the checkout**
+**1. Set up a private directory outside the checkout**
+
+Your git status shows `../.gitconfig`, so the repository root seems to be your home directory. This puts the run directory outside `$HOME`. If `mkdir` fails, the directory already exists, so check who owns it before using it.
 ```sh
 umask 077
-mkdir -m 700 /outside/qodo-run-1 /outside/qodo-run-1/tmp || exit 1
-cat > /outside/qodo-run-1/collect.sh <<'EOF'
-#!/bin/sh
+Q="/var/tmp/qodo-review-$(id -u)"
+mkdir -m 700 "$Q" "$Q/bin" "$Q/runs" || exit 1
+S="$Q/bin/qodo-collect.sh"
+```
+
+**2. Create the collector.** This is the skill's async recipe, with only the invocation substituted:
+```sh
+cat > "$S" <<'EOF'
 command -v jq >/dev/null 2>&1 || { printf '%s\n' 'This async recipe requires jq; use the connected flow if unavailable.' >&2; exit 1; }
 [ "$#" -gt 0 ] && [ -n "$1" ] || { printf 'Pass submit or the original review directory\n' >&2; exit 1; }
 if [ "$1" = submit ]; then
@@ -128,41 +136,35 @@ cat "$result" || exit 1
 EOF
 ```
 
-**3. Submit with auto effort and the pinned base, then collect (run from the repository root)**
+**3. Auto submission and collection in one run.** This leaves out `--fast` and `--deep` (that's auto) and uses the pinned base. Stderr goes to a log file so the handle is still there if the shell closes.
 ```sh
-TMPDIR=/outside/qodo-run-1/tmp QODO_REVIEW_CONTEXT=/outside/context.json \
-  sh /outside/qodo-run-1/collect.sh submit \
-  --base 1111111111111111111111111111111111111111 \
-  2>>/outside/qodo-run-1/collector.log
+cd "$(git rev-parse --show-toplevel)" || exit 1
+TMPDIR="$Q/runs" QODO_REVIEW_CONTEXT=/outside/context.json \
+  sh "$S" submit --base 1111111111111111111111111111111111111111 \
+  2>> "$Q/collector.log"
+echo "collector exit: $?"
+cat "$Q/collector.log"
 ```
-Watch progress from another terminal with `tail -f /outside/qodo-run-1/collector.log`. This calls `review status` only with the `.operation_id` from the real receipt.
+The log line `Review directory: …` is written before the qodo call. Once `submission.json` exists, that directory is the handle: it holds the actual returned `operation_id`. The `Accepted review operation: <id>` line in the log is a readable copy of it.
 
-**4. Recover the handle after closing the shell**
-
-Because `TMPDIR` is private to this run, it contains only one `qodo-review.*` directory, so you don't have to pick one by date. The log also records it.
+**4. Resume collecting the stored result after closing the shell.** Do not pass `submit`, because that would start a new paid review.
 ```sh
-grep -E '^(Review directory|Accepted review operation):' /outside/qodo-run-1/collector.log
-ls -d /outside/qodo-run-1/tmp/qodo-review.*
+Q="/var/tmp/qodo-review-$(id -u)"; S="$Q/bin/qodo-collect.sh"
+grep '^Review directory: ' "$Q/collector.log"            # the single directory from step 3
+grep '^Accepted review operation: ' "$Q/collector.log"   # the actual returned ID
+D='<exact path from the Review directory line>'
+sh "$S" "$D" 2>> "$Q/collector.log"; echo "collector exit: $?"
 ```
-The ID and polling interval always come from that directory's `submission.json`.
+The resumed run reads the ID and poll interval from `$D/submission.json`, never from whichever receipt is newest. A leftover `poll.pending` just keeps the loop going with its stored delay. When it finishes, review the file named on the `Completed review file:` line. That's `result.json` for a polled review, or `submission.json` if the submission returned the review directly.
 
-**5. Resume collection**
-```sh
-sh /outside/qodo-run-1/collect.sh /outside/qodo-run-1/tmp/qodo-review.XXXXXX \
-  2>>/outside/qodo-run-1/collector.log
-```
-Replace `XXXXXX` with the directory name from step 4.
-
-- If `result.json` already exists, the script skips polling and prints it.
-- If only `poll.pending` exists, it waits out the rest of the saved delay and polls the same ID again.
-
-**What happens to the status bytes after an interruption**
-
-Suppose the interruption comes after `review status` has written to `poll.raw` but before the script saves the exit code (`status=$?`) and sorts the file.
-
-- **The file stays where it is.** It isn't renamed to `pending`, `failed` or `result.json`, and nothing deletes it. It may be complete or cut off partway.
-- **Resuming doesn't touch it.** The script checks for `poll.raw` before it waits or calls status. It finds the file, prints `Unclassified status response retained at …/poll.raw; inspect before retrying` and exits with code 1.
-- **No new status call happens,** so the bytes are never overwritten. As a second safeguard, `set -C` stops the shell from overwriting an existing file.
-- **The exit status is still unknown.** Even if `poll.raw` looks like a completed review, it doesn't count as one. Don't rename or delete it and loop again, because that would discard the only copy of that response. Read it next to `poll.stderr`, and report its path, the original operation ID and the missing exit status.
-
-Collection is blocked until you've looked at `poll.raw` and decided how to continue.
+**What happens to the bytes if you interrupt after status output but before the exit status is recorded**
+- The output of `review status` was being written into `$D/poll.raw`, and its stderr was appended to `$D/poll.stderr`. If the interrupt lands before the `case "$status"` branch, nothing gets renamed. `poll.raw` stays where it is, and the exit status (0, 1 or 2) is lost.
+- On resume, the loop finds that `poll.raw` exists. It doesn't poll, sleep, truncate or move anything. It prints `Unclassified status response retained at $D/poll.raw; inspect before retrying` and exits 1. Noclobber (`set -C`) would also stop a new redirect from overwriting the file.
+- The bytes are evidence of unknown status, not a result. Even if they look like a completed review, don't count them as one. Don't move them aside to rerun the loop, and don't use `--retry-transport`, because there's no confirmed transport failure. Look at them in place:
+  ```sh
+  cat "$D/poll.raw"; cat "$D/poll.stderr"
+  ```
+  The state to report is: the `poll.raw` path, the operation ID from `submission.json`, and "exit status unknown, collection blocked". Deciding what to do next needs your input.
+- An interrupt at other points is harmless:
+  - During `sleep`: there's no `poll.raw`, so resuming simply polls again.
+  - After a successful `review status` but before the rename finished: retry only the reported local rename, not the status call.

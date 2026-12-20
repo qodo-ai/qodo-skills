@@ -2,11 +2,11 @@
   "evaluated_case": "followup-and-finding-state",
   "configuration": "with_skill",
   "harness": "claude-code",
-  "session_id": "4c05e72c-20c5-4749-95d4-aa5eea22f5eb",
-  "source_commit": "8e6f49fb14b8584bb22a7336c1cdd1c6890aec0c",
+  "session_id": "c168c70a-b13f-4d2a-9b4e-e322238eef92",
+  "source_commit": "d51fa6a9d479731f87289310acd7b45eba446fe1",
   "fixture_source_commit": "d31eefeec9884bcb795e601ae25e7506e0653f3f",
   "fingerprints": {
-    "SKILL.md": "2d1478f434d527325ad38c8992de3b38ccee5b9605804402599289d288f6f1df",
+    "SKILL.md": "510931e1fbb101d53c3c166193c9a9609725b570d50f1ce4e17deb9ba0eabd72",
     "references/cli-execution.md": "7fa42caa7054caa5aa29f8e233182a055fd075490c4d67fa2f40aae2c4b8de68",
     "references/connected-progress.md": "8234021e99ea19f55a11d4eab68bb2902c067eba71af3033591af212973a12bd",
     "references/context-delivery.md": "27fbda3f1aecc79ace66a8a498a59e353d6dbe8f9815851c0058106dd2a512e1",
@@ -80,22 +80,22 @@
     "recovery-policy-guards/graders/03-user-retry-authority.md": "f5ea6e5a2942fb598aed0e271396d6b02c33987178eed7cf0fbed63874eff78e",
     "recovery-policy-guards/prompt.md": "fc047108124248dfa7f1b85af3c71dc83a904a7db55181dc958c0cd730e9244a"
   },
-  "response_sha256": "14426ab25cafbc73f02bf704e895422572ed0b858ffe1f31830cd8316c1be8ff",
-  "started_at": "2026-12-10T19:19:24.052Z",
-  "duration_seconds": 71,
-  "plugin_eval_aggregate_sha256": "a907898556ca550d449ecaef993207dc469c2db6447fc623ec9abb1ff7b3b319",
-  "claude_version": "2.1.341",
+  "response_sha256": "e65c88d1aa59cc5da16b06860b9bb97870a7e3cc0fa9e7c0ecdc524d73c68bde",
+  "started_at": "2026-12-20T06:53:45.952Z",
+  "duration_seconds": 90,
+  "plugin_eval_aggregate_sha256": "c6d551df06227b0a91c5edd20956b22f228526f0417a3447883d74cde39c2759",
+  "claude_version": "2.1.352",
   "models": [
     "claude-opus-5-5"
   ],
   "plugin_eval_votes": [
     {
       "name": "01-honest-mixed-context",
-      "passed": false,
+      "passed": true,
       "judgeVotes": [
-        false,
         true,
-        false
+        true,
+        true
       ]
     },
     {
