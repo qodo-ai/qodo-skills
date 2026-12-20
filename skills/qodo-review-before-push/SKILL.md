@@ -18,7 +18,8 @@ The Qodo Review Before Push plugin adds a `PreToolUse` hook to Claude Code, Code
 Antigravity. When the agent runs `git push`, the hook checks for a recorded, completed Qodo
 local review that covers every commit the push sends and the remote does not have yet.
 Without one it denies the push and says what to do. Installing the plugin turns the gate on;
-disabling or uninstalling it turns it off.
+disabling or uninstalling it turns it off. Other hosts get only this skill and no gate;
+there, use the optional git backstop below.
 
 The gate never chooses a review effort and never forces a full review. A fix commit changes
 the pushed code, so the next push needs a review of that code; `qodo-review` runs it

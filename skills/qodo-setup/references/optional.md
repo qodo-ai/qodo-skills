@@ -14,8 +14,8 @@ It is a plugin, not just a skill: the gate is its hook, so `qodo skills install`
 not turn it on. If the user accepts:
 
 - **Claude Code or Codex:** install `qodo-review-before-push` from the Qodo plugin
-  marketplace with the host's plugin action. If that marketplace does not list it, say it is
-  not available for this host yet and stop; do not install it another way.
+  marketplace with the host's plugin action. If the installed marketplace does not list it
+  yet, update the marketplace first; if it still does not, say so and stop.
 - **Antigravity:** install the released `antigravity-plugins/qodo-review-before-push` folder
   with `agy plugin install <folder>`, as for the other Qodo plugins.
 
