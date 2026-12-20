@@ -24,6 +24,8 @@ class PushDetection(unittest.TestCase):
         "git --git-dir=/x/.git push": True,
         "sudo -u alice git push": True,
         "env -u FOO git push": True,
+        "env -S 'git push'": True,
+        "env --split-string='git push origin x'": True,
     }
 
     def test_detection(self):

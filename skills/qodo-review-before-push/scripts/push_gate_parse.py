@@ -39,10 +39,33 @@ def _strip_env(tokens: List[str]) -> List[str]:
         i += 1
     while i < len(tokens) and tokens[i] in ("env", "command", "exec", "nohup", "time", "sudo"):
         takes_arg = WRAPPER_OPTS_WITH_ARG.get(tokens[i], set())
+        wrapper = tokens[i]
         i += 1
         while i < len(tokens) and (tokens[i].startswith("-") or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", tokens[i])):
+            split = _split_string(wrapper, tokens, i)
+            if split is not None:  # env -S 'cmd args': the value is the command itself
+                return _strip_env(split)
             i += 2 if tokens[i] in takes_arg else 1
     return tokens[i:]
+
+
+def _split_string(wrapper: str, tokens: List[str], i: int) -> Optional[List[str]]:
+    """For `env -S STRING` / `--split-string=STRING`, the command line env would run."""
+    if wrapper != "env":
+        return None
+    tok = tokens[i]
+    if tok in ("-S", "--split-string") and i + 1 < len(tokens):
+        value, rest = tokens[i + 1], tokens[i + 2:]
+    elif tok.startswith("--split-string="):
+        value, rest = tok.split("=", 1)[1], tokens[i + 1:]
+    elif tok.startswith("-S") and len(tok) > 2:
+        value, rest = tok[2:], tokens[i + 1:]
+    else:
+        return None
+    try:
+        return shlex.split(value) + rest
+    except ValueError:
+        return [value] + rest
 
 
 def _dir_for(opt: str, value: str, base: str) -> str:
@@ -160,12 +183,14 @@ def changes_config_key(command: str, key: str) -> bool:
         else:
             segments[-1].append(tok)
     for segment in segments:
-        if any(key.lower() in tok.lower() for tok in segment):
-            if not any(tok in CONFIG_READS for tok in segment):
-                return True
-            for tok in segment:  # a shell wrapper hides its own segments
-                if " " in tok and changes_config_key(tok, key):
+        mentions = [tok for tok in segment if key.lower() in tok.lower()]
+        for tok in mentions:
+            if any(ch.isspace() for ch in tok):  # an inner command (bash -c '...'): judge it on its own
+                if changes_config_key(tok, key):
                     return True
+        if any(not any(ch.isspace() for ch in tok) for tok in mentions) \
+                and not any(tok in CONFIG_READS for tok in segment):
+            return True
     return False
 
 

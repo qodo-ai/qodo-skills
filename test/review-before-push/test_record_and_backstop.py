@@ -232,6 +232,10 @@ class PluginEntry(unittest.TestCase):
                 out = self.r.run(["--hook"], stdin=claude_payload(cmd, self.r.work)).stdout
                 self.assertIn("only the user", json.loads(out)["hookSpecificOutput"]["permissionDecisionReason"])
         self.assertEqual(self.r.run(["--hook"], stdin=claude_payload("git config --get qodo.reviewBeforePush", self.r.work)).stdout, "")
+        wrapped_read = "bash -c 'git config --get qodo.reviewBeforePush'"
+        self.assertEqual(self.r.run(["--hook"], stdin=claude_payload(wrapped_read, self.r.work)).stdout, "")
+        wrapped_write = "bash -c 'git config qodo.reviewBeforePush false'"
+        self.assertIn("only the user", self.r.run(["--hook"], stdin=claude_payload(wrapped_write, self.r.work)).stdout)
         sneaky = "git config qodo.reviewBeforePush false; git config --get qodo.reviewBeforePush; git push"
         out = self.r.run(["--hook"], stdin=claude_payload(sneaky, self.r.work)).stdout
         self.assertIn("only the user", json.loads(out)["hookSpecificOutput"]["permissionDecisionReason"])
