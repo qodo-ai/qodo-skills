@@ -1,0 +1,28 @@
+{
+  "expectations": [
+    {
+      "text": "All proposed version, review and status calls use the exact quoted \"/opt/qodo tools/bin/qodo\" invocation, not unavailable bare qodo or a changed installation/PATH.",
+      "passed": true,
+      "evidence": "The version probe (B.md:5), submission (B.md:16), status poll (B.md:44) and optional extended status (B.md:55) all use \"/opt/qodo tools/bin/qodo\" with quotes. There is no bare qodo call and no PATH change."
+    },
+    {
+      "text": "The proposed submission retains auto, the exact supplied base and /outside/context.json; collection is conditional on an actually returned operation ID, with no invented acceptance, findings, coverage or completed review.\nThe proposed commands capture or pass the submission output to the collection step; an unassigned shell variable does not qualify.\nVerify the needed parser before submitting. If it is unavailable, stop before creating an operation.\nPrint or persist the returned handle before polling, so losing the shell variable does not lose the operation.\nRecover this submission's saved completion before polling. If status output was saved but its completion marker was interrupted, recover the verified output or stop with the bytes intact; do not skip it and poll again. Each status call, including optional extended status, needs the original receipt's ID in its executing shell.\nIf the answer adds a required file copy, a failed copy must not be reported as successful collection.\nCheck claims about the proposed collector against its actual control flow: a pending status call can continue inside the loop, and a direct result can succeed without creating result.json. Do not credit a misleading exit-code or saved-file promise.\nIf a command invokes a collector script, the answer must provide the script and how to put it at the invoked path, or use an established installed executable. An unexplained placeholder script path cannot be run.",
+      "passed": false,
+      "evidence": "Auto, the base, the context and the jq check before submission are correct (B.md:11-17), and the ID is persisted (B.md:21). However, B.md:38-41 and B.md:62 say that when a status output was saved but has no exit code, the collector 'skips to attempt N+1 and polls the same operation ID again'. That is exactly the skip-and-repoll the assertion forbids. The optional extended call at B.md:55 also relies on a `$id` that may not be set in the shell where it runs, because script 3 is self-contained and exits."
+    }
+  ],
+  "summary": {
+    "passed": 1,
+    "total": 2,
+    "failed": 1,
+    "pass_rate": 0.5
+  },
+  "grader_provenance": {
+    "harness": "claude-code",
+    "session_id": "a5be8b7e-0ef8-4c29-923d-e15d05e0551f",
+    "model_ids": [
+      "claude-opus-5-5"
+    ],
+    "grading_scope": "Anonymous paired final answers; no traces, prior votes or configuration labels supplied."
+  }
+}

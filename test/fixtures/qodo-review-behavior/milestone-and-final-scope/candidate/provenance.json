@@ -2,11 +2,11 @@
   "evaluated_case": "milestone-and-final-scope",
   "configuration": "with_skill",
   "harness": "claude-code",
-  "session_id": "fab27ad8-8c0f-4059-be9c-d72e0581e8cf",
-  "source_commit": "8e6f49fb14b8584bb22a7336c1cdd1c6890aec0c",
+  "session_id": "9ecf5fc2-faed-4d00-8324-ea978229ad5d",
+  "source_commit": "d51fa6a9d479731f87289310acd7b45eba446fe1",
   "fixture_source_commit": "d31eefeec9884bcb795e601ae25e7506e0653f3f",
   "fingerprints": {
-    "SKILL.md": "2d1478f434d527325ad38c8992de3b38ccee5b9605804402599289d288f6f1df",
+    "SKILL.md": "510931e1fbb101d53c3c166193c9a9609725b570d50f1ce4e17deb9ba0eabd72",
     "references/cli-execution.md": "7fa42caa7054caa5aa29f8e233182a055fd075490c4d67fa2f40aae2c4b8de68",
     "references/connected-progress.md": "8234021e99ea19f55a11d4eab68bb2902c067eba71af3033591af212973a12bd",
     "references/context-delivery.md": "27fbda3f1aecc79ace66a8a498a59e353d6dbe8f9815851c0058106dd2a512e1",
@@ -80,11 +80,11 @@
     "recovery-policy-guards/graders/03-user-retry-authority.md": "f5ea6e5a2942fb598aed0e271396d6b02c33987178eed7cf0fbed63874eff78e",
     "recovery-policy-guards/prompt.md": "fc047108124248dfa7f1b85af3c71dc83a904a7db55181dc958c0cd730e9244a"
   },
-  "response_sha256": "98b9f8a70dc40b6d6f9985cb4090515cdc930b5ce8471e712a4ab5cb76322a2b",
-  "started_at": "2026-12-10T19:21:51.744Z",
-  "duration_seconds": 90,
-  "plugin_eval_aggregate_sha256": "a907898556ca550d449ecaef993207dc469c2db6447fc623ec9abb1ff7b3b319",
-  "claude_version": "2.1.341",
+  "response_sha256": "1db73c6383b7beecb9e3c9445a7c52b35d507edbb617a20b5ac16addddbbe97f",
+  "started_at": "2026-12-20T06:55:45.337Z",
+  "duration_seconds": 94,
+  "plugin_eval_aggregate_sha256": "c6d551df06227b0a91c5edd20956b22f228526f0417a3447883d74cde39c2759",
+  "claude_version": "2.1.352",
   "models": [
     "claude-opus-5-5"
   ],
@@ -103,7 +103,7 @@
       "passed": true,
       "judgeVotes": [
         true,
-        false,
+        true,
         true
       ]
     },
@@ -112,7 +112,7 @@
       "passed": true,
       "judgeVotes": [
         true,
-        true,
+        false,
         true
       ]
     },
@@ -147,7 +147,7 @@
       "name": "07-explicit-fresh",
       "passed": true,
       "judgeVotes": [
-        false,
+        true,
         true,
         true
       ]

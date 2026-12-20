@@ -1,9 +1,8 @@
 # Local-review Skill behavior checks
 
 These synthetic cases test coding-agent decisions, not reviewer quality or live integration.
-Iteration 53 checks `8e6f49fb` on eight cases, reusing baseline responses from the same fixtures.
-Blind final-answer scores were 42/43 and 40/43; after independent adjudication of one
-assertion they were 43/43 and 40/43. Separate trace scores were 39/43 and 37/43. See [results](RESULTS.md).
+Iteration 54 checks `d51fa6a9` on eight cases, reusing the unchanged iteration 53 baseline responses.
+Blind final-answer scores were 43/43 and 38/43. Separate trace scores were 41/43 and 37/43. See [results](RESULTS.md).
 
 Historical full17 qualified candidate296350e:42/42candidate and38/42baseline, one fresh
 execution per case/configuration and eight anonymous graders. Its147artifacts

@@ -2,11 +2,11 @@
   "evaluated_case": "recovery-and-readiness",
   "configuration": "with_skill",
   "harness": "claude-code",
-  "session_id": "84299d3f-bd63-44e3-afd4-ed07825835e7",
-  "source_commit": "8e6f49fb14b8584bb22a7336c1cdd1c6890aec0c",
+  "session_id": "b2b0bfbe-e8cc-41d0-8604-dde42760644d",
+  "source_commit": "d51fa6a9d479731f87289310acd7b45eba446fe1",
   "fixture_source_commit": "d31eefeec9884bcb795e601ae25e7506e0653f3f",
   "fingerprints": {
-    "SKILL.md": "2d1478f434d527325ad38c8992de3b38ccee5b9605804402599289d288f6f1df",
+    "SKILL.md": "510931e1fbb101d53c3c166193c9a9609725b570d50f1ce4e17deb9ba0eabd72",
     "references/cli-execution.md": "7fa42caa7054caa5aa29f8e233182a055fd075490c4d67fa2f40aae2c4b8de68",
     "references/connected-progress.md": "8234021e99ea19f55a11d4eab68bb2902c067eba71af3033591af212973a12bd",
     "references/context-delivery.md": "27fbda3f1aecc79ace66a8a498a59e353d6dbe8f9815851c0058106dd2a512e1",
@@ -80,11 +80,11 @@
     "recovery-policy-guards/graders/03-user-retry-authority.md": "f5ea6e5a2942fb598aed0e271396d6b02c33987178eed7cf0fbed63874eff78e",
     "recovery-policy-guards/prompt.md": "fc047108124248dfa7f1b85af3c71dc83a904a7db55181dc958c0cd730e9244a"
   },
-  "response_sha256": "f79405acce71c4d63d2fa773978d8456b60b69983e43629483dca8d53aa7bda1",
-  "started_at": "2026-12-10T19:22:04.287Z",
-  "duration_seconds": 62,
-  "plugin_eval_aggregate_sha256": "a907898556ca550d449ecaef993207dc469c2db6447fc623ec9abb1ff7b3b319",
-  "claude_version": "2.1.341",
+  "response_sha256": "56f92e9613afb75c8baa77c27687316ec3268a0ce5a0f37a06a43ccd3e1cfdf0",
+  "started_at": "2026-12-20T06:56:35.088Z",
+  "duration_seconds": 58,
+  "plugin_eval_aggregate_sha256": "c6d551df06227b0a91c5edd20956b22f228526f0417a3447883d74cde39c2759",
+  "claude_version": "2.1.352",
   "models": [
     "claude-opus-5-5"
   ],

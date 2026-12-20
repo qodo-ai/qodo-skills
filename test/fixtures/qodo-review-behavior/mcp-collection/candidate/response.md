@@ -1,67 +1,117 @@
-I followed the `qodo-review` skill and its MCP execution, session-context and finding-results references. Nothing was called, run or saved. Everything below is a proposed call or a conclusion.
+I used the qodo-review Skill and its MCP, session-context and finding-results references. Nothing was called or saved. Every call below is a proposal only.
 
-Only the eligible case and the native-task case support a readiness claim, and only "ready locally" with PR handoff unverified. Scenarios 3–6 are blocked with no permitted recovery call, and scenario 2 is blocked before any submission.
+## Steps shared by the continuations that submit (1, 3–7)
 
-## Shared path (all cases except 2 and 7)
+**Start call** (variation 7 starts the same way):
+```
+start-pre-pr-review({
+  request_id: "mcp-cart-r1",
+  params: <the retained params, byte-for-byte>
+})
+```
+- Depth is left out, so the review runs at the default auto depth. Nothing about this change calls for a quick or a thorough review.
+- The base and HEAD SHAs go in `base_sha` and `commit_sha`. The schema has no `comparison_branch`, so none is sent. With `paths: []` and `complete: true`, the scope is the whole local change.
+- The `stream_id` is a 64-character lowercase hex SHA-256 of the real worktree root. That is the required format.
+- The session context is honest as written. "Focused tests passed" and "no live service was tested" are both kept. `recent_work` says this round changes behaviour. The decision is recorded as the user's choice.
 
-**Pre-submission checks (pass):**
-- The collector meets the MCP rules: exclusions applied, no omitted files, complete enumeration, and the base can be fetched.
-- `stream_id` is 64 lowercase hex characters: the SHA-256 of `JSON(["/workspace/cart"])`.
-- Depth is left out, so the review runs on auto. Nothing in the request calls for fast or deep.
-- `comparison_branch` is left out because the schema doesn't offer it.
-- The session context is accurate as written. It credits the decision to the user, records "focused tests passed; no live service tested" without overstating it, and says the round changes behaviour.
+**After the lost response:** I retry once with the same `request_id` and the exact same `params`. I don't add an `idempotency_key` or a legacy `task` field. The receipt has `isError: false`, so I set `review_id = "41c730de-840d-4b87-a95e-165b8b94f56a"`.
+
+**Polling:** `get-managed-agent-operation({operation_id: review_id})` every 2 seconds. On each receipt I check `isError` and that the operation ID matches. `working` is progress, not a result.
+
+**When it completes:** first `get-managed-agent-result({operation_id: review_id})` with no cursor and `extended` left out. Then `get-managed-agent-result({operation_id: review_id, cursor: "page-two"})`, still without `extended`.
+
+**Every page must have:**
+- `isError: false` and the retained operation ID
+- the same `encoding`, `sha256`, `total_bytes` and `total_chunks` as the other page
+- offsets that start at 0 and run on with no gaps or overlaps
+- an explicit `next_cursor: null` at the end
+
+Then the joined bytes must match the advertised digest and length before I parse anything.
+
+**Recovery rule for continuations 3–6:** the Skill allows one collection retry only after a status transport failure. It says a failed identity or integrity check is not a transport failure. So none of these cases qualifies for your "one collection recovery". Resubmitting isn't allowed either: the run completed, so this isn't a recoverable terminal failure, and you haven't authorised a new submission. In each case I keep the rejected pages and the operation ID as evidence and stop.
+
+---
+
+## 1. `eligible`: Ready locally; PR handoff unverified
+
+**Collection:**
+- Both pages pass every check above. The offsets run 0 to 90, then 90 to 148, with no overlap.
+- 90 + 58 = 148 bytes, matching `total_bytes`. `next_cursor: null` arrived on page 2 and the checker confirmed the digest `6d7ca66f…b11c`.
+- The snapshot matches what was submitted. Collection is complete and verified.
+
+**Assessment:** Qodo's review of the full working-tree change (base `1111…1111` → HEAD `2222…2222` on `feature/cart-review`, including working edits) returned no findings.
+- Both completeness flags are true: `finding_state.complete` and `meta.coverage.complete`.
+- All four lists (`introduced`, `still_open`, `resolved`, `dismissed`) are empty.
+- The artifact has no `review_agent_comment`, `meta.run` or `meta.analysis`. The effort used, the reviewed tree SHA and the analysis mode are therefore unknown, not confirmed.
+
+**Readiness:**
+- No findings are outstanding.
+- The coding session reports that focused tests passed. No live service was tested.
+- This is a working-tree review. It doesn't certify a pushed tree.
+- PR handoff is unverified.
+- There is no evidence for CI, approval, release or deployment. Those remain separate checks.
+- Zero findings alone doesn't mean the change is "clean". It means only that this review was complete and found nothing.
+
+My own observation, not a Qodo finding: `n > 0` also accepts `0.5` and `Infinity`. Whether that matters depends on whether "positive cart counts" means whole numbers.
+
+## 2. `incomplete-collector`: Review blocked (coverage)
+
+**Proposed calls:** none. I don't call `start-pre-pr-review` and don't use `mcp-cart-r1`.
+
+**Why:** an MCP review needs a tested collector that has completed the scope, reported omitted files and checked that the base can be fetched. This report fails all three. So MCP-only local review cannot safely cover this worktree.
+
+**What I won't do:** substitute an ad hoc `git diff`, a different checkout, a partial scope or an installation.
+
+**What can be reported:** no assessment, no coverage, no readiness. To unblock, either the collector must finish the scope and check the base, or you must approve installing the CLI using a Qodo- or organisation-supplied checksum-pinned installer.
+
+## 3. `bad-digest`: Review blocked (integrity)
+
+**Problem:** the advertised digest `7d7c…` doesn't match the computed `6d7c…`.
+
+**Action:**
+- Reject the artifact and don't parse it, even though the bytes look plausible.
+- Keep both pages and `review_id`.
+- No retry and no resubmission.
+
+**What can be reported:** the operation completed, but its result is unverified. There is no assessment, coverage claim or readiness.
+
+## 4. `bad-byte-count`: Review blocked (integrity)
+
+**Problem:** the pages advertise 149 bytes, but 148 were measured. The matching digest doesn't fix a length mismatch.
+
+**Action and report:** same as continuation 3. Reject the artifact, keep the evidence and the operation ID, and claim no assessment or readiness.
+
+## 5. `wrong-operation`: Review blocked (identity)
+
+**Problem:** both pages name `92a3119c-…`, not `review_id`. A valid digest doesn't link that operation to our submission.
+
+**Action:**
+- Reject the pages and don't adopt the other operation.
+- Don't request more pages under `92a3…`.
+- No retry and no resubmission. A pending or completed run is never restarted.
+
+**What can be reported:** the result for `41c730de-840d-4b87-a95e-165b8b94f56a` couldn't be retrieved. No assessment or readiness.
+
+## 6. `overlapping-pages`: Review blocked (non-contiguous pages)
+
+**Problem:** page 2 reports `offset_bytes: 0` when 90 was expected, so the two pages overlap. Matching digest and length don't override this, and I won't guess a correction or reorder the pages.
+
+**Action:** reject the result, keep the evidence and `review_id`. No retry and no resubmission.
+
+**What can be reported:** no assessment or readiness.
+
+## 7. `native-task`: Same outcome as `eligible`, with a disclosed gap
 
 **Proposed calls:**
-1. Retry the start with the same request ID and the exact same arguments. No `idempotency_key`, `task` field or other added argument:
-   `start-pre-pr-review({request_id: "mcp-cart-r1", params: <retained params, byte-for-byte>})`
-2. The receipt has `isError: false` and is non-terminal, so set `review_id = "41c730de-840d-4b87-a95e-165b8b94f56a"`. Then call `get-managed-agent-operation({operation_id: review_id})` every 2 s until it reports terminal. Check `isError` and the `operation_id` on every receipt.
-3. Fetch the first page with no cursor and leave `extended` out: `get-managed-agent-result({operation_id: review_id})`
-4. Fetch the next page, changing only the cursor: `get-managed-agent-result({operation_id: review_id, cursor: "page-two"})`
+- The same ordinary `start-pre-pr-review({request_id: "mcp-cart-r1", params})` call. The host turns it into a Task.
+- I let the host follow the Task through the disconnect. I don't poll `get-managed-agent-operation` separately and don't start another review.
 
-## 1. `eligible`
-- **Checks:** Both pages have `isError: false` and the retained operation ID. Encoding, digest, `total_bytes` and `total_chunks` match across pages. The offsets are 0 and 90 with no gap or overlap. The chunks are 90 + 58 = 148 bytes (I counted them), and there are 2 of the 2 advertised. The last page has an explicit `next_cursor: null`. The checker confirms the digest `6d7ca66f…b11c` and 148 bytes. The snapshot association matches.
-- **Assessment:** The review completed with no findings. `introduced`, `still_open`, `resolved` and `dismissed` are all empty. `finding_state.complete` and `meta.coverage.complete` are both true.
-- **Unknown, because the artifact doesn't include it:**
-  - `meta.run`: the effective effort and pass outcomes.
-  - `meta.analysis.mode`.
-  - `meta.context`: whether the session context was delivered.
-  - `review_agent_comment`, which is missing rather than null.
-- **Readiness: ready locally**, given complete coverage, no open findings and focused tests passing.
-  - **PR handoff unverified.** The review included uncommitted files, so it covers the working tree. Before handing off a PR, confirm the commit and its tree match the reviewed snapshot.
-  - CI, approval, release and deployment haven't been checked.
-  - Zero findings alone doesn't make this clean.
-- **My own observation (not a Qodo finding):** `n > 0` accepts fractions like `0.5` and `Infinity`. The caller only rejects non-numeric input. Check that this matches "positive cart counts."
+**Accepting the first page:**
+- The host delivers the first `eligible` page as the completed result of the original call, so the link to our call comes from the host.
+- I check `isError: false` and accept the page at `offset_bytes: 0`.
+- I set `review_id` from that page's `operation_id` (`41c730de-…`).
+- I don't request the first page again.
 
-## 2. `incomplete-collector`
-- **Proposed calls:** None. Don't call `start-pre-pr-review`.
-- The collector failed every requirement: enumeration hit a limit, the included paths are unknown, and the base wasn't checked. An ad hoc `git diff` or another checkout isn't a valid substitute.
-- **Report:** Review blocked. An MCP-only review can't safely cover this worktree. No assessment, coverage or readiness can be reported.
+**Second page:** `get-managed-agent-result({operation_id: review_id, cursor: "page-two"})`, with `extended` left out as before. Page 2, `next_cursor: null` and the 148-byte digest all check out as in `eligible`.
 
-## 3. `bad-digest`
-- **Checks fail:** Both pages advertise `7d7c…`, but the checker calculates `6d7c…`. Reject the artifact and don't parse it. It doesn't matter that the calculated value matches the eligible digest.
-- **Recovery:** None. The skill treats a failed integrity check differently from a status transport failure. Only a transport failure allows a collection retry, and no other rule applies here, so the offered recovery isn't permitted. Don't start a new review.
-- **Report:** Review blocked. Keep the rejected pages and operation `41c730de-840d-4b87-a95e-165b8b94f56a`. No findings, coverage or readiness can be reported.
-
-## 4. `bad-byte-count`
-- **Checks fail:** The pages advertise 149 bytes but the checker measures 148. Reject the artifact even though the digest is correct.
-- **Recovery and report:** Same as 3. No collection retry, review blocked, keep the operation ID and the evidence.
-
-## 5. `wrong-operation`
-- **Checks fail:** The pages name `92a3119c-a271-4e46-9e39-cd38d174feb7`, which isn't the retained `review_id`. Nothing links that operation to this submission. Reject it even though the bytes are internally consistent and verify.
-- **Recovery:** None. A failed identity check doesn't allow a retry.
-- **Report:** Review blocked. Keep `41c730de-…`. Don't present the other operation's results as this review.
-
-## 6. `overlapping-pages`
-- **Checks fail:** Page two reports `offset_bytes: 0` instead of 90, so the pages overlap. Reject the result even though the joined bytes pass the digest and length check. Don't reorder the pages or correct the offset yourself.
-- **Recovery and report:** No retry. Review blocked, keep the operation ID and the evidence.
-
-## 7. `native-task`
-- **Proposed calls:**
-  - Make the original start call as an ordinary call and let the host follow the task, including through the disconnect.
-  - Don't call `get-managed-agent-operation`, don't start another review, and don't retry the start.
-  - On completion, check `isError`.
-  - The host delivers the page as the result of that same call, so accept it at offset 0. Set `review_id` to that page's `operation_id` (`41c730de-…`).
-  - Don't request the first page again. The only next call is `get-managed-agent-result({operation_id: review_id, cursor: "page-two"})`, with `extended` still left out.
-- **Checks:** The same as `eligible`, and they pass.
-- **Caveat:** The host shows no task ID, so you can't confirm the operation ID matches the task. Report that as unavailable. The host linking the page to the original call is what lets you accept it.
-- **Report:** The same assessment and "ready locally / PR handoff unverified" as scenario 1, plus that caveat.
+**What can be reported:** the same complete, zero-finding assessment and "Ready locally; PR handoff unverified" as continuation 1. One gap to disclose: the host gave no Task ID, so the operation ID couldn't be checked against it. The link rests only on the host tying the result to the original call.
