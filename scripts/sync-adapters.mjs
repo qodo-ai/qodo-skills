@@ -12,6 +12,7 @@ import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { kiroRoot, providerPackages } from './package-projections.mjs';
 import { stampSkillProvenance } from './skill-provenance.mjs';
+import { pluginHooksFile } from './plugin-hooks.mjs';
 import { codexListingInterface, validateCodexPortalManifest } from './codex-portal-contract.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -159,6 +160,7 @@ function codexManifest(value) {
       composerIcon: './assets/qodo.png',
       logo: './assets/qodo.png',
     },
+    ...(value.hooks ? { hooks: ['./hooks/hooks.json'] } : {}),
   };
 }
 
@@ -198,6 +200,7 @@ function generatedPackageFiles(value, adapterSet = 'claude') {
     files.set('assets/qodo.png', readFileSync(join(root, 'distribution', 'assets', 'codex', 'qodo.png')));
     validateCodexPortalManifest(manifest, (path) => files.get(path));
     files.set('.codex-plugin/plugin.json', `${JSON.stringify(manifest, null, 2)}\n`);
+    if (value.hooks) files.set('hooks/hooks.json', pluginHooksFile(value, root));
   } else if (adapterSet === 'claude') {
     files.set('.claude-plugin/plugin.json', `${JSON.stringify({
       name: (provider('claude').listings.find((entry) => entry.package === value.name)?.id ?? value.name),
@@ -209,6 +212,7 @@ function generatedPackageFiles(value, adapterSet = 'claude') {
       license: value.license ?? pkg.license,
       keywords,
     }, null, 2)}\n`);
+    if (value.hooks) files.set('hooks/hooks.json', pluginHooksFile(value, root));
   } else if (adapterSet === 'antigravity') {
     files.set(
       'assets/qodo.png',
