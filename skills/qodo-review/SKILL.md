@@ -4,7 +4,7 @@ description: Use when the user asks to review, check, look over, sanity-check, o
 owner: Qodo
 metadata:
   vendor: qodo
-  version: "1.10.20"
+  version: "1.10.21"
   recommended: "true"
   package: "qodo"
   distribution: "skills-sh"
@@ -47,7 +47,7 @@ qodo --version
 If compatible, verify identity unless a successful check still covers this execution context:
 
 ```sh
-qodo read whoami --json --skill qodo-review --skill-version 1.10.20 --distribution skills-sh
+qodo read whoami --json --skill qodo-review --skill-version 1.10.21 --distribution skills-sh
 ```
 
 An old or unparseable version stops authenticated calls.

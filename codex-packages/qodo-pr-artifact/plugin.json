@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "qodo-pr-artifact",
-  "version": "2.5.1",
+  "version": "2.5.2",
   "description": "Preview and share a commit-specific GitHub review with behavior changes and visual evidence.",
   "author": {
     "name": "Qodo",
