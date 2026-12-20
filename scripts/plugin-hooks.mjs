@@ -57,7 +57,9 @@ function hookCommand(value, hook, script, antigravity) {
   }
   const reason = `The ${value.displayName} hook could not run (its script or Python 3.9+ is missing, or it failed). Stop and tell the user.`;
   const deny = `printf '%s\\n' ${shellQuote(denyOutput(antigravity, reason))}`;
-  return `${env}; if [ -f ${script} ]; then for p in python3 python py; do if ${PYTHON_OK}; then ${run} || ${deny}; exit 0; fi; done; fi; ${deny}`;
+  // Hold the script's output: text printed before a failure plus the deny would be invalid JSON, which hosts ignore.
+  const guarded = `if out=$(${run}); then [ -z "$out" ] || printf '%s\\n' "$out"; else ${deny}; fi; exit 0`;
+  return `${env}; if [ -f ${script} ]; then for p in python3 python py; do if ${PYTHON_OK}; then ${guarded}; fi; done; fi; ${deny}`;
 }
 
 export function pluginHooksFile(value, root) {

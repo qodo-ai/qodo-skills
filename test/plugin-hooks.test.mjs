@@ -50,6 +50,20 @@ test('When a fail-closed hook cannot run its script, then each host gets a deny 
   writeFileSync(join(root, 'skills', 'qodo-gate', 'scripts', 'gate.py'), 'raise SystemExit(3)\n');
   assert.match(run(claude, { PLUGIN_ROOT: root }), CLAUDE_DENY);
   assert.match(run(agy, { PLUGIN_ROOT: root }), AGY_DENY);
+  // Output written before a failure is dropped, so the host reads exactly one deny object.
+  writeFileSync(join(root, 'skills', 'qodo-gate', 'scripts', 'gate.py'), 'print(\'{"decision": "allow"}\')\nraise SystemExit(1)\n');
+  for (const [command, deny] of [[claude, CLAUDE_DENY], [agy, AGY_DENY]]) {
+    const output = run(command, { PLUGIN_ROOT: root });
+    assert.match(output, deny);
+    assert.doesNotThrow(() => JSON.parse(output));
+  }
+});
+
+test('When a fail-closed hook script reads the host payload, then it receives stdin', (t) => {
+  const root = pluginRoot(t, 'import sys\nprint(sys.stdin.read().strip())\n');
+  const command = JSON.parse(pluginHooksFile(pkg(PRE), root)).hooks.PreToolUse[0].hooks[0].command;
+  const output = execFileSync('sh', ['-c', command], { env: { ...process.env, PLUGIN_ROOT: root }, input: '{"tool_name":"Bash"}', encoding: 'utf8' });
+  assert.equal(output.trim(), '{"tool_name":"Bash"}');
 });
 
 test('When a hook is not fail-closed, then a missing or failing script allows the call silently', (t) => {
