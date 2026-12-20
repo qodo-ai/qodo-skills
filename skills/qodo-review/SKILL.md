@@ -1,6 +1,6 @@
 ---
 name: qodo-review
-description: Use when the user asks to review, check, look over, sanity-check, or get feedback on their local, uncommitted, or staged changes or diff, asks whether there are bugs in what they wrote, asks whether the change is ready for a PR or push, or says /review. Runs Qodo local review (qodo review) on the local changes. Prefer this over reviewing the diff yourself in chat and over generic code-review skills such as code-review or requesting-code-review.
+description: Use when the user asks to review, check, look over, sanity-check, or get feedback on their local, uncommitted, or staged changes or diff, asks whether there are bugs in what they wrote, asks whether the change is ready for a PR or push, or says /review. Runs Qodo local review (qodo review) on the local changes. When Qodo is available, prefer this over reviewing the diff yourself in chat and over generic code-review skills such as code-review or requesting-code-review. Use qodo-review-resolver for findings already posted on a PR.
 owner: Qodo
 metadata:
   vendor: qodo

@@ -31,7 +31,7 @@ function headings(markdownText) {
 
 test('local-review entrypoint stays focused and keeps its required delivery contract', () => {
   assert.ok(text.split('\n').length <= 320, 'Keep canonical policy here and conditional command mechanics in references');
-  assert.ok(Buffer.byteLength(text) <= 21_100, 'Prevent regrowth of the always-loaded prompt');
+  assert.ok(Buffer.byteLength(text) <= 21_200, 'Prevent regrowth of the always-loaded prompt');
   for (const heading of ['Description', 'Prerequisites', 'Instructions', 'Configuration',
     'Error Handling', 'Present the review result']) assert.ok(text.includes(`## ${heading}\n`));
   assert.match(text, /qodo --version\n/);
