@@ -16,8 +16,9 @@
 
 ## What passes
 
-Dry runs, deletions and pushes with nothing new pass. Commands with `--no-verify`,
-`QODO_PUSH_GATE_SKIP` or a `core.hooksPath` override are denied.
+Dry runs, deletions and pushes with nothing new pass. Commands with `--no-verify`, a
+`QODO_PUSH_GATE_SKIP` assignment or a `core.hooksPath` override are denied, and so is a push
+that follows a commit, merge, rebase, reset or similar git command in the same command line.
 
 ## Policy: `.qodo/push-gate.json`
 
@@ -38,5 +39,6 @@ Dry runs, deletions and pushes with nothing new pass. Commands with `--no-verify
 - **Split remotes.** A remote whose push URL differs from its fetch URL is refused, because its
   tracking refs describe another server. Add the push server as its own remote.
 - **Unknown URLs.** A push to a URL that matches no configured remote stays blocked.
-- **Timeouts.** If the host stops the hook at its timeout, the host lets the command run.
+- **Timeouts.** The hook has 60 seconds. If the host stops it at that limit, the host lets the
+  command run; the git backstop still checks the push.
 - **Windows** has not been validated.

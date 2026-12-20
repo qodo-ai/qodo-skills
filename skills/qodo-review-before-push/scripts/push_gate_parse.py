@@ -13,6 +13,16 @@ from push_gate_core import GateError, default_remote, git, remote_name_for, reso
 
 GIT_GLOBAL_OPTS_WITH_ARG = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env"}
 SHELL_WRAPPERS = {"sh", "bash", "zsh", "dash", "ksh"}
+WRAPPER_OPTS_WITH_ARG = {
+    "sudo": {"-u", "--user", "-g", "--group", "-h", "--host", "-p", "--prompt", "-C", "--close-from",
+             "-D", "--chdir", "-r", "--role", "-t", "--type", "-T", "--command-timeout", "-U", "--other-user"},
+    "env": {"-u", "--unset", "-C", "--chdir", "-S", "--split-string"},
+}
+# Git commands that can create or move commits and refs before a push in the same command line.
+REF_CHANGING = {"commit", "merge", "rebase", "cherry-pick", "revert", "am", "reset", "pull", "tag",
+                "update-ref", "checkout", "switch", "stash", "notes", "replace", "filter-branch"}
+SKIP_SET = re.compile(r"\bQODO_PUSH_GATE_SKIP\s*=|\bexport\s+QODO_PUSH_GATE_SKIP\b")
+CONFIG_READS = {"--get", "--get-all", "--get-regexp", "--list", "-l", "--show-origin", "get", "list"}
 
 
 def _env_assignments(tokens: List[str]) -> List[str]:
@@ -28,9 +38,10 @@ def _strip_env(tokens: List[str]) -> List[str]:
     while i < len(tokens) and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", tokens[i]):
         i += 1
     while i < len(tokens) and tokens[i] in ("env", "command", "exec", "nohup", "time", "sudo"):
+        takes_arg = WRAPPER_OPTS_WITH_ARG.get(tokens[i], set())
         i += 1
         while i < len(tokens) and (tokens[i].startswith("-") or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", tokens[i])):
-            i += 1
+            i += 2 if tokens[i] in takes_arg else 1
     return tokens[i:]
 
 
@@ -64,6 +75,7 @@ def find_pushes(command: str, cwd: str, depth: int = 0) -> List[Dict[str, Any]]:
             segments.append([])  # operator or redirection: start a new segment
         else:
             segments[-1].append(tok)
+    seen: List[str] = []  # git subcommands that run before the next push in this command line
     for raw_tokens in segments:
         raw_tokens = [t for t in raw_tokens if t not in ("{", "}")]
         tokens = _strip_env(raw_tokens)
@@ -78,7 +90,9 @@ def find_pushes(command: str, cwd: str, depth: int = 0) -> List[Dict[str, Any]]:
         if exe in SHELL_WRAPPERS and depth < 3:
             for j, tok in enumerate(tokens[1:], start=1):
                 if tok.startswith("-") and "c" in tok[1:] and j + 1 < len(tokens):
-                    pushes.extend(find_pushes(tokens[j + 1], current, depth + 1))
+                    for inner in find_pushes(tokens[j + 1], current, depth + 1):
+                        inner["prior"] = seen + inner.get("prior", [])
+                        pushes.append(inner)
                     break
             continue
         if exe not in ("git", "git.exe"):
@@ -98,7 +112,9 @@ def find_pushes(command: str, cwd: str, depth: int = 0) -> List[Dict[str, Any]]:
                 i += 1
         if i < len(tokens) and tokens[i] == "push":
             pushes.append({"cwd": run_dir, "args": tokens[i + 1:], "env": env_names,
-                           "git_opts": tokens[1:i], "command": command})
+                           "git_opts": tokens[1:i], "command": command, "prior": list(seen)})
+        elif i < len(tokens):
+            seen.append(tokens[i])
     return pushes
 
 
@@ -118,11 +134,39 @@ PUSH_OPTS_WITH_ARG = {"-o", "--push-option", "--repo", "--receive-pack", "--exec
 def bypass_attempt(push: Dict[str, Any]) -> Optional[str]:
     if "--no-verify" in push.get("args", []):
         return "`--no-verify` skips the git pre-push gate"
-    if "QODO_PUSH_GATE_SKIP" in push.get("env", []) or "QODO_PUSH_GATE_SKIP" in push.get("command", ""):
+    if "QODO_PUSH_GATE_SKIP" in push.get("env", []) or SKIP_SET.search(push.get("command", "")):
         return "QODO_PUSH_GATE_SKIP is reserved for a human skipping the gate"
     if any("hookspath" in o.lower() for o in push.get("git_opts", [])):
         return "overriding core.hooksPath disables the git pre-push gate"
+    changed = sorted(set(push.get("prior", [])) & REF_CHANGING)
+    if changed:
+        return (f"`git {changed[0]}` runs before the push in the same command, so the gate cannot check what "
+                "it creates. Run it as a separate command, then review and push")
     return None
+
+
+def changes_config_key(command: str, key: str) -> bool:
+    """True if any git config call in the command line could set or unset `key`."""
+    try:
+        lexer = shlex.shlex(command.replace("\n", " ; "), posix=True, punctuation_chars=True)
+        lexer.whitespace_split = True
+        tokens = list(lexer)
+    except ValueError:
+        return key.lower() in command.lower()
+    segments: List[List[str]] = [[]]
+    for tok in tokens:
+        if tok and set(tok) <= set(";&|()<>"):
+            segments.append([])
+        else:
+            segments[-1].append(tok)
+    for segment in segments:
+        if any(key.lower() in tok.lower() for tok in segment):
+            if not any(tok in CONFIG_READS for tok in segment):
+                return True
+            for tok in segment:  # a shell wrapper hides its own segments
+                if " " in tok and changes_config_key(tok, key):
+                    return True
+    return False
 
 
 def expand_pattern(root: str, pattern: str) -> List[str]:

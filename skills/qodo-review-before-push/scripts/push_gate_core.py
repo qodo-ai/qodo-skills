@@ -250,6 +250,8 @@ def unwrap_result(data: Any) -> Any:
         except ValueError:
             raise GateError("MCP result artifact has an unparseable output field")
         status = inner.get("status") if isinstance(inner, dict) else None
+        if status is None and state == "completed":
+            status = "completed"  # the runtime may omit the inner status; the envelope says it completed
         if status != "completed" or state not in (None, "completed"):
             raise GateError(f"MCP review did not complete (terminal_state={state}, status={status})")
         data = inner.get("result")

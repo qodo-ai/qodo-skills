@@ -150,7 +150,7 @@
           "args": [
             "--hook"
           ],
-          "timeout": 30,
+          "timeout": 60,
           "failClosed": true,
           "antigravity": {
             "matcher": "run_command"

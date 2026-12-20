@@ -95,6 +95,9 @@ class Record(unittest.TestCase):
         self.assertNotEqual(self.r.record(failed).returncode, 0)
         no_status = {"agent_id": "a2a:pre-pr-review", "output": json.dumps({"result": self.r.result()})}
         self.assertIn("did not complete", self.r.record(no_status).stderr)
+        # The runtime may omit the inner status; the envelope's terminal_state then says it completed.
+        completed_envelope = dict(no_status, terminal_state="completed")
+        self.assertEqual(self.r.record(completed_envelope).returncode, 0)
 
     def test_record_accepts_single_mcp_result_page(self):
         envelope = json.dumps({"agent_id": "a2a:pre-pr-review", "terminal_state": "completed",
@@ -229,6 +232,9 @@ class PluginEntry(unittest.TestCase):
                 out = self.r.run(["--hook"], stdin=claude_payload(cmd, self.r.work)).stdout
                 self.assertIn("only the user", json.loads(out)["hookSpecificOutput"]["permissionDecisionReason"])
         self.assertEqual(self.r.run(["--hook"], stdin=claude_payload("git config --get qodo.reviewBeforePush", self.r.work)).stdout, "")
+        sneaky = "git config qodo.reviewBeforePush false; git config --get qodo.reviewBeforePush; git push"
+        out = self.r.run(["--hook"], stdin=claude_payload(sneaky, self.r.work)).stdout
+        self.assertIn("only the user", json.loads(out)["hookSpecificOutput"]["permissionDecisionReason"])
 
 
 if __name__ == "__main__":

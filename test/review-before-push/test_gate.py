@@ -22,6 +22,8 @@ class PushDetection(unittest.TestCase):
         "if git push; then echo ok; fi": True,
         "while true; do git push && break; done": True,
         "git --git-dir=/x/.git push": True,
+        "sudo -u alice git push": True,
+        "env -u FOO git push": True,
     }
 
     def test_detection(self):
@@ -144,6 +146,20 @@ class GateBehaviour(unittest.TestCase):
             with self.subTest(cmd=cmd):
                 out = json.loads(self.hook("claude", claude_payload(cmd, self.r.work)).stdout)
                 self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "deny")
+
+    def test_commit_then_push_in_one_command_denied(self):
+        self.r.record(self.r.result())
+        for cmd in ("git commit --allow-empty -m x && git push", "git add -A; git commit -m y; git push origin feature",
+                    "bash -c 'git commit --allow-empty -m z && git push'"):
+            with self.subTest(cmd=cmd):
+                self.assertIn("separate command", self.deny(cmd))
+        self.assertIsNone(self.deny("git status && git fetch -q && git push origin feature"))
+
+    def test_skip_name_inside_a_branch_name_is_not_a_bypass(self):
+        sh(["git", "branch", "feature-QODO_PUSH_GATE_SKIP"], self.r.work)
+        self.r.record(self.r.result())
+        self.assertIsNone(self.deny("git push origin feature-QODO_PUSH_GATE_SKIP"))
+        self.assertIn("reserved", self.deny("export QODO_PUSH_GATE_SKIP; git push"))
 
     def test_export_skip_anywhere_denied(self):
         self.r.record(self.r.result())

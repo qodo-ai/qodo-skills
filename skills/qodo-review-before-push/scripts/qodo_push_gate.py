@@ -20,7 +20,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import shlex
 import shutil
 import sys
@@ -31,10 +30,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from push_gate_core import (  # noqa: E402
     GATE_NAME, VERSION, GateError, cmd_record, cmd_status, evaluate, git, is_zero, receipts_dir,
     remote_name_for, repo_root, require_same_push_and_fetch_url, resolve)
-from push_gate_parse import bypass_attempt, find_pushes, push_needs_gate, push_targets  # noqa: E402
+from push_gate_parse import bypass_attempt, changes_config_key, find_pushes, push_needs_gate, push_targets  # noqa: E402
 
 OPT_OUT_KEY = "qodo.reviewBeforePush"
-SETS_OPT_OUT = re.compile(r"\breviewbeforepush\b", re.IGNORECASE)
 
 
 def opted_out(root: str) -> bool:
@@ -44,7 +42,7 @@ def opted_out(root: str) -> bool:
 
 
 def changes_opt_out(command: str) -> bool:
-    return bool(SETS_OPT_OUT.search(command)) and not re.search(r"--get\b|--list\b|\s-l\b", command)
+    return changes_config_key(command, OPT_OUT_KEY)
 
 
 def read_payload() -> Dict[str, Any]:

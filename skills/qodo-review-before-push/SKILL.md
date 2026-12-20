@@ -55,7 +55,7 @@ exact path to use.
      is the review JSON, a single-chunk `get-managed-agent-result` page saved as returned,
      or the `chunk` values of a multi-chunk result joined in order (check the `sha256`).
 4. Retry the push in a separate command. The hook checks a command before any part of it
-   runs, so `record ... && git push` is always blocked.
+   runs, so `record ... && git push` and `git commit ... && git push` are always blocked.
 
 Never bypass the gate: no `--no-verify`, `QODO_PUSH_GATE_SKIP`, `core.hooksPath` override,
 receipt edits or changes to `qodo.reviewBeforePush`. If the review cannot run, stop and tell
@@ -81,7 +81,9 @@ After installing, start Codex, choose **Review hooks** at **Hooks need review** 
 `/hooks`), select the Qodo Review Before Push hook and trust it. Until then only the git
 backstop applies.
 
-What counts as covered, the policy file and known limits are in
+A push is covered when a recorded, completed review saw the exact code of every commit it sends
+that the destination remote lacks: the reviewed tree matches the pushed commit and the review
+base is already on that remote. Details, the policy file and known limits are in
 [coverage.md](references/coverage.md).
 
 ## Report the result
