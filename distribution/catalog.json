@@ -125,6 +125,39 @@
         "qodo-pr-artifact"
       ],
       "compatibilityAliases": {}
+    },
+    {
+      "name": "qodo-review-before-push",
+      "displayName": "Qodo Review Before Push",
+      "description": "Block a coding agent's git push until a completed Qodo local review covers the commits being pushed.",
+      "managed": false,
+      "providerListed": false,
+      "antigravity": {
+        "description": "Require a completed Qodo local review before the agent pushes. Installing the plugin turns the gate on. Install only when requested.",
+        "suggestedPrompts": [
+          "Why was my push blocked, and what do I need to do before pushing?"
+        ]
+      },
+      "default": false,
+      "skills": [
+        "qodo-review-before-push"
+      ],
+      "hooks": [
+        {
+          "event": "PreToolUse",
+          "matcher": "Bash",
+          "script": "scripts/qodo_push_gate.py",
+          "args": [
+            "--hook"
+          ],
+          "timeout": 30,
+          "failClosed": true,
+          "antigravity": {
+            "matcher": "run_command"
+          }
+        }
+      ],
+      "compatibilityAliases": {}
     }
   ],
   "skills": [
@@ -207,6 +240,14 @@
       "displayName": "Qodo PR Artifact",
       "shortDescription": "Preview and share a GitHub review with change-specific evidence.",
       "defaultPrompt": "Use $qodo-pr-artifact to preview a GitHub review artifact for this PR."
+    },
+    {
+      "name": "qodo-review-before-push",
+      "version": "1.0.0",
+      "recommended": false,
+      "displayName": "Qodo Review Before Push",
+      "shortDescription": "Require a completed Qodo review before the agent pushes.",
+      "defaultPrompt": "Use $qodo-review-before-push to check whether this branch can be pushed."
     }
   ]
 }
