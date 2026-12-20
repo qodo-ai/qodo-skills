@@ -1,0 +1,16 @@
+{
+  "version": "2.5.2",
+  "summary": "Update Qodo skills and marketplace packages.\n- Merge pull request #228 from qodo-ai/automation/skills-release\n- Improve qodo-review skill description for local review triggering (#231)",
+  "package": {
+    "change": "patch"
+  },
+  "runtimeProtocolVersion": 2,
+  "minimumCliVersion": "2.0.0",
+  "skills": [
+    {
+      "name": "qodo-review",
+      "version": "1.10.21",
+      "change": "patch"
+    }
+  ]
+}
