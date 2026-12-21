@@ -41,7 +41,8 @@
         "qodo-codebase-wisdom",
         "qodo-review",
         "qodo-review-notes",
-        "qodo-review-resolver"
+        "qodo-review-resolver",
+        "qodo-feature-request"
       ],
       "compatibilityAliases": {
         "codebase-wisdom": "qodo-codebase-wisdom",
@@ -207,6 +208,14 @@
       "displayName": "Qodo PR Artifact",
       "shortDescription": "Preview and share a GitHub review with change-specific evidence.",
       "defaultPrompt": "Use $qodo-pr-artifact to preview a GitHub review artifact for this PR."
+    },
+    {
+      "name": "qodo-feature-request",
+      "version": "1.0.0",
+      "recommended": true,
+      "displayName": "Qodo Feature Request",
+      "shortDescription": "Draft a feature request and send it only if the person accepts.",
+      "defaultPrompt": "Use $qodo-feature-request to draft a feature request I can choose to send."
     }
   ]
 }

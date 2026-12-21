@@ -24,6 +24,7 @@ const deliverySections = new Map([
   ['qodo-agent-session-review', 'Present the review result'],
   ['qodo-plan-review', 'Report the result'],
   ['qodo-pr-artifact', 'Report the result'],
+  ['qodo-feature-request', 'Report the result'],
 ]);
 const forbiddenRuntimeBypass = new RegExp([
   ['QODO', '_', 'API', '_KEY'].join(''), '|',
