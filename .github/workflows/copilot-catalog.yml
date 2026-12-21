@@ -1,0 +1,77 @@
+name: 'Marketplaces: Submit Awesome Copilot update'
+run-name: Awesome Copilot ${{ inputs.release_tag }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Current production-compatible Skills release (for example v2.4.9)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  preflight:
+    if: github.repository == 'qodo-ai/qodo-skills' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the requested tag before waiting for approval
+        env:
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          public_tag=$(curl -fsS --max-time 30 https://get.qodo.ai/version.json | jq -er '.skills.releaseTag')
+          if [[ "$TAG" != "$public_tag" ]]; then
+            echo "Requested $TAG; production advertises $public_tag." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+      - name: Require release-owner approval for external catalog PRs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/environments/marketplace-copilot" \
+            --jq '.can_admins_bypass == false and any(.protection_rules[]?; .type == "required_reviewers" and (.reviewers | length) > 0)' | grep -qx true
+
+  submit:
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: qodo-awesome-copilot-catalog
+      cancel-in-progress: false
+      queue: max
+    environment: marketplace-copilot
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - name: Verify the released plugin against the production pointer after approval
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/environments/marketplace-copilot" \
+            --jq '.can_admins_bypass == false and any(.protection_rules[]?; .type == "required_reviewers" and (.reviewers | length) > 0)' | grep -qx true
+          plan=$(node scripts/plan-marketplace-auto-start.mjs --tag "$TAG")
+          sha=$(jq -er '.sourceCommit' <<<"$plan")
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/copilot-plugins/qodo/plugin.json?ref=$sha" |
+            jq -e --arg version "${TAG#v}" '.name == "qodo" and .version == $version' >/dev/null
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - name: Replace superseded catalog PRs and submit the released pin
+        env:
+          GH_TOKEN: ${{ secrets.COPILOT_CATALOG_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_SHA: ${{ steps.release.outputs.sha }}
+          CATALOG_FORK: ${{ vars.COPILOT_CATALOG_FORK }}
+        run: node scripts/submit-copilot-catalog.mjs >> "$GITHUB_STEP_SUMMARY"
