@@ -1,7 +1,7 @@
 {
   "name": "qodo-pr-artifact",
   "displayName": "Qodo PR Artifact",
-  "version": "2.5.2",
+  "version": "2.5.3",
   "description": "Prepare a GitHub review artifact with change-specific visual evidence, verification gaps and independent Qodo findings. Install only when requested.",
   "logo": "assets/qodo.png",
   "suggestedPrompts": [
