@@ -12,6 +12,7 @@ import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { kiroRoot, providerPackages } from './package-projections.mjs';
 import { stampSkillProvenance } from './skill-provenance.mjs';
+import { antigravityHooksFile, pluginHooksFile } from './plugin-hooks.mjs';
 import { codexListingInterface, validateCodexPortalManifest } from './codex-portal-contract.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -159,6 +160,7 @@ function codexManifest(value) {
       composerIcon: './assets/qodo.png',
       logo: './assets/qodo.png',
     },
+    ...(value.hooks ? { hooks: ['./hooks/hooks.json'] } : {}),
   };
 }
 
@@ -198,6 +200,7 @@ function generatedPackageFiles(value, adapterSet = 'claude') {
     files.set('assets/qodo.png', readFileSync(join(root, 'distribution', 'assets', 'codex', 'qodo.png')));
     validateCodexPortalManifest(manifest, (path) => files.get(path));
     files.set('.codex-plugin/plugin.json', `${JSON.stringify(manifest, null, 2)}\n`);
+    if (value.hooks) files.set('hooks/hooks.json', pluginHooksFile(value, root));
   } else if (adapterSet === 'claude') {
     files.set('.claude-plugin/plugin.json', `${JSON.stringify({
       name: (provider('claude').listings.find((entry) => entry.package === value.name)?.id ?? value.name),
@@ -209,7 +212,10 @@ function generatedPackageFiles(value, adapterSet = 'claude') {
       license: value.license ?? pkg.license,
       keywords,
     }, null, 2)}\n`);
+    if (value.hooks) files.set('hooks/hooks.json', pluginHooksFile(value, root));
   } else if (adapterSet === 'antigravity') {
+    const hooks = value.hooks ? antigravityHooksFile(value, root) : undefined;
+    if (hooks) files.set('hooks.json', hooks);
     files.set(
       'assets/qodo.png',
       readFileSync(join(root, 'distribution', 'assets', 'antigravity', 'qodo.png')),
@@ -223,7 +229,9 @@ function generatedPackageFiles(value, adapterSet = 'claude') {
       'This plugin contains the complete canonical workflows and their supporting references.',
       'Qodo Standards is a separate, optional plugin; installing core never installs Standards.',
       'The Qodo CLI owns authentication and tool execution and must be installed separately.',
-      'This plugin adds no MCP server, hooks, rules, or permission grants.',
+      hooks
+        ? 'This plugin adds lifecycle hooks (hooks.json) but no MCP server, rules, or permission grants.'
+        : 'This plugin adds no MCP server, hooks, rules, or permission grants.',
       '',
       `Install and update: ${pkg.repository}/blob/v${pkg.version}/docs/antigravity.md`,
       `Source release: ${pkg.repository}/releases/tag/v${pkg.version}`,

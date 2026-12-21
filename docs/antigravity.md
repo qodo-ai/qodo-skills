@@ -9,7 +9,8 @@ Qodo generates native Antigravity plugins from the same canonical skills as its 
 
 Each root has a Marketplace-ready `plugin.json`, a square transparent logo under `assets/`, a
 release-identifying README, and complete skill directories with supporting references. The plugin
-does not bundle the Qodo CLI, MCP servers, hooks, rules, or permission grants. The CLI continues to
+does not bundle the Qodo CLI, MCP servers, rules, or permission grants, and has no hooks unless its
+catalog entry declares Antigravity hooks (generated into a root `hooks.json`). The CLI continues to
 own login, credentials, tool discovery, and execution.
 
 ## Availability and validation status
