@@ -43,7 +43,7 @@ def check(schema: dict) -> None:
         assert f.get('required', True) in (True, 'if_sources_have_it'), f'{fid}: bad required'
         for ref in [f.get('fallback')] + list(f.get('needs') or []):
             assert ref is None or ref in fields, f'{fid}: unknown field {ref}'
-        assert set(f.get('none_when') or {}) <= {'written_empty', 'status', 'complete_empty', 'pr_kind'}, f'{fid}: unknown none_when'
+        assert set(f.get('none_when') or {}) <= {'written_empty', 'status', 'complete_empty', 'pr_kind', 'until_set'}, f'{fid}: unknown none_when'
         assert set((f.get('none_when') or {}).get('status', ())) <= {'not_applicable'}, f'{fid}: only a read that does not apply is none, never a failed one'
         for key in ('description', 'purpose', 'label', 'file'):
             assert isinstance(f.get(key), str) and f[key], f'{fid}: {key} missing'
@@ -157,6 +157,8 @@ def _agent(field: dict, data: dict, pr: dict | None, sdir: Path | None, builder:
 def _none(field: dict, data: dict, pr: dict | None, builder: dict) -> str | None:
     """Why nothing exists to collect for this field, by its declared `none_when`; None when that isn't so."""
     rule = field.get('none_when') or {}
+    if rule.get('until_set') and not _filled(resolve(data, rule['until_set'])):   # a question the package hasn't taken up (an older package)
+        return "Not asked of this package: it answers none of these questions"
     if (pr or {}).get('kind') in rule.get('pr_kind', ()):
         return 'Not a PR yet, so there is nothing of this kind to read'
     if field['source'] == 'qodo' and field['rule'].get('section') and (rule.get('status') or rule.get('complete_empty')):

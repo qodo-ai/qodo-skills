@@ -312,28 +312,11 @@ def _normalize(raw, data: dict, fetch: bool = True) -> tuple[dict | None, list[s
         if bad:
             warn.append(f"system.{c['id']}.depends: unknown contracts {', '.join(bad)}")
         c["depends"] = [d for d in c["depends"] if d in known]
-    flows = []
-    for i, f in enumerate(raw.get("flows") or [], 1):
-        if not isinstance(f, dict) or not f.get("steps"):
-            continue
-        steps = []
-        for s in f["steps"]:
-            if not isinstance(s, dict) or not s.get("text"):
-                continue
-            st = {"text": _s(s["text"], 500)}
-            sc = re.sub(r"\s+", "-", str(s.get("contract") or ""))
-            if sc in known:
-                st["contract"] = sc
-            elif s.get("contract"):
-                warn.append(f"system.flows {i}: step names unknown contract {s['contract']}")
-            if s.get("component") in ids:
-                st["component"] = s["component"]
-            steps.append(st)
-        if not steps:
-            warn.append(f"system.flows {i}: no valid steps; left out"); continue
-        flows.append({"id": _s(f.get("id") or f"f{i}", 40), "title": _s(f.get("title"), 120), **({"question": _s(f["question"], 200)} if f.get("question") else {}), "steps": steps})
+    from .system_detail import normalize as normalize_detail, normalize_flows   # fields, queries, cache, costs, boundaries, unknowns; flows
+    extra = normalize_detail(raw, prs, _ref, budget, comps, cons, raw.get("contracts") or [], warn)
+    flows = normalize_flows(raw.get("flows"), prs, _ref, budget, known, ids, {c["id"] for c in extra.get("costs") or []}, warn, extra)
     return {"summary": _s(raw.get("summary"), 1500), "components": comps, "contracts": cons, "flows": flows,
-            "superseded": [str(k) for k in raw.get("superseded") or []][:20]}, warn
+            "superseded": [str(k) for k in raw.get("superseded") or []][:20], **extra}, warn
 
 
 def _changed_lines(f: dict, side: str) -> set[int]:
@@ -492,8 +475,11 @@ def resolve(data: dict) -> dict | None:
     for c in cons:
         if c["unproven"]:
             warn.append(f"system.{c['id']}: claims a change but cites no changed line")
-    return {"summary": sysd.get("summary", ""), "components": comps, "contracts": cons, "flows": sysd.get("flows", []),
+    y = {"summary": sysd.get("summary", ""), "components": comps, "contracts": cons, "flows": sysd.get("flows", []),
             "order": [c["id"] for c in order], "headline": f"Review {n} contract{'s' if n != 1 else ''}" + (f", not {total:,} changed lines" if total >= 400 else "")
             + (f" ({len(cons) - n} more unchanged, for context)" if len(cons) > n else ""),
             "by_pr": by_pr, "rest": rest[:400], "merge": merge, "coverage": {"changed_lines": total, "cited": ncited, "files_off_contract": len(rest)},
             "counts": counts, "warnings": warn}
+    from .system_detail import resolve as resolve_detail
+    resolve_detail(y, sysd, data, res)
+    return y
