@@ -1,10 +1,10 @@
 ---
 name: qodo-plan-review
-description: Review a plan before implementation with Qodo Plan Review, act on each concern and record a verdict on it. Use when a coding task has a plan worth challenging (a PRD, spec, ticket, design doc, in-repo plan file, or the plan you just wrote), again when that plan changes, and before opening the pull request for a reviewed plan. Send the developer's own request, when they gave one, and the session's decisions and notes with the plan, since the reviewer cannot see the conversation. Not for a tiny fix with no plan, and not on every turn. Use qodo-review for a local diff and qodo-review-notes to keep reviewer context.
+description: Use when the user asks to review, check, critique, or get feedback on a plan, spec, design doc, PRD, RFC, or ticket, asks whether a plan is ready to build, or asks to plan, design, or spec a change with decisions costly to undo (a schema, an API, a rollout, several components); also when you have such a plan and are about to implement it, for example when you leave plan mode, again when the plan changes, and before the pull request for a reviewed plan. Runs Qodo Plan Review (qodo plan-review) instead of reviewing the plan yourself or with generic plan-critique skills, after any planning skill writes the plan; skip it when Qodo reported that Plan Review is not enabled for the workspace, for a tiny fix with no plan, or on every turn, and use qodo-review for a local diff and qodo-review-notes to keep reviewer context.
 owner: Qodo
 metadata:
   vendor: qodo
-  version: "1.0.3"
+  version: "1.0.4"
   recommended: "false"
   package: "qodo-plan-review"
   distribution: "marketplace"
@@ -69,7 +69,7 @@ Before any other Qodo command, run `qodo --version` exactly as shown, with no pr
 
 ```sh
 qodo --version
-qodo read whoami --json --skill qodo-plan-review --skill-version 1.0.3 --distribution marketplace --host antigravity
+qodo read whoami --json --skill qodo-plan-review --skill-version 1.0.4 --distribution marketplace --host antigravity
 qodo plan-review --help
 qodo tools help plan-review-tools --json
 ```

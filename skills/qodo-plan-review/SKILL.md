@@ -4,7 +4,7 @@ description: Use when the user asks to review, check, critique, or get feedback 
 owner: Qodo
 metadata:
   vendor: qodo
-  version: "1.0.3"
+  version: "1.0.4"
   recommended: "false"
   package: "qodo-plan-review"
   distribution: "skills-sh"
@@ -68,7 +68,7 @@ Before any other Qodo command, run `qodo --version` exactly as shown, with no pr
 
 ```sh
 qodo --version
-qodo read whoami --json --skill qodo-plan-review --skill-version 1.0.3 --distribution skills-sh
+qodo read whoami --json --skill qodo-plan-review --skill-version 1.0.4 --distribution skills-sh
 qodo plan-review --help
 qodo tools help plan-review-tools --json
 ```
