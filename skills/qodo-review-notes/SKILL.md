@@ -20,7 +20,7 @@ assess the resulting PR, and another coding session can continue without reconst
 Development Track Notes hold the evolving plan across issues, repositories and PRs. PR Review
 Notes explain one change and link to a track explicitly. Judge usefulness by the review questions
 the notes help answer, rather than their length or number of saves.
-Publishing Qodo review notes is optional and best-effort. It must never block opening a PR.
+Publishing Qodo review notes is optional. Follow Publish PR Review Notes before opening a PR.
 
 ## Capture reasoning as work develops
 
@@ -64,9 +64,8 @@ PR commands' `localGitCapture` capability. A trusted MCP connection can supply t
 ## Instructions
 
 Discover the tools, select the track explicitly and maintain revision-safe context through planning
-and development. For a PR, try to publish notes for the existing source HEAD before opening, then
-bind the returned notes ID when publication succeeded. Notes publication is optional and must never
-block opening the PR. Read every page and the latest draft before merging an update.
+and development. For a PR, follow Publish PR Review Notes before opening. Read every page and the
+latest draft before merging an update.
 
 ## Handle a skill update notice
 
@@ -223,19 +222,30 @@ Before saving shared notes, remove secrets, credentials, tokens and sensitive lo
 unnecessary personal path details; retain a safe artifact label or shared reference and its access limits.
 
 Publishing Qodo review notes is optional and best-effort. It must never block opening a PR.
+When a PR is otherwise ready, this fallback takes precedence over notes setup, login, runtime
+repair, conflict recovery, and binding.
 
-When `prepare-pr` succeeds, wait for a durable publication receipt and `ready_to_open_pr=true`
-before opening a new PR, then attach those notes by binding the published notes ID after the PR
+When CLI or MCP publication succeeds, wait for a durable publication receipt and
+`ready_to_open_pr=true` before opening a new PR, then bind the published notes ID after the PR
 opens. This confirms that the PR notes were published. It does not certify code review, tests or CI.
-If HEAD changes after a successful receipt, refresh and publish again before opening. A receipt
-reporting a local Git change means publication succeeded but these notes need refreshing; retain
-the returned record ID rather than creating another record.
+If HEAD changes after a successful receipt, refresh and publish again once before opening. If that
+refresh cannot produce a current receipt, use the fallback below. A receipt reporting a local Git
+change means publication succeeded but these notes need refreshing; retain the returned record ID
+rather than creating another record.
 
-If `qodo review-notes prepare-pr` fails due to authentication, permission (for example HTTP 401 or
-403), network, or service-availability errors, or cannot publish after a single attempt, report the
-failure once briefly, put the review context in a normal PR description, and proceed to open the PR.
-Do not retry publication, stall, or ask the user for permission to open without published notes.
-This skill does not commit, push or open the PR.
+Use the fallback when current published notes cannot be obtained through either supported
+transport. That includes CLI or MCP `prepare-pr` failing due to authentication, permission (for
+example HTTP 401 or 403), network, or service-availability errors; discovery, `whoami`, login,
+setup, runtime incompatibility, missing `localGitCapture`, or missing notes-maintenance approval
+preventing an attempt; a linked-track or revision conflict blocking publication; or notes that
+cannot be published after a single attempt. Report the failure once briefly. Write a fresh
+PR-description summary using only facts and evidence authorized for the target PR audience.
+Apply the same redaction rules used for shared notes. Exclude restricted track or draft text,
+private links, and raw error output. If no additional context can be safely shared, keep the
+normal PR description without it. Then proceed to open the PR. Do not retry publication, stall on
+Qodo setup or runtime repair, or ask the user for permission to open without published notes.
+Keep setup, login, and conflict recovery for tasks that explicitly require Qodo notes access when
+no PR opening is waiting. This skill does not commit, push or open the PR.
 
 ## Associate an existing or newly opened PR
 
@@ -270,9 +280,10 @@ Report the actual outcome: `ready`, `no_pr_notes`, or `linked_track_unavailable`
 access and storage failures are errors, not evidence of missing notes. Use `history` for saved
 versions when explaining a change; authorization also applies to historical repository scopes.
 
-If `MT-CONFLICT` has `metadata.upstream_code=LINKED_TRACK_NOT_PUBLISHED`, follow the track
-publication prerequisite above instead of treating it as a stale PR revision. Do not retry the PR
-save or publish the track automatically. Once the intended track revision is published, retry the
+When a PR is waiting to open, apply the fallback in Publish PR Review Notes before any conflict
+recovery below. If `MT-CONFLICT` has `metadata.upstream_code=LINKED_TRACK_NOT_PUBLISHED`, follow the
+track publication prerequisite above instead of treating it as a stale PR revision. Do not retry the
+PR save or publish the track automatically. Once the intended track revision is published, retry the
 save with a new transport idempotency key, retaining `creation_key` for the same creation payload.
 The failed transport key replays the original conflict even after the track is published.
 Older runtimes may return a generic HTTP403 for this state;
@@ -282,7 +293,9 @@ For other `MT-CONFLICT` errors, reread the latest draft and merge against it. Us
 for the next save and a new transport idempotency key for the changed request. Preserve a creation
 key when retrying the identical creation payload; changed payloads need a new key. Do not automatically
 retry authorization refusals or create a second record to bypass a binding conflict.
-If PR-note publication fails, follow the fallback in Publish PR Review Notes before opening a PR.
+If PR-note publication fails while a PR is waiting to open, the fallback in Publish PR Review Notes
+takes precedence over track-publication or revision recovery. Keep that recovery for separately
+authorized notes maintenance when no PR opening is waiting.
 
 ## Report the result
 
@@ -308,9 +321,9 @@ its collection cursor is null; a short page does not prove the collection is exh
 
 State the selected track and PR notes IDs, published revisions, captured source commit and binding
 state returned by Qodo. Distinguish a saved draft from published notes. Summarize meaningful review focus and any
-remaining conflict or publication action. If publication failed, report that once and that the PR
-description carries the review context. Do not claim that a review consumed these notes merely
-because they were stored; consumer adoption and review-run evidence are separate.
+remaining conflict or publication action. If publication failed, follow the fallback in Publish PR
+Review Notes before opening a PR. Do not claim that a review consumed these notes merely because
+they were stored; consumer adoption and review-run evidence are separate.
 
 ## Tool access
 
