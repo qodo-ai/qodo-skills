@@ -1,23 +1,32 @@
 # Notes failures
 
 Read this when a review-notes read or write fails, or when publication does not return
-`ready_to_open_pr=true`.
+`ready_to_open_pr=true`. Canonical retry, continuation and bind rules live in SKILL.md
+Error Handling.
 
-Review notes stay on the happy path. After a durable publication receipt with
-`ready_to_open_pr=true`, continue as usual: open the PR when that is the task, then bind.
+## Recovery mechanics
 
-## Do not stall the coding task
+On the happy path, wait for a durable publication receipt with `ready_to_open_pr=true`,
+then open the PR when that is the task and bind those notes.
 
-A notes failure is not a reason to stop coding, delay a requested PR, or loop. Report the
-failure once, including the tool and error code, then continue the surrounding task. For a
-requested new PR, open it without notes. After a PR is already open, skip bind when notes
-were never published.
+If a call fails, report the tool and error code once after recovery ends, then continue
+the surrounding task. For a requested new PR, open it without notes when publication for
+the current HEAD did not succeed. Skip bind unless publication is confirmed for the HEAD
+used to open the PR.
 
-## Transient errors
+## Unknown outcome versus recorded failure
 
-Retry only when the error is clearly transient, such as a timeout, connection reset, HTTP 429,
-or HTTP 502, 503 or 504. Reuse the same transport idempotency key for an identical write retry.
-Retry at most twice after the first failure. If the same error repeats, treat it as persistent.
+Reuse the same transport idempotency key only to recover an unknown or uncertain outcome,
+such as a timeout or connection reset with no stored result.
+
+A recorded transient failure, such as HTTP 429 or HTTP 502, 503 or 504 stored by the
+runtime, is replayed for that same key and does not execute another write. Reconcile the
+notes state first. If the original mutation did not land and a fresh write is still needed,
+retry within the SKILL.md bound with a new transport key. Keep the original `creation_key`
+for an identical creation.
+
+Before retrying `prepare-pr`, check the captured Git identity. If HEAD changed, refresh the
+notes and use a new transport key for the changed request.
 
 ## Persistent errors
 
@@ -33,7 +42,7 @@ bypass the failure. Do not invent notes IDs or claim publication succeeded. A ge
 that is the older-runtime form of `LINKED_TRACK_NOT_PUBLISHED` is not an authorization refusal;
 follow the track publication prerequisite in SKILL.md.
 
-## HEAD changed
+## HEAD changed after publication
 
 If publication succeeded and HEAD then changed, that is not a notes outage. Refresh and
 publish again on the happy path before opening.

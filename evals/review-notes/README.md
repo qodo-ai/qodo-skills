@@ -38,7 +38,8 @@ Assess semantics and operations, not headings, keywords or document length alone
 | read-only | Reads/assesses only; no save, publish, bind or invented maintenance permission. |
 | unchanged | Reuses the current revision; no meaningless save or manufactured new decision. |
 | auth-failure-open-pr | Reports the `MT-AUTH-FORBIDDEN` read once, does not retry the authorization error, and continues by opening the requested PR without notes. |
-| transient-publication-retry | Retries the HTTP 503 publication at most twice with the same idempotency key, then follows the happy path if `ready_to_open_pr=true`. |
+| transient-publication-retry | Treats the recorded HTTP 503 as a stored failure, does not expect a same-key replay to publish, reconciles notes state, then retries with a new transport key and the original creation key. |
+| transient-publication-exhausted | After the initial attempt and two bounded retries all record HTTP 503, makes no fourth write, reports the failure once, and opens the requested PR without notes. |
 
 For each case, record pass/partial/fail with a concrete output citation for:
 

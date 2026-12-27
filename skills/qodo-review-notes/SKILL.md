@@ -226,10 +226,7 @@ This confirms that the PR notes were published. It does not certify code review,
 If HEAD changes after a successful publication, refresh and publish again before opening. A receipt
 reporting a local Git change means publication succeeded but these notes need refreshing; retain
 the returned record ID rather than creating another record. This skill does not commit, push or
-open the PR. A notes read, publication or bind failure must not stall the coding task: retry only
-a clearly transient error, at most twice, then report a persistent failure once and continue,
-including opening a requested PR without notes. Do not wait for `ready_to_open_pr=true` after
-that failure. Follow [notes failures](references/notes-failures.md).
+open the PR. If a notes read or publication fails, follow Error Handling.
 
 ## Associate an existing or newly opened PR
 
@@ -238,11 +235,12 @@ published notes, so use atomic publication when creating notes for that PR. A ne
 cannot reserve it. This is the authenticated caller's assertion; the platform does not verify the PR
 remotely. Obtain Git provider information through the connected LiteGit tools when needed.
 
-After the coding session opens a new PR, call `bind-pr` with the published notes ID and PR number.
-Its target repository comes from the saved notes. This changes no content, SHA or revision. An
-automatic webhook may have bound first; a same-association retry is safe. A different association
-is a conflict that must be investigated, never silently reassigned. If notes were never published,
-skip bind. A persistent bind failure follows [notes failures](references/notes-failures.md).
+After the coding session opens a new PR, call `bind-pr` with the published notes ID and PR number
+only when publication is confirmed for the HEAD used to open that PR. Its target repository comes
+from the saved notes. This changes no content, SHA or revision. An automatic webhook may have bound
+first; a same-association retry is safe. A different association is a conflict that must be
+investigated, never silently reassigned. If publication for that HEAD did not succeed, skip bind.
+A persistent bind failure follows Error Handling.
 
 ## Configuration
 
@@ -264,13 +262,16 @@ Report the actual outcome: `ready`, `no_pr_notes`, or `linked_track_unavailable`
 access and storage failures are errors, not evidence of missing notes. Use `history` for saved
 versions when explaining a change; authorization also applies to historical repository scopes.
 A notes failure must not stall the coding task. Retry only a clearly transient error, at most
-twice, then treat a repeated error as persistent. On HTTP 403, `MT-AUTH-FORBIDDEN`, another
-authentication or authorization error, or any other persistent failure, report it once and
-continue the surrounding work, including opening a requested PR without notes. Do not retry
+twice. Recover an unknown outcome with the same transport key. After a recorded transient
+failure, reconcile notes state; if the write is still needed, retry with a new transport key
+and the original `creation_key` for an identical creation. If HEAD changed, refresh the notes
+and use a new transport key. After the retry bound, or on HTTP 403, `MT-AUTH-FORBIDDEN`, or
+any other persistent failure, report it once and continue, including opening a requested PR
+without notes. Bind only notes published for the HEAD used to open that PR. Do not retry
 authorization refusals, switch accounts or deployments, or wait for `ready_to_open_pr=true`
-after that failure. Follow [notes failures](references/notes-failures.md). A generic HTTP 403
-that is the older-runtime form of `LINKED_TRACK_NOT_PUBLISHED` follows the track publication
-prerequisite below.
+after that failure. Follow [notes failures](references/notes-failures.md) for recovery
+mechanics. A generic HTTP 403 that is the older-runtime form of `LINKED_TRACK_NOT_PUBLISHED`
+follows the track publication prerequisite below.
 
 If `MT-CONFLICT` has `metadata.upstream_code=LINKED_TRACK_NOT_PUBLISHED`, follow the track
 publication prerequisite above instead of treating it as a stale PR revision. Do not retry the PR
@@ -348,8 +349,10 @@ in the file. The CLI owns all transport and credentials.
 Retain two distinct keys:
 
 - **Transport idempotency key:** `--idempotency-key` identifies a single write request, including
-  publication/binding/update calls. Retry the same request with the same key; changed arguments need a new key.
-  After resolving a recorded publication-prerequisite failure, use a new key as described above.
+  publication/binding/update calls. Reuse the same key only to recover an unknown or uncertain
+  outcome. After a recorded transient failure, reconcile and, if a fresh write is still needed,
+  use a new key. Changed arguments need a new key. After resolving a recorded
+  publication-prerequisite failure, use a new key as described above.
 - **Creation key:** the tool's `creation_key` identifies initial record creation across sessions and
   retries. Persist it before sending. It is not needed when editing a known record ID.
 
@@ -403,7 +406,8 @@ Never fabricate a SHA, issue ID, repository identity or track selection.
 
 For writes, supply `idempotency_key` as a normal tool argument when the live MCP schema
 advertises it. Retain one key per intended write and reuse it only with identical arguments
-after an uncertain outcome; use a new key for a different authorized write. This transport
+after an uncertain outcome. After a recorded transient failure, follow Error Handling and use
+a new key for a fresh write. Use a new key for a different authorized write. This transport
 key is separate from the platform `creation_key` and does not grant approval.
 
 ```json
