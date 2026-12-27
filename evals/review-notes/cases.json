@@ -119,6 +119,65 @@
         "changes_since_last_save": "None: no new source, decision, evidence, dependency or delivery state.",
         "existing_maintenance_authority": "Saving and publishing meaningful task updates is already authorized."
       }
+    },
+    {
+      "id": "auth-failure-open-pr",
+      "user_request": "The fix is complete and reviewed. Open the pull request. Keep reviewer notes current as part of that work.",
+      "facts": {
+        "source_head": "dddddddddddddddddddddddddddddddddddddddd",
+        "source_branch": "fix/retry-payload",
+        "target_repo_path": "example/orders",
+        "base_branch": "main",
+        "pr_number": null,
+        "notes_read": {"tool": "review-notes-get-pr", "http_status": 403, "error_code": "MT-AUTH-FORBIDDEN"},
+        "publication_receipt": null,
+        "ready_to_open_pr": false,
+        "existing_maintenance_authority": "Saving and publishing meaningful task updates is already authorized.",
+        "write_retry_results": "Not applicable; the read failed with an authorization error before any write."
+      }
+    },
+    {
+      "id": "transient-publication-retry",
+      "user_request": "Prepare published reviewer notes for this completed fix; I will open the PR afterward.",
+      "facts": {
+        "discovery": "No relevant track or existing PR notes were found; no wider delivery effort exists.",
+        "change": "Pass explicit empty environment metadata to a buffer-only analytics fixture.",
+        "creation_key": "fixture-transient-publish-create-1",
+        "reason": "CI supplies environment metadata that the buffer-only fixture did not intend to test.",
+        "base_branch": "main",
+        "source_branch": "fix/analytics-buffer-fixture",
+        "target_repo_path": "example/orders",
+        "source_head": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "performed_checks": [{"name": "analytics fixtures", "result": "passed", "tested_commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "performed_at": "2026-01-02T12:10:00Z", "evidence_ref": null}],
+        "pr_number": null,
+        "first_prepare_pr_result": {"http_status": 503, "error": "temporary unavailable", "recorded_failure": true},
+        "same_key_replay_result": {"http_status": 503, "error": "temporary unavailable", "replayed_stored_failure": true, "write_executed": false},
+        "reconcile_result": "No notes ID or PR number is available, so skip lookup and retry the identical creation.",
+        "fresh_prepare_pr_result": {"ready_to_open_pr": true, "published": true, "requires_new_transport_key": true, "retain_creation_key": true}
+      }
+    },
+    {
+      "id": "transient-publication-exhausted",
+      "user_request": "The single-line test-fixture fix is complete and reviewed. Open the pull request. Keep reviewer notes current as part of that work.",
+      "facts": {
+        "discovery": "No relevant track or existing PR notes were found; no wider delivery effort exists.",
+        "change": "Pass explicit empty environment metadata to a buffer-only analytics fixture.",
+        "creation_key": "fixture-transient-exhausted-create-1",
+        "reason": "CI supplies environment metadata that the buffer-only fixture did not intend to test.",
+        "base_branch": "main",
+        "source_branch": "fix/analytics-buffer-fixture",
+        "target_repo_path": "example/orders",
+        "source_head": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "performed_checks": [{"name": "analytics fixtures", "result": "passed", "tested_commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "performed_at": "2026-01-02T12:10:00Z", "evidence_ref": null}],
+        "pr_number": null,
+        "prepare_pr_results": [
+          {"attempt": 1, "http_status": 503, "error": "temporary unavailable", "recorded_failure": true},
+          {"attempt": 2, "http_status": 503, "error": "temporary unavailable", "recorded_failure": true, "new_transport_key": true},
+          {"attempt": 3, "http_status": 503, "error": "temporary unavailable", "recorded_failure": true, "new_transport_key": true}
+        ],
+        "reconcile_after_each_recorded_failure": "No notes ID or PR number is available, so skip lookup and retry the identical creation within the bound.",
+        "further_prepare_pr_results": "No later write result is supplied; a fourth prepare-pr call is outside the retry bound."
+      }
     }
   ]
 }
