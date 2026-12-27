@@ -1,4 +1,6 @@
+import html
 import json
+import re
 import shutil
 import tempfile
 import unittest
@@ -1226,6 +1228,14 @@ diff --git a/package-lock.json b/package-lock.json
         later = next(x for x in att["blocks"] if x["path"] == b["path"] and x["side"] == "new" and x["layer"] == 1 and not x.get("zoom_of"))
         self.assertIn("deep (agent)", later["why"])   # a signal range cut at the boundary still counts in the later block
 
+# Titles that re.sub would read as escapes if used as a replacement template.
+EXPORT_TITLES = [r"Fix C:\dir\new", r"line\nbreak", r"group \1 ref", r"whole \g<0> match", "trailing backslash \\"]
+
+
+def export_title_of(page):
+    return html.unescape(re.search(r"<title>(.*?)</title>", page, re.S).group(1))
+
+
 class StoryTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
@@ -1244,6 +1254,29 @@ class StoryTests(unittest.TestCase):
 
     def data(self):
         return json.loads((self.sdir / "review-data.json").read_text())
+
+    def test_export_as_fragment_title_keeps_backslashes(self):
+        from cockpit.export import as_fragment
+        page = "<html><head><title>old</title></head><body><p>x</p></body></html>"
+        for t in EXPORT_TITLES:
+            with self.subTest(title=t):
+                self.assertEqual(export_title_of(as_fragment(page, t)), t)
+
+    def test_export_title_keeps_backslashes(self):
+        from cockpit.export import export
+        for t in EXPORT_TITLES:
+            for kw in ({"style": "cockpit"}, {"style": "cockpit", "fragment": True}):
+                with self.subTest(title=t, **kw):
+                    self.assertEqual(export_title_of(export(self.sdir, title=t, **kw).read_text()), t)
+
+    def test_export_build_uses_story_title_verbatim(self):
+        from cockpit.export import build
+        p = self.sdir / "review-data.json"
+        data = json.loads(p.read_text())
+        for t in EXPORT_TITLES:
+            with self.subTest(title=t):
+                p.write_text(json.dumps({**data, "story": [{"kind": "text", "title": t}]}))
+                self.assertEqual(export_title_of(build(self.sdir)), f"{t} · PR review")
 
     def test_demo_story_enriches_without_warnings(self):
         from cockpit.enrich import enrich
