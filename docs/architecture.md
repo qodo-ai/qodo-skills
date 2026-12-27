@@ -74,13 +74,14 @@ Schemas rather than relying only on partial hand-written checks.
 | Codex | `codex-packages/<package>/` | `marketplace`, `codex` |
 | Antigravity | `antigravity-plugins/<package>/` | `marketplace`, `antigravity` |
 | Kiro | `kiro-power/`, `kiro-power-standards/` | `kiro-power`, `kiro` |
+| Kiro Crew | `kiro-crew/` (core package only) | `marketplace`, `kirocrew` |
 | skills.sh | canonical `skills/` tree | `skills-sh`, host stamped by installer/use context |
 | On-prem | immutable `qodo-enterprise-bundle-v<version>.tar.gz` release asset | `enterprise-bundle`, host retained in each projection |
 | Earlier CLI-managed roots | checksummed `qodo-cli-managed-bundle.json` release asset | `qodo-cli-managed` |
 
 Generation copies the complete canonical workflow. It changes only distribution/host provenance
-and provider manifests. Every distribution exposes exactly the canonical skill names assigned to
-its package in the catalog. The resolver is `qodo-review-resolver` in every distribution. Validation
+and provider manifests, plus the shorter skill descriptions that [Kiro Crew](kiro-crew.md) needs.
+Every distribution exposes exactly the canonical skill names assigned to its package in the catalog. The resolver is `qodo-review-resolver` in every distribution. Validation
 byte-compares every generated skill against that deterministic projection and rejects any
 `qodo help workflow` loader. Kiro uses the current Agent Plugins contract (`plugin.json` plus
 `skills/`); the retired `POWER.md`/`steering/` layout is not regenerated. Its public listing follows

@@ -143,6 +143,7 @@ packages/                       generated Claude packages
 codex-packages/                 generated Codex packages
 antigravity-plugins/            generated Antigravity plugins (core and optional Standards)
 kiro-power*/                    generated Kiro Powers
+kiro-crew/                      generated Kiro Crew app (docs/kiro-crew.md)
 distribution/catalog.json      package membership and discovery metadata
 distribution/marketplaces.json provider release adapters
 distribution/qodo-skills-index.json  compact stale-version index
@@ -151,8 +152,8 @@ scripts/                        generation, validation, and release automation
 ```
 
 Generated provider roots are byte-equivalent projections of the canonical skill with only
-distribution and host provenance stamped into commands/frontmatter. `npm test` rejects drift,
-thin loaders, missing workflows, package leakage, unsafe paths, and inconsistent versions.
+distribution and host provenance stamped into commands/frontmatter. The Kiro Crew app also has
+shorter descriptions. `npm test` rejects drift, thin loaders, missing workflows, package leakage, unsafe paths, and inconsistent versions.
 
 ## Maintainers
 

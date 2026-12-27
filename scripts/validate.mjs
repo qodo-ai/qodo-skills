@@ -69,12 +69,14 @@ const packageJson = json('package.json');
 const packageLock = json('package-lock.json');
 const marketplaces = json('distribution/marketplaces.json');
 const codexSubmissions = json('distribution/codex-submissions.json');
+const kiroCrew = json('distribution/kiro-crew.json');
 const schemaValidator = new Ajv2020({ allErrors: true, strict: true });
 addFormats(schemaValidator);
 for (const [documentPath, schemaPath, document] of [
   ['distribution/catalog.json', 'distribution/catalog.schema.json', catalog],
   ['distribution/marketplaces.json', 'distribution/marketplaces.schema.json', marketplaces],
   ['distribution/codex-submissions.json', 'distribution/codex-submissions.schema.json', codexSubmissions],
+  ['distribution/kiro-crew.json', 'distribution/kiro-crew.schema.json', kiroCrew],
 ]) {
   try {
     const validate = schemaValidator.compile(json(schemaPath));

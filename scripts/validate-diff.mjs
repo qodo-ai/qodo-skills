@@ -145,9 +145,10 @@ const versionedPackagePaths = [
   /^codex-packages\//,
   /^copilot-plugins\//,
   /^kiro-power(?:-[a-z0-9-]+)?\//,
+  /^kiro-crew\//,
   /^packages\//,
-  /^distribution\/(?:(?:catalog|codex-submissions|marketplaces)\.schema|codex-submissions|marketplaces)\.json$/,
-  /^scripts\/(?:build-cli-managed-bundle|build-enterprise-bundle|build-release-index|build-repository-catalog|deterministic-zip|package-projections|marketplace-release(?:-lock)?|prepare-release|release-baseline|skill-renames|release-notes|skill-provenance|sync-adapters|verify-codex-packet)\.mjs$/,
+  /^distribution\/(?:(?:catalog|codex-submissions|marketplaces|kiro-crew)\.schema|codex-submissions|marketplaces|kiro-crew)\.json$/,
+  /^scripts\/(?:build-cli-managed-bundle|build-enterprise-bundle|build-release-index|build-repository-catalog|deterministic-zip|kiro-crew-app|package-projections|marketplace-release(?:-lock)?|prepare-release|release-baseline|skill-renames|release-notes|skill-provenance|sync-adapters|verify-codex-packet)\.mjs$/,
   /^scripts\/(?:audit-release-protections|verify-release-prerequisites)\.(?:cmd|sh)$/,
 ];
 const packagingChanged = files.some((path) => versionedPackagePaths.some((pattern) => pattern.test(path)));

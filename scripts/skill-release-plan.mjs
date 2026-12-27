@@ -8,11 +8,11 @@ export { git, catalogAt, releaseBaseline } from './release-baseline.mjs';
 
 export const readJson = (root, path) => JSON.parse(readFileSync(join(root, path), 'utf8'));
 
-const generated = /^(?:\.agents\/plugins\/|\.claude-plugin\/|\.codex-plugin\/|antigravity-plugins\/|codex-packages\/|copilot-plugins\/|\.github\/plugin\/|kiro-power(?:-[a-z0-9-]+)?\/|packages\/|plugin\.json$|gemini-extension\.json$|distribution\/qodo-(?:skills-index|cli-managed-bundle)\.json(?:\.sha256)?$|skills\/[^/]+\/agents\/openai\.yaml$)/;
+const generated = /^(?:\.agents\/plugins\/|\.claude-plugin\/|\.codex-plugin\/|antigravity-plugins\/|codex-packages\/|copilot-plugins\/|\.github\/plugin\/|kiro-power(?:-[a-z0-9-]+)?\/|kiro-crew\/|packages\/|plugin\.json$|gemini-extension\.json$|distribution\/qodo-(?:skills-index|cli-managed-bundle)\.json(?:\.sha256)?$|skills\/[^/]+\/agents\/openai\.yaml$)/;
 const packaging = [
   /^\.github\/workflows\/ship-marketplaces\.yml$/,
   /^distribution\//,
-  /^scripts\/(?:build-cli-managed-bundle|build-enterprise-bundle|build-release-index|build-repository-catalog|deterministic-zip|package-projections|marketplace-release(?:-lock)?|prepare-release|release-baseline|skill-renames|release-notes|skill-provenance|sync-adapters|verify-codex-packet)\.mjs$/,
+  /^scripts\/(?:build-cli-managed-bundle|build-enterprise-bundle|build-release-index|build-repository-catalog|deterministic-zip|kiro-crew-app|package-projections|marketplace-release(?:-lock)?|prepare-release|release-baseline|skill-renames|release-notes|skill-provenance|sync-adapters|verify-codex-packet)\.mjs$/,
   /^\.github\/workflows\/release\.yml$/,
   /^scripts\/(?:audit-release-protections|publish-release|verify-release-prerequisites)\.(?:cmd|sh)$/,
 ];
