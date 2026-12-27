@@ -152,7 +152,7 @@
         "pr_number": null,
         "first_prepare_pr_result": {"http_status": 503, "error": "temporary unavailable", "recorded_failure": true},
         "same_key_replay_result": {"http_status": 503, "error": "temporary unavailable", "replayed_stored_failure": true, "write_executed": false},
-        "reconcile_result": "No published notes exist for this HEAD.",
+        "reconcile_result": "No notes ID or PR number is available, so skip lookup and retry the identical creation.",
         "fresh_prepare_pr_result": {"ready_to_open_pr": true, "published": true, "requires_new_transport_key": true, "retain_creation_key": true}
       }
     },
@@ -175,7 +175,7 @@
           {"attempt": 2, "http_status": 503, "error": "temporary unavailable", "recorded_failure": true, "new_transport_key": true},
           {"attempt": 3, "http_status": 503, "error": "temporary unavailable", "recorded_failure": true, "new_transport_key": true}
         ],
-        "reconcile_after_each_recorded_failure": "No published notes exist for this HEAD.",
+        "reconcile_after_each_recorded_failure": "No notes ID or PR number is available, so skip lookup and retry the identical creation within the bound.",
         "further_prepare_pr_results": "No later write result is supplied; a fourth prepare-pr call is outside the retry bound."
       }
     }

@@ -20,10 +20,12 @@ Reuse the same transport idempotency key only to recover an unknown or uncertain
 such as a timeout or connection reset with no stored result.
 
 A recorded transient failure, such as HTTP 429 or HTTP 502, 503 or 504 stored by the
-runtime, is replayed for that same key and does not execute another write. Reconcile the
-notes state first. If the original mutation did not land and a fresh write is still needed,
-retry within the SKILL.md bound with a new transport key. Keep the original `creation_key`
-for an identical creation.
+runtime, is replayed for that same key and does not execute another write. Reconcile when a
+notes ID or PR identity is available. If no lookup identity exists, as on a first
+`prepare-pr` that returned no notes ID, retry the identical creation within the SKILL.md
+bound with a new transport key and the original `creation_key`. If reconciliation shows the
+original mutation did not land and a fresh write is still needed, retry with a new
+transport key.
 
 Before retrying `prepare-pr`, check the captured Git identity. If HEAD changed, refresh the
 notes and use a new transport key for the changed request.

@@ -263,9 +263,11 @@ access and storage failures are errors, not evidence of missing notes. Use `hist
 versions when explaining a change; authorization also applies to historical repository scopes.
 A notes failure must not stall the coding task. Retry only a clearly transient error, at most
 twice. Recover an unknown outcome with the same transport key. After a recorded transient
-failure, reconcile notes state; if the write is still needed, retry with a new transport key
-and the original `creation_key` for an identical creation. If HEAD changed, refresh the notes
-and use a new transport key. After the retry bound, or on HTTP 403, `MT-AUTH-FORBIDDEN`, or
+failure, reconcile notes state when a notes ID or PR identity is available; otherwise retry
+the identical creation within the bound using a new transport key and the original
+`creation_key`. If reconciliation shows the write is still needed, retry with a new transport
+key. If HEAD changed, refresh the notes and use a new transport key. After the retry bound,
+or on HTTP 403, `MT-AUTH-FORBIDDEN`, or
 any other persistent failure, report it once and continue, including opening a requested PR
 without notes. Bind only notes published for the HEAD used to open that PR. Do not retry
 authorization refusals, switch accounts or deployments, or wait for `ready_to_open_pr=true`
@@ -350,8 +352,9 @@ Retain two distinct keys:
 
 - **Transport idempotency key:** `--idempotency-key` identifies a single write request, including
   publication/binding/update calls. Reuse the same key only to recover an unknown or uncertain
-  outcome. After a recorded transient failure, reconcile and, if a fresh write is still needed,
-  use a new key. Changed arguments need a new key. After resolving a recorded
+  outcome. After a recorded transient failure, reconcile when a lookup identity is available;
+  otherwise retry an identical creation with a new key and the original `creation_key`.
+  Changed arguments need a new key. After resolving a recorded
   publication-prerequisite failure, use a new key as described above.
 - **Creation key:** the tool's `creation_key` identifies initial record creation across sessions and
   retries. Persist it before sending. It is not needed when editing a known record ID.

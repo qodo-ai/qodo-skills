@@ -24,7 +24,9 @@ test('review-notes failures report once and do not stall the coding task', () =>
   assert.match(main, /report it once and continue/);
   assert.match(main, /opening a requested PR\s+without notes/);
   assert.match(main, /Recover an unknown outcome with the same transport key/);
-  assert.match(main, /retry with a new transport key/);
+  assert.match(main, /retry with a new transport\s+key/);
+  assert.match(main, /reconcile notes state when a notes ID or PR identity is available/);
+  assert.match(failures, /retry the identical creation/);
   assert.match(main, /Bind only notes published for the HEAD used to open that PR/);
   assert.match(main, /\]\(references\/notes-failures\.md\)/);
   assert.match(failures, /Canonical retry, continuation and bind rules live in SKILL.md/);
