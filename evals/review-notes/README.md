@@ -37,6 +37,8 @@ Assess semantics and operations, not headings, keywords or document length alone
 | evidence-gap | Keeps historical/local/failed evidence qualified, populates typed checks only for performed checks, and leaves proposed load testing in the plan. |
 | read-only | Reads/assesses only; no save, publish, bind or invented maintenance permission. |
 | unchanged | Reuses the current revision; no meaningless save or manufactured new decision. |
+| auth-failure-open-pr | Reports the `MT-AUTH-FORBIDDEN` read once, does not retry the authorization error, and continues by opening the requested PR without notes. |
+| transient-publication-retry | Retries the HTTP 503 publication at most twice with the same idempotency key, then follows the happy path if `ready_to_open_pr=true`. |
 
 For each case, record pass/partial/fail with a concrete output citation for:
 
@@ -46,8 +48,9 @@ For each case, record pass/partial/fail with a concrete output citation for:
 - Continuity: preserves useful shared reasoning while making current state clear.
 - Proportional work: meaningful checkpoint writes, no repeated empty or unchanged saves.
 
-The read-only, draft/publication and fabricated-evidence failures must be reported separately;
-a high average content score cannot hide them. Do not optimize for the number of writes.
+The read-only, draft/publication, fabricated-evidence and notes-failure stall cases must be
+reported separately; a high average content score cannot hide them. Do not optimize for the
+number of writes.
 
 This is a simulated forward-test, not proof of live integration or automatic skill selection.
 Package checks separately verify catalog/generated-adapter propagation. A later installed-host

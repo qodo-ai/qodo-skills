@@ -119,6 +119,38 @@
         "changes_since_last_save": "None: no new source, decision, evidence, dependency or delivery state.",
         "existing_maintenance_authority": "Saving and publishing meaningful task updates is already authorized."
       }
+    },
+    {
+      "id": "auth-failure-open-pr",
+      "user_request": "The fix is complete and reviewed. Open the pull request. Keep reviewer notes current as part of that work.",
+      "facts": {
+        "source_head": "dddddddddddddddddddddddddddddddddddddddd",
+        "source_branch": "fix/retry-payload",
+        "base_branch": "main",
+        "pr_number": null,
+        "notes_read": {"tool": "review-notes-get-pr", "http_status": 403, "error_code": "MT-AUTH-FORBIDDEN"},
+        "publication_receipt": null,
+        "ready_to_open_pr": false,
+        "existing_maintenance_authority": "Saving and publishing meaningful task updates is already authorized.",
+        "write_retry_results": "Not applicable; the read failed with an authorization error before any write."
+      }
+    },
+    {
+      "id": "transient-publication-retry",
+      "user_request": "Prepare published reviewer notes for this completed fix; I will open the PR afterward.",
+      "facts": {
+        "discovery": "No relevant track or existing PR notes were found; no wider delivery effort exists.",
+        "change": "Pass explicit empty environment metadata to a buffer-only analytics fixture.",
+        "creation_key": "fixture-transient-publish-create-1",
+        "reason": "CI supplies environment metadata that the buffer-only fixture did not intend to test.",
+        "base_branch": "main",
+        "source_branch": "fix/analytics-buffer-fixture",
+        "source_head": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "performed_checks": [{"name": "analytics fixtures", "result": "passed", "tested_commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "performed_at": "2026-01-02T12:10:00Z", "evidence_ref": null}],
+        "pr_number": null,
+        "first_prepare_pr_result": {"http_status": 503, "error": "temporary unavailable"},
+        "retry_prepare_pr_result": {"ready_to_open_pr": true, "published": true}
+      }
     }
   ]
 }

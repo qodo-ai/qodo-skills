@@ -64,7 +64,8 @@ PR commands' `localGitCapture` capability. A trusted MCP connection can supply t
 
 Discover the tools, select the track explicitly and maintain revision-safe context through planning
 and development. For a PR, publish notes for the existing source HEAD before opening, then bind
-the returned notes ID. Read every page and the latest draft before merging an update.
+the returned notes ID. Read every page and the latest draft before merging an update. A notes
+failure must not stall that surrounding work; follow Error Handling.
 
 ## Handle a skill update notice
 
@@ -222,9 +223,13 @@ unnecessary personal path details; retain a safe artifact label or shared refere
 
 Wait for a durable publication receipt and `ready_to_open_pr=true` before opening a new PR.
 This confirms that the PR notes were published. It does not certify code review, tests or CI.
-If publication fails or HEAD changes, refresh and publish again before opening. A receipt reporting
-a local Git change means publication succeeded but these notes need refreshing; retain the returned
-record ID rather than creating another record. This skill does not commit, push or open the PR.
+If HEAD changes after a successful publication, refresh and publish again before opening. A receipt
+reporting a local Git change means publication succeeded but these notes need refreshing; retain
+the returned record ID rather than creating another record. This skill does not commit, push or
+open the PR. A notes read, publication or bind failure must not stall the coding task: retry only
+a clearly transient error, at most twice, then report a persistent failure once and continue,
+including opening a requested PR without notes. Do not wait for `ready_to_open_pr=true` after
+that failure. Follow [notes failures](references/notes-failures.md).
 
 ## Associate an existing or newly opened PR
 
@@ -236,7 +241,8 @@ remotely. Obtain Git provider information through the connected LiteGit tools wh
 After the coding session opens a new PR, call `bind-pr` with the published notes ID and PR number.
 Its target repository comes from the saved notes. This changes no content, SHA or revision. An
 automatic webhook may have bound first; a same-association retry is safe. A different association
-is a conflict that must be investigated, never silently reassigned.
+is a conflict that must be investigated, never silently reassigned. If notes were never published,
+skip bind. A persistent bind failure follows [notes failures](references/notes-failures.md).
 
 ## Configuration
 
@@ -257,6 +263,14 @@ track link; it does not infer membership from repositories or create a binding.
 Report the actual outcome: `ready`, `no_pr_notes`, or `linked_track_unavailable`. Authentication,
 access and storage failures are errors, not evidence of missing notes. Use `history` for saved
 versions when explaining a change; authorization also applies to historical repository scopes.
+A notes failure must not stall the coding task. Retry only a clearly transient error, at most
+twice, then treat a repeated error as persistent. On HTTP 403, `MT-AUTH-FORBIDDEN`, another
+authentication or authorization error, or any other persistent failure, report it once and
+continue the surrounding work, including opening a requested PR without notes. Do not retry
+authorization refusals, switch accounts or deployments, or wait for `ready_to_open_pr=true`
+after that failure. Follow [notes failures](references/notes-failures.md). A generic HTTP 403
+that is the older-runtime form of `LINKED_TRACK_NOT_PUBLISHED` follows the track publication
+prerequisite below.
 
 If `MT-CONFLICT` has `metadata.upstream_code=LINKED_TRACK_NOT_PUBLISHED`, follow the track
 publication prerequisite above instead of treating it as a stale PR revision. Do not retry the PR
@@ -295,8 +309,10 @@ its collection cursor is null; a short page does not prove the collection is exh
 
 State the selected track and PR notes IDs, published revisions, captured source commit and binding
 state returned by Qodo. Distinguish a saved draft from published notes. Summarize meaningful review focus and any
-remaining conflict or publication action. Do not claim that a review consumed these notes merely
-because they were stored; consumer adoption and review-run evidence are separate.
+remaining conflict or publication action. If notes could not be read, published or bound, report
+that failure once from Qodo and that the coding task continued. Do not claim that a review
+consumed these notes merely because they were stored; consumer adoption and review-run evidence
+are separate.
 
 ## Tool access
 
