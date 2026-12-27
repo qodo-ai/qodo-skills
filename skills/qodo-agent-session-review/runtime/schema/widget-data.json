@@ -49,6 +49,38 @@
       "purpose": "The map of systems and contracts the package touches",
       "fill": [{"via": "agent", "step": "enrich", "write": "`system`: the contracts the package changes, with code on both sides"}]
     },
+    "system.data": {
+      "label": "System: fields, queries and cache", "per": "package", "source": "agent", "file": "review-data.json", "path": "system.contracts_with_data",
+      "rule": {"type": "nonempty"}, "required": "if_sources_have_it",
+      "none_when": {"written_empty": true, "until_set": "system.answered"},
+      "description": "Per contract: API field to table.column, the queries it runs and any cache, each with its code",
+      "purpose": "What each contract reads and writes, down to the query",
+      "fill": [{"via": "agent", "step": "enrich", "write": "`system.contracts[].data` on every endpoint, webhook, event, queue, table or schema contract: fields, queries and cache, each citing code, or `unknown` (references/system-data.md)"}]
+    },
+    "system.flows": {
+      "label": "System: where the data goes", "per": "package", "source": "agent", "file": "review-data.json", "path": "system.flows_written",
+      "rule": {"type": "nonempty"}, "required": "if_sources_have_it",
+      "none_when": {"written_empty": true, "until_set": "system.answered"},
+      "description": "The path the data takes from point A to point B, step by step, with each step's PR and code",
+      "purpose": "The flow of data across the PRs and repos",
+      "fill": [{"via": "agent", "step": "enrich", "write": "`system.flows`: each step with its contract, PR, code ref and what moves"}]
+    },
+    "system.costs": {
+      "label": "System: hidden cost", "per": "package", "source": "agent", "file": "review-data.json", "path": "system.costs",
+      "rule": {"type": "nonempty"}, "required": "if_sources_have_it",
+      "none_when": {"written_empty": true, "until_set": "system.answered"},
+      "description": "Queries or calls that chain, repeat or fan out, with how many run and the code",
+      "purpose": "The cost of the work that a diff hides",
+      "fill": [{"via": "agent", "step": "enrich", "write": "`system.costs`: each chained, repeated or fanned-out call, citing code ([] when there is none)"}]
+    },
+    "system.boundaries": {
+      "label": "System: boundaries", "per": "package", "source": "agent", "file": "review-data.json", "path": "system.boundaries",
+      "rule": {"type": "nonempty"}, "required": "if_sources_have_it",
+      "none_when": {"written_empty": true, "until_set": "system.answered"},
+      "description": "The package or module separations the change crosses and whether each still holds",
+      "purpose": "Whether the parts can still change and scale on their own",
+      "fill": [{"via": "agent", "step": "enrich", "write": "`system.boundaries`: each separation, holds/broken/unclear, citing code"}]
+    },
     "builder.flows": {
       "label": "Execution paths", "per": "package", "source": "agent", "file": "builder.json", "path": "flows",
       "rule": {"type": "flows_with_steps"},
@@ -175,7 +207,7 @@
     "bhv": {"label": "Primary behaviors", "pages": ["Requirements"], "fields": ["flow.behaviors"]},
     "decisions": {"label": "Agent decisions", "pages": ["Decisions"], "fields": ["pr.decisions"]},
     "bdec": {"label": "Human decisions", "pages": ["Decisions"], "fields": ["flow.decisions"]},
-    "system": {"label": "System", "pages": ["System"], "fields": ["system"]},
+    "system": {"label": "System", "pages": ["System"], "fields": ["system", "system.data", "system.flows", "system.costs", "system.boundaries"]},
     "triage": {"label": "Findings review", "pages": ["Findings"], "fields": ["pr.triage"]},
     "plan": {"label": "Code map", "pages": ["Code map"], "fields": ["pr.layers"]},
     "walk": {"label": "Review walkthrough", "pages": ["Review walkthrough"], "fields": ["pr.layers"]},
