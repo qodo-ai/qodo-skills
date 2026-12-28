@@ -3,6 +3,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import Ajv2020 from 'ajv/dist/2020.js';
 import { kiroCrewAppFiles, maxSkillDescription } from '../scripts/kiro-crew-app.mjs';
 import { parseSkillFrontmatter } from '../scripts/skill-frontmatter.mjs';
 import { stampSkillProvenance } from '../scripts/skill-provenance.mjs';
@@ -49,7 +50,7 @@ test('Crew skills differ from the canonical ones only in provenance and descript
     const { description } = parseSkillFrontmatter(actual);
     assert.ok(description.length <= maxSkillDescription,
       `${name}: add a description of at most ${maxSkillDescription} characters to distribution/kiro-crew.json`);
-    assert.doesNotMatch(description, /: | #/, `${name}: not a plain YAML scalar`);
+    assert.doesNotMatch(description, /:(?:\s|$)|\s#/, `${name}: not a plain YAML scalar`);
     if (listing.skillDescriptions[name]) assert.equal(description, listing.skillDescriptions[name]);
   }
 });
@@ -82,8 +83,9 @@ test('the Crew README covers trust, sign-in and the commands that are safe to al
     assert.ok(existsSync(join(root, 'kiro-crew', path)), `${path}: broken README link`);
   }
   const allowed = [...read('kiro-crew/qodo-read-only.permissions.yaml').matchAll(/^ {6}- "(.+)"$/gm)].map(([, rule]) => rule);
-  assert.ok(allowed.length > 0);
-  for (const rule of allowed) assert.match(rule, /^(?:cd|sleep) \*$|qodo (?:--version|read \*|review status \*)$/);
+  const qodoRules = ['qodo', '~/.qodo/bin/qodo', '$QODO_HOME/bin/qodo']
+    .flatMap((command) => ['--version', 'read *', 'review status *'].map((rest) => `${command} ${rest}`));
+  assert.deepEqual(allowed.sort(), ['cd *', 'sleep *', ...qodoRules].sort());
 });
 
 test('generation rejects misplaced descriptions and never blocks on a missing one', () => {
@@ -95,4 +97,13 @@ test('generation rejects misplaced descriptions and never blocks on a missing on
   assert.equal(build({}).get(skill), read(skill));
   assert.throws(() => build({ 'qodo-get-rules': 'Use for rules.' }), /outside qodo: qodo-get-rules/);
   assert.match(build({ 'qodo-review': 'Use $& to review.' }).get(skill), /^description: Use \$& to review\.$/m);
+});
+
+test('the schema rejects descriptions that would break unquoted YAML', () => {
+  const validate = new Ajv2020({ strict: true }).compile(json('distribution/kiro-crew.schema.json'));
+  const accepts = (text) => validate({ ...listing, skillDescriptions: { 'qodo-review': text } });
+  for (const text of ['Review the following:', 'Use this: now', 'Use this:\tnow', 'Use it #now', 'Use it\t#now']) {
+    assert.equal(accepts(text), false, JSON.stringify(text));
+  }
+  for (const text of ['Use for PR#12 at 10:30.', ...Object.values(listing.skillDescriptions)]) assert.equal(accepts(text), true, text);
 });

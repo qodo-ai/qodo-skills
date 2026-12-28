@@ -147,6 +147,7 @@ const versionedPackagePaths = [
   /^kiro-power(?:-[a-z0-9-]+)?\//,
   /^kiro-crew\//,
   /^packages\//,
+  /^distribution\/assets\/kiro-crew\/[^/]+\.png$/,
   /^distribution\/(?:(?:catalog|codex-submissions|marketplaces|kiro-crew)\.schema|codex-submissions|marketplaces|kiro-crew)\.json$/,
   /^scripts\/(?:build-cli-managed-bundle|build-enterprise-bundle|build-release-index|build-repository-catalog|deterministic-zip|kiro-crew-app|package-projections|marketplace-release(?:-lock)?|prepare-release|release-baseline|skill-renames|release-notes|skill-provenance|sync-adapters|verify-codex-packet)\.mjs$/,
   /^scripts\/(?:audit-release-protections|verify-release-prerequisites)\.(?:cmd|sh)$/,

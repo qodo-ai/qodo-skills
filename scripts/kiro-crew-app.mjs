@@ -112,7 +112,7 @@ several times. These are the only commands to consider allowing permanently:
 | \`${runtime.command} --version\` | Prints the installed version |
 | \`${runtime.readCommand} ...\` | Runs only the tools that Qodo marks as read-only |
 | \`${runtime.command} review status ...\` | Collects the result of a review that is already running |
-| \`cd ...\`, \`sleep ...\` | Agents put these before the commands above, which do not match without them |
+| \`cd ...\`, \`sleep ...\` | Agents chain these with the commands above, and Crew checks every command in a chain |
 
 Keep approving everything else yourself:
 
@@ -126,7 +126,8 @@ To allow them, copy the rules from
 what they do:
 
 - A command that matches a rule runs without Crew's own checks, in every chat.
-- Crew still asks when another command is chained to an allowed one.
+- A chain or pipe runs without asking only when the rules allow every command in it. For example,
+  \`cd ... && ${runtime.readCommand} ...\` runs, but Crew asks if any other command is added.
 - Crew does not ask when the output of an allowed command is redirected to a file, for example
   \`${runtime.readCommand} ... > notes.json\`. An allowed command can therefore overwrite any file the
   agent can write. If that matters to you, do not add the rules.

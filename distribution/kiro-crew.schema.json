@@ -25,7 +25,7 @@
       "propertyNames": { "pattern": "^qodo-[a-z0-9-]+$" },
       "additionalProperties": {
         "type": "string", "minLength": 1, "maxLength": 200,
-        "pattern": "^[A-Z](?:(?!: | #)[^\\r\\n])*$"
+        "pattern": "^[A-Z](?:(?!:(?:\\s|$)|\\s#)[^\\r\\n])*$"
       }
     }
   },

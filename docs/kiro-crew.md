@@ -32,11 +32,12 @@ unless the README, which promises an app without executable code, changes too.
 
 `qodo-read-only.permissions.yaml` adds `cd *`, `sleep *` and `qodo review status *` to the rules of
 the Kiro Power. Agents run `cd <repository> && qodo ...` and `sleep 10 && qodo review status ...`.
-Kiro matches each part of a chained command separately, so the `qodo` rules alone do not stop the
-prompt. Submitting a review still asks.
+Kiro matches each part of a chain separately and asks unless the rules allow every part, so the
+`qodo` rules alone do not stop the prompt. Submitting a review still asks.
 
-Observed on Kiro Crew 0.19.0 with these rules: a chained command, pipe or command substitution
-still asks. A redirect such as `qodo read ... > file` does not. The app README tells users.
+Observed on Kiro Crew 0.19.0 with these rules: adding any other command, through a chain, pipe or
+command substitution, still asks. A redirect such as `qodo read ... > file` does not. The app README
+tells users.
 
 ## Test a local build
 

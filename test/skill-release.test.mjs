@@ -119,7 +119,8 @@ test('supporting files, catalog display metadata, and packaging fixes are collec
 test('a projection or publisher-only edit requires a packaging release without changing skill versions', (t) => {
   const f = fixture(t);
   for (const file of ['scripts/package-projections.mjs', 'scripts/skill-renames.mjs',
-    'scripts/publish-release.sh', 'scripts/build-repository-catalog.mjs', '.github/workflows/release.yml']) {
+    'scripts/publish-release.sh', 'scripts/build-repository-catalog.mjs', '.github/workflows/release.yml',
+    'distribution/assets/kiro-crew/icon.png']) {
     f.reset(f.base);
     f.edit(file, `\n${file.endsWith('.mjs') ? '//' : '#'} Packaging-policy fixture correction.\n`);
     f.commit('change projection policy only');
