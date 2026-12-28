@@ -4,7 +4,7 @@ Kiro Crew installs apps from its App Store. The Qodo app in `kiro-crew/` package
 the core `qodo` package for a Crew chat. It is a separate product surface from the Kiro Power: Crew
 lists installed Kiro Powers but does not load them.
 
-The app is not listed yet. This repository generates it; it does not publish it.
+This repository generates the app; it does not publish it.
 
 ## What is generated
 

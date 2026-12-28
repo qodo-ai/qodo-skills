@@ -7,7 +7,7 @@
 | Claude Code official listing | Claude marketplace | `packages/qodo` |
 | Codex official listing | Codex marketplace/portal | `codex-packages/qodo` |
 | Kiro official listing | Kiro Powers tracking `main` | `kiro-power` |
-| Kiro Crew app (not listed yet) | Kiro Crew App Store or local app directory | `kiro-crew` |
+| Kiro Crew app | Kiro Crew App Store or local app directory | `kiro-crew` |
 | Antigravity native plugin (host acceptance pending) | Antigravity CLI or explicit manual directory replacement | `antigravity-plugins/qodo` |
 | Compatible host without a listing | skills.sh | canonical `skills/` |
 
