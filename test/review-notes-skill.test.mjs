@@ -37,7 +37,7 @@ test('review-notes failures report once and do not stall the coding task', () =>
 
 test('review-notes failure reference is packaged with every adapter', () => {
   assert.ok(existsSync(join(source, 'references/notes-failures.md')));
-  for (const adapter of ['packages/qodo', 'codex-packages/qodo', 'kiro-power', 'antigravity-plugins/qodo', 'copilot-plugins/qodo']) {
+  for (const adapter of ['packages/qodo', 'codex-packages/qodo', 'kiro-power', 'antigravity-plugins/qodo', 'copilot-plugins/qodo', 'kiro-crew']) {
     const installed = join(root, adapter, 'skills/qodo-review-notes');
     assert.equal(read(installed, 'references/notes-failures.md'), failures, `${adapter}: missing/stale notes-failures reference`);
     assert.match(read(installed, 'SKILL.md'), /\]\(references\/notes-failures\.md\)/);

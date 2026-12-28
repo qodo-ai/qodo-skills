@@ -75,7 +75,7 @@ test('store art exists in the sizes Crew requires', () => {
 
 test('the Crew README covers trust, sign-in and the commands that are safe to allow', () => {
   const readme = read('kiro-crew/README.md');
-  for (const text of ['kirocrew app enable qodo', 'Set up Qodo', 'Review my uncommitted changes',
+  for (const text of ['kirocrew app enable qodo', 'Node.js 20.6 or later', 'Set up Qodo', 'Review my uncommitted changes',
     'project button', '`qodo --version`', '`qodo read ...`', 'redirected to a file', 'Do not allow `qodo *`']) assert.ok(readme.includes(text), text);
   for (const [, path] of readme.matchAll(/\]\((?!https:)([^)]+)\)/g)) {
     assert.ok(existsSync(join(root, 'kiro-crew', path)), `${path}: broken README link`);

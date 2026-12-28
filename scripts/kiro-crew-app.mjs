@@ -71,22 +71,24 @@ ${listing.description}
 
 1. **Install and trust the app.** Crew blocks every third-party app until you trust it. When you
    enable ${listing.displayName}, Crew asks you to trust this app alone. From a terminal, enable it with
-   \`kirocrew app enable ${listing.name}\` after you trust it in the dashboard. The trust prompt is the
-   same for every third-party app and lists code access that this app does not use.
-2. **Set up Qodo.** In a new chat, ask \`Set up Qodo\`. The agent installs the Qodo CLI if it is
-   missing and opens the sign-in page. If you already use the Qodo CLI ${runtime.minimumCliVersion} or newer on this
-   machine, your sign-in carries over.
+   \`kirocrew app enable ${listing.name}\` after you trust it in the dashboard. The trust prompt shows
+   every third-party app the same basic list, including code access that this app does not use.
+2. **Set up Qodo.** You need Node.js 20.6 or later on your PATH. In a new chat, ask \`Set up Qodo\`.
+   The agent installs the Qodo Agentic Toolbox CLI if it is missing and opens the sign-in page. If you
+   already use version ${runtime.minimumCliVersion} or newer of the CLI on this machine, your sign-in carries over.
 3. **Run a review.** In a dashboard chat, use the project button below the message box to choose
-   your Git repository. Then ask \`Review my uncommitted changes\`.
+   your Git repository. Then ask \`Review my uncommitted changes\`. The commit you compare against must
+   already be pushed to your Git provider, and your Qodo account needs access to the repository. Your
+   own changes can stay local.
 
-A chat without a project works in Crew's own empty folder, so there is nothing to review.
+A chat without a project works in Crew's own folder, not in your repository.
 
 Use the dashboard. An agent in a terminal chat (\`kirocrew chat\`) does not get the list of installed
 skills and can answer without Qodo. There, name the skill and the repository: \`Use the qodo-review
 skill to review my uncommitted changes in /path/to/repository\`.
 
-If your organization runs its own Qodo deployment, use the installer and sign-in command from your
-administrator.
+If your organization uses Qodo on-premises, get the installation command from the Home page of your
+Qodo portal and the sign-in command from your administrator.
 
 ## What you can ask
 
@@ -102,8 +104,8 @@ To choose a skill yourself, type \`$\` and its name in the message, for example 
 
 ## Which commands to allow
 
-In Normal mode, Crew asks before each command, so one review asks several times. These are the only
-commands to consider allowing permanently:
+In Normal mode, Crew asks before commands it does not treat as read-only, so one review asks
+several times. These are the only commands to consider allowing permanently:
 
 | Command | Why |
 | --- | --- |
@@ -114,7 +116,7 @@ commands to consider allowing permanently:
 
 Keep approving everything else yourself:
 
-- \`${runtime.command} review\` without \`status\` sends your changes to Qodo and uses your review allowance.
+- \`${runtime.command} review\` without \`status\` sends your changes to Qodo and can use Qodo credits.
 - Any other \`${runtime.command}\` command can change data, such as the status of a finding.
 - Do not allow \`${runtime.command} *\`. It covers all of the above.
 
@@ -126,12 +128,13 @@ what they do:
 - A command that matches a rule runs without Crew's own checks, in every chat.
 - Crew still asks when another command is chained to an allowed one.
 - Crew does not ask when the output of an allowed command is redirected to a file, for example
-  \`${runtime.readCommand} ... > notes.json\`. If that matters to you, do not add the rules.
+  \`${runtime.readCommand} ... > notes.json\`. An allowed command can therefore overwrite any file the
+  agent can write. If that matters to you, do not add the rules.
 
 ## What the app contains
 
 The app contains five skills and no executable code: no install script, hook, backend, MCP server or
-scheduled job. The Qodo CLI is a separate program and is not bundled. The CLI handles sign-in and
+scheduled job. The Qodo Agentic Toolbox CLI is a separate program and is not bundled. It handles sign-in and
 all communication with Qodo.
 
 Agents run in Crew's sandbox. Its strict setting hides credential folders such as \`~/.config/gh\`,
