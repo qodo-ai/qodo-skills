@@ -11,6 +11,7 @@ import {
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { kiroRoot, providerPackages } from './package-projections.mjs';
+import { kiroCrewAppFiles, kiroCrewHost, kiroCrewRoot } from './kiro-crew-app.mjs';
 import { stampSkillProvenance } from './skill-provenance.mjs';
 import { codexListingInterface, validateCodexPortalManifest } from './codex-portal-contract.mjs';
 
@@ -20,6 +21,7 @@ const stale = [];
 const catalog = JSON.parse(readFileSync(join(root, 'distribution', 'catalog.json'), 'utf8'));
 const marketplaces = JSON.parse(readFileSync(join(root, 'distribution', 'marketplaces.json'), 'utf8'));
 const codexSubmissions = JSON.parse(readFileSync(join(root, 'distribution', 'codex-submissions.json'), 'utf8'));
+const kiroCrew = JSON.parse(readFileSync(join(root, 'distribution', 'kiro-crew.json'), 'utf8'));
 const pkg = catalog.package;
 const author = {
   name: 'Qodo',
@@ -188,7 +190,7 @@ function kiroReadPermissionProfile() {
 
 function generatedPackageFiles(value, adapterSet = 'claude') {
   const host = { claude: 'claude-code', codex: 'codex', kiro: 'kiro', antigravity: 'antigravity',
-    copilot: 'github-copilot' }[adapterSet];
+    copilot: 'github-copilot', 'kiro-crew': kiroCrewHost }[adapterSet];
   if (!host) throw new Error(`Unknown adapter set: ${adapterSet}`);
   const files = new Map([
     ['plugin.json', `${JSON.stringify(pluginManifest(value, adapterSet), null, 2)}\n`],
@@ -411,6 +413,15 @@ writeJson('.github/plugin/marketplace.json', {
 for (const value of catalog.installPackages) {
   syncGeneratedDirectory(kiroRoot(value.name), generatedPackageFiles(value, 'kiro'));
 }
+
+syncGeneratedDirectory(kiroCrewRoot, kiroCrewAppFiles({
+  root,
+  catalog,
+  listing: kiroCrew,
+  author,
+  packageFiles: generatedPackageFiles(installPackage(kiroCrew.package), 'kiro-crew'),
+  permissions: kiroReadPermissionProfile(),
+}));
 
 if (stale.length) {
   console.error(`Generated adapters are stale: ${stale.join(', ')}`);

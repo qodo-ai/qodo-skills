@@ -7,6 +7,7 @@
 | Claude Code official listing | Claude marketplace | `packages/qodo` |
 | Codex official listing | Codex marketplace/portal | `codex-packages/qodo` |
 | Kiro official listing | Kiro Powers tracking `main` | `kiro-power` |
+| Kiro Crew app | Kiro Crew App Store or local app directory | `kiro-crew` |
 | Antigravity native plugin (host acceptance pending) | Antigravity CLI or explicit manual directory replacement | `antigravity-plugins/qodo` |
 | Compatible host without a listing | skills.sh | canonical `skills/` |
 
@@ -29,8 +30,9 @@ provenance flags. Skills require a compatible Qodo CLI that supports:
 Skills must discover exact tool names and schemas at runtime. Examples in a skill are illustrative;
 the cached catalog is authoritative for the current account and workspace.
 
-Kiro's generated `qodo-read-only.permissions.yaml` contains only exact version probes and the
-stable `qodo read *` prefix for supported executable spellings. It is a user-reviewed template,
+The Kiro Power's generated `qodo-read-only.permissions.yaml` contains only exact version probes and the
+stable `qodo read *` prefix for supported executable spellings. The Kiro Crew copy also allows
+`cd *`, `sleep *` and `qodo review status *`. Each is a user-reviewed template,
 never an automatically applied permission mutation. New read tools require no permission-template
 change: they become reachable only when the runtime catalog explicitly marks them non-mutating.
 

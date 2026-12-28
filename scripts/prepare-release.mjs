@@ -102,6 +102,7 @@ const releaseMutationPaths = [
   'copilot-plugins',
   'distribution',
   'gemini-extension.json',
+  'kiro-crew',
   'kiro-power',
   'kiro-power-standards',
   'package-lock.json',
