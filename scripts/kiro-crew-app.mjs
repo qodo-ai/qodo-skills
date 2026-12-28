@@ -133,7 +133,7 @@ what they do:
 
 ## What the app contains
 
-The app contains five skills and no executable code: no install script, hook, backend, MCP server or
+The app contains only skills and no executable code: no install script, hook, backend, MCP server or
 scheduled job. The Qodo Agentic Toolbox CLI is a separate program and is not bundled. It handles sign-in and
 all communication with Qodo.
 

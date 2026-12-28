@@ -77,6 +77,7 @@ test('the Crew README covers trust, sign-in and the commands that are safe to al
   const readme = read('kiro-crew/README.md');
   for (const text of ['kirocrew app enable qodo', 'Node.js 20.6 or later', 'Set up Qodo', 'Review my uncommitted changes',
     'project button', '`qodo --version`', '`qodo read ...`', 'redirected to a file', 'Do not allow `qodo *`']) assert.ok(readme.includes(text), text);
+  for (const name of core.skills) assert.ok(readme.includes(`| \`${name}\` |`), `${name}: add it to the README table`);
   for (const [, path] of readme.matchAll(/\]\((?!https:)([^)]+)\)/g)) {
     assert.ok(existsSync(join(root, 'kiro-crew', path)), `${path}: broken README link`);
   }

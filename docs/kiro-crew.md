@@ -21,8 +21,9 @@ Do not rename the provenance host to `kiro-crew`. The CLI treats every `kiro-*` 
 and would send Crew users to Kiro Powers for updates. A distribution value that the CLI does not
 know drops the skill version from usage data, so `kiro-crew` is not a valid distribution either.
 
-A new core skill needs a description in `distribution/kiro-crew.json`; `npm test` fails without one
-if the canonical text is too long.
+A new core skill needs a description in `distribution/kiro-crew.json`, if the canonical text is too
+long, and a row in the README table in `scripts/kiro-crew-app.mjs`. `npm test` fails without them.
+When you change a canonical description, check its Crew version too: nothing keeps the two in step.
 
 The app version is the catalog package version. The app declares only skills. Keep it that way
 unless the README, which promises an app without executable code, changes too.

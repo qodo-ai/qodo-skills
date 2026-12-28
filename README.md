@@ -153,7 +153,8 @@ scripts/                        generation, validation, and release automation
 
 Generated provider roots are byte-equivalent projections of the canonical skill with only
 distribution and host provenance stamped into commands/frontmatter. The Kiro Crew app also has
-shorter descriptions. `npm test` rejects drift, thin loaders, missing workflows, package leakage, unsafe paths, and inconsistent versions.
+shorter descriptions. `npm test` rejects drift, thin loaders, missing workflows, package leakage,
+unsafe paths, and inconsistent versions.
 
 ## Maintainers
 
