@@ -48,7 +48,8 @@ def changes_opt_out(command: str) -> bool:
 
 def may_push(raw: str) -> bool:
     """Whether hook input we could not evaluate might hold a push or a change to the gate's opt-out."""
-    return re.search(r"git.*push", raw, re.DOTALL) is not None or OPT_OUT_KEY.lower() in raw.lower()
+    text = re.sub(r"[\"'\\]", "", raw)  # the shell drops quotes, so `git 'pu'sh` is a push too
+    return "push" in text.partition("git")[2] or OPT_OUT_KEY.lower() in text.lower()
 
 
 def extract(agent: str, payload: Dict[str, Any]) -> Tuple[Optional[str], str]:
@@ -103,10 +104,10 @@ def deny_reason(message: str, root: Optional[str]) -> str:
 
 def cmd_hook(args: argparse.Namespace) -> int:
     agent = args.agent
-    raw = sys.stdin.buffer.read().decode("utf-8", "replace")
+    data = sys.stdin.buffer.read()
     pushes = []
     try:
-        payload = json.loads(raw) if raw.strip() else {}
+        payload = json.loads(data) if data.strip() else {}
         command, cwd = extract(agent, payload)
         if not command:
             return emit(agent, True, "")
@@ -139,7 +140,7 @@ def cmd_hook(args: argparse.Namespace) -> int:
                 return emit(agent, False, deny_reason(message, root))
         return emit(agent, True, "")
     except Exception as exc:  # e.g. the host changed its hook format: block a possible push, never other commands
-        if not pushes and not may_push(raw):
+        if not pushes and not may_push(data.decode("utf-8", "replace")):
             return emit(agent, True, "")
         return emit(agent, False, f"Qodo pre-push gate could not evaluate this command ({exc}). "
                                   "Stop and tell the user; do not bypass the gate.")

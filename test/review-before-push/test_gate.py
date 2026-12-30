@@ -1,8 +1,10 @@
 import json
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 
-from fixtures import Repo, agy_payload, claude_payload, gate, sh
+from fixtures import SCRIPT, Repo, agy_payload, claude_payload, gate, sh
 
 
 class PushDetection(unittest.TestCase):
@@ -105,7 +107,7 @@ class GateBehaviour(unittest.TestCase):
         for agent in ("claude", "codex", "antigravity"):
             for shape in shapes[:2] + ((shapes[3],) if agent == "antigravity" else (shapes[2],)):
                 for command, allowed in (("ls", True), ("npm test", True), ("git status", True), ("git push", False),
-                                         ("git -C repo push origin main", False),
+                                         ("git -C repo push origin main", False), ("git 'pu'sh", False),
                                          ("git config qodo.reviewBeforePush false", False)):
                     with self.subTest(agent=agent, shape=shape, command=command):
                         p = self.hook(agent, shape % command)
@@ -116,6 +118,12 @@ class GateBehaviour(unittest.TestCase):
                             self.assertEqual(p.stdout, "")
                         else:
                             self.assertEqual(json.loads(p.stdout)["hookSpecificOutput"]["permissionDecision"], "deny")
+
+    def test_damaged_bytes_do_not_hide_a_push(self):
+        payload = claude_payload("git push", self.r.work).encode().replace(b'"command"', b'"comm\xffand"')
+        p = subprocess.run([sys.executable, str(SCRIPT), "hook", "--agent", "claude"], cwd=self.r.work,
+                           input=payload, capture_output=True)
+        self.assertEqual(json.loads(p.stdout)["hookSpecificOutput"]["permissionDecision"], "deny")
 
     def test_recognized_push_stays_blocked_on_unexpected_error(self):
         # The raw input never spells "push", so only the parsed command shows that this is one.
