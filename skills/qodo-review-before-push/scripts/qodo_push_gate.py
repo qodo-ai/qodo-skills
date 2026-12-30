@@ -104,6 +104,7 @@ def deny_reason(message: str, root: Optional[str]) -> str:
 def cmd_hook(args: argparse.Namespace) -> int:
     agent = args.agent
     raw = sys.stdin.buffer.read().decode("utf-8", "replace")
+    pushes = []
     try:
         payload = json.loads(raw) if raw.strip() else {}
         command, cwd = extract(agent, payload)
@@ -138,7 +139,7 @@ def cmd_hook(args: argparse.Namespace) -> int:
                 return emit(agent, False, deny_reason(message, root))
         return emit(agent, True, "")
     except Exception as exc:  # e.g. the host changed its hook format: block a possible push, never other commands
-        if not may_push(raw):
+        if not pushes and not may_push(raw):
             return emit(agent, True, "")
         return emit(agent, False, f"Qodo pre-push gate could not evaluate this command ({exc}). "
                                   "Stop and tell the user; do not bypass the gate.")

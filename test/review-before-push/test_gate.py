@@ -1,5 +1,6 @@
 import json
 import unittest
+from pathlib import Path
 
 from fixtures import Repo, agy_payload, claude_payload, gate, sh
 
@@ -103,14 +104,28 @@ class GateBehaviour(unittest.TestCase):
         shapes = ("{not json %s", '["%s"]', '{"tool_name": "Bash", "tool_input": "%s"}', '{"toolCall": "%s"}')
         for agent in ("claude", "codex", "antigravity"):
             for shape in shapes[:2] + ((shapes[3],) if agent == "antigravity" else (shapes[2],)):
-                for command in ("ls", "npm test", "git status"):
+                for command, allowed in (("ls", True), ("npm test", True), ("git status", True), ("git push", False),
+                                         ("git -C repo push origin main", False),
+                                         ("git config qodo.reviewBeforePush false", False)):
                     with self.subTest(agent=agent, shape=shape, command=command):
                         p = self.hook(agent, shape % command)
                         self.assertEqual(p.returncode, 0, p.stderr)
-                        self.assertNotIn("deny", p.stdout)
-                for command in ("git push", "git -C repo push origin main", "git config qodo.reviewBeforePush false"):
-                    with self.subTest(agent=agent, shape=shape, command=command):
-                        self.assertIn("deny", self.hook(agent, shape % command).stdout)
+                        if agent == "antigravity":
+                            self.assertEqual(json.loads(p.stdout)["decision"], "allow" if allowed else "deny")
+                        elif allowed:
+                            self.assertEqual(p.stdout, "")
+                        else:
+                            self.assertEqual(json.loads(p.stdout)["hookSpecificOutput"]["permissionDecision"], "deny")
+
+    def test_recognized_push_stays_blocked_on_unexpected_error(self):
+        # The raw input never spells "push", so only the parsed command shows that this is one.
+        self.r.record(self.r.result())
+        for receipt in (Path(self.r.work) / ".git/qodo-review-before-push/receipts").glob("*.json"):
+            receipt.write_text("[]", encoding="utf-8")
+        p = self.hook("claude", claude_payload("git 'pu'sh", self.r.work))
+        out = json.loads(p.stdout)["hookSpecificOutput"]
+        self.assertEqual(out["permissionDecision"], "deny")
+        self.assertIn("could not evaluate", out["permissionDecisionReason"])
 
     def test_push_outside_repo_denied(self):
         p = self.hook("claude", claude_payload("git push", self.r.tmp))
