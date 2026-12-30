@@ -98,9 +98,19 @@ class GateBehaviour(unittest.TestCase):
         self.r.record(self.r.result())
         self.assertEqual(json.loads(self.hook("antigravity", agy_payload("git push", self.r.work)).stdout)["decision"], "allow")
 
-    def test_malformed_payload_fails_closed(self):
-        p = self.hook("antigravity", "{not json")
-        self.assertEqual(json.loads(p.stdout)["decision"], "deny")
+    def test_unreadable_input_blocks_only_possible_pushes(self):
+        # A host that changes its hook format must not lose every shell command to this gate.
+        shapes = ("{not json %s", '["%s"]', '{"tool_name": "Bash", "tool_input": "%s"}', '{"toolCall": "%s"}')
+        for agent in ("claude", "codex", "antigravity"):
+            for shape in shapes[:2] + ((shapes[3],) if agent == "antigravity" else (shapes[2],)):
+                for command in ("ls", "npm test", "git status"):
+                    with self.subTest(agent=agent, shape=shape, command=command):
+                        p = self.hook(agent, shape % command)
+                        self.assertEqual(p.returncode, 0, p.stderr)
+                        self.assertNotIn("deny", p.stdout)
+                for command in ("git push", "git -C repo push origin main", "git config qodo.reviewBeforePush false"):
+                    with self.subTest(agent=agent, shape=shape, command=command):
+                        self.assertIn("deny", self.hook(agent, shape % command).stdout)
 
     def test_push_outside_repo_denied(self):
         p = self.hook("claude", claude_payload("git push", self.r.tmp))

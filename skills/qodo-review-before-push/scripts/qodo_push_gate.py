@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shlex
 import shutil
 import sys
@@ -45,9 +46,9 @@ def changes_opt_out(command: str) -> bool:
     return changes_config_key(command, OPT_OUT_KEY)
 
 
-def read_payload() -> Dict[str, Any]:
-    raw = sys.stdin.read()
-    return json.loads(raw) if raw.strip() else {}
+def may_push(raw: str) -> bool:
+    """Whether hook input we could not evaluate might hold a push or a change to the gate's opt-out."""
+    return re.search(r"git.*push", raw, re.DOTALL) is not None or OPT_OUT_KEY.lower() in raw.lower()
 
 
 def extract(agent: str, payload: Dict[str, Any]) -> Tuple[Optional[str], str]:
@@ -102,8 +103,9 @@ def deny_reason(message: str, root: Optional[str]) -> str:
 
 def cmd_hook(args: argparse.Namespace) -> int:
     agent = args.agent
+    raw = sys.stdin.buffer.read().decode("utf-8", "replace")
     try:
-        payload = read_payload()
+        payload = json.loads(raw) if raw.strip() else {}
         command, cwd = extract(agent, payload)
         if not command:
             return emit(agent, True, "")
@@ -135,7 +137,9 @@ def cmd_hook(args: argparse.Namespace) -> int:
             if not allowed:
                 return emit(agent, False, deny_reason(message, root))
         return emit(agent, True, "")
-    except Exception as exc:  # fail closed only when we cannot tell; never crash open
+    except Exception as exc:  # e.g. the host changed its hook format: block a possible push, never other commands
+        if not may_push(raw):
+            return emit(agent, True, "")
         return emit(agent, False, f"Qodo pre-push gate could not evaluate this command ({exc}). "
                                   "Stop and tell the user; do not bypass the gate.")
 
