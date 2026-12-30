@@ -130,7 +130,7 @@ class GateBehaviour(unittest.TestCase):
         self.r.record(self.r.result())
         for receipt in (Path(self.r.work) / ".git/qodo-review-before-push/receipts").glob("*.json"):
             receipt.write_text("[]", encoding="utf-8")
-        p = self.hook("claude", claude_payload("git 'pu'sh", self.r.work))
+        p = self.hook("claude", claude_payload("git push", self.r.work).replace("push", "\\u0070ush"))
         out = json.loads(p.stdout)["hookSpecificOutput"]
         self.assertEqual(out["permissionDecision"], "deny")
         self.assertIn("could not evaluate", out["permissionDecisionReason"])
