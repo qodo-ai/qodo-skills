@@ -66,7 +66,8 @@ test('Antigravity manifests satisfy the Marketplace contract and exact package m
       assert.doesNotMatch(prompt, /\$qodo-/, 'Marketplace prompts must not depend on Codex skill syntax');
     }
     assert.deepEqual(readFileSync(join(root, manifest.logo)), canonicalLogo);
-    assert.deepEqual(readdirSync(root).sort(), ['README.md', 'assets', 'plugin.json', 'skills']);
+    const hooks = (pkg.hooks ?? []).some((hook) => hook.antigravity) ? ['hooks.json'] : [];
+    assert.deepEqual(readdirSync(root).sort(), ['README.md', 'assets', ...hooks, 'plugin.json', 'skills'].sort());
     assert.deepEqual(readdirSync(join(root, 'skills')).sort(), [...pkg.skills].sort());
     const readme = read(root, 'README.md');
     assert.ok(readme.includes(`/blob/v${catalog.package.version}/docs/antigravity.md`));
