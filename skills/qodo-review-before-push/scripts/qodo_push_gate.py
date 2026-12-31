@@ -49,7 +49,9 @@ def changes_opt_out(command: str) -> bool:
 def may_push(raw: str) -> bool:
     """Whether hook input we could not evaluate might hold a push or a change to the gate's opt-out."""
     text = re.sub(r"[\"'\\]", "", raw)  # the shell drops quotes, so `git 'pu'sh` is a push too
-    return "push" in text.partition("git")[2] or OPT_OUT_KEY.lower() in text.lower()
+    # `push` must start a word, so a folder such as github/push-service does not count
+    pushes = re.search(r"[\s,]push", text.partition("git")[2])
+    return pushes is not None or OPT_OUT_KEY.lower() in text.lower()
 
 
 def extract(agent: str, payload: Dict[str, Any]) -> Tuple[Optional[str], str]:

@@ -103,9 +103,10 @@ class GateBehaviour(unittest.TestCase):
 
     def test_unreadable_input_blocks_only_possible_pushes(self):
         # A host that changes its hook format must not lose every shell command to this gate.
-        shapes = ("{not json %s", '["%s"]', '{"tool_name": "Bash", "tool_input": "%s"}', '{"toolCall": "%s"}')
+        folder = '{"renamed": "%s", "cwd": "/work/github/push-notifications"'
+        shapes = (folder, "{not json %s", '["%s"]', '{"tool_name": "Bash", "tool_input": "%s"}', '{"toolCall": "%s"}')
         for agent in ("claude", "codex", "antigravity"):
-            for shape in shapes[:2] + ((shapes[3],) if agent == "antigravity" else (shapes[2],)):
+            for shape in shapes[:3] + ((shapes[4],) if agent == "antigravity" else (shapes[3],)):
                 for command, allowed in (("ls", True), ("npm test", True), ("git status", True), ("git push", False),
                                          ("git -C repo push origin main", False), ("git 'pu'sh", False),
                                          ("git config qodo.reviewBeforePush false", False)):
